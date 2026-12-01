@@ -66,6 +66,7 @@ interface HealthStore extends HealthDataState {
 
   // Weight & measurements
   addWeightLog: (entry: Omit<WeightLogEntry, 'id' | 'createdAt'>) => void;
+  updateWeightMood: (id: string, mood: NonNullable<WeightLogEntry['mood']>) => void;
   deleteWeightLog: (id: string) => void;
   addBodyMeasurement: (entry: Omit<BodyMeasurementEntry, 'id'>) => void;
 
@@ -310,6 +311,11 @@ export const useHealthStore = create<HealthStore>()(
           },
         }));
       },
+
+      updateWeightMood: (id, mood) =>
+        set((s) => ({
+          weightLogs: s.weightLogs.map((w) => (w.id === id ? { ...w, mood } : w)),
+        })),
 
       deleteWeightLog: (id) =>
         set((s) => ({

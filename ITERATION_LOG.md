@@ -40,3 +40,10 @@
 - Added **Weight & Water-Noise History Ledger** table on TrendsView showing Scale vs EMA Trend, Water Noise Delta (`±kg`), Body Fat %, Mood badge, and row deletion.
 - Added **Mobile Floating Quick-Add Action Button (`+`)** above the bottom navigation bar + Global Desktop Keyboard Shortcuts (`F`, `W`, `T`, `1–5`, `?` shortcuts cheat sheet modal).
 - Polished stale demo banner text (`24 周热力森林`) and eliminated Habits KPI #3 orphan-character wrap.
+
+## Iteration 5 — `v0.5.0` Plateau & Water-Mask Diagnostic Engine, Mobile NLP Stack & Meal Template Studio (2026-12-01 06:34–06:45)
+- Built **14-Day Plateau & Water-Mask Diagnostic Engine** (`src/lib/plateauEngine.ts`): automatically distinguishes **Golden Fat-Loss Pace**, **Water-Retention Mask (假性平台)**, **True Metabolic Plateau**, and **Excessive Deficit Risk (防掉肌)** with 3 concrete science-backed action steps on TrendsView.
+- Enabled **1-Click Inline Mood Cycling** right inside the Trends Weight Ledger table (`✨ 轻盈 / 😌 平稳 / 😴 睡偏少 / 💧 微水肿`).
+- Added **Saved Meal Templates Quick-Apply & Management Card** directly inside DiaryView.
+- Fixed Mobile (`390px`) layout of `"一句话速记"` parsed rows by stacking name + delete on line 1 and editable grams + macros on line 2, plus `.no-spinner` CSS to hide browser number spinners cleanly.
+- Added 3 unit tests for `diagnoseFatLossPlateau` (17/17 tests passing).

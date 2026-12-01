@@ -444,15 +444,25 @@ export function QuickFoodModal() {
                   {parsedNlpLines.map((line) => (
                     <div
                       key={line.originalIdx}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                      className="flex flex-col gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="min-w-0 flex-1">
-                        <span className="font-medium text-[var(--text-primary)]">
+                      <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
+                        <span className="truncate font-medium text-[var(--text-primary)]">
                           {line.food.name}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNlpRemovedIdx((prev) => [...prev, line.originalIdx])
+                          }
+                          aria-label={`移除 ${line.food.name}`}
+                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400 sm:hidden"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <div className="flex items-center gap-2 tabular-nums">
-                        <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-1.5 py-0.5">
+                      <div className="flex items-center justify-between gap-2 tabular-nums sm:justify-end">
+                        <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2 py-1">
                           <input
                             type="number"
                             min={5}
@@ -466,12 +476,14 @@ export function QuickFoodModal() {
                                 [line.originalIdx]: Math.max(5, Number(e.target.value) || 0),
                               }))
                             }
-                            className="w-14 bg-transparent text-right text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                            className="no-spinner w-12 bg-transparent text-right text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
                           />
                           <span className="text-[10px] text-[var(--text-muted)]">g</span>
                         </div>
-                        <span className="w-12 text-right text-cyan-500">P {line.macros.protein}g</span>
-                        <span className="w-16 text-right font-bold text-[var(--text-primary)]">
+                        <span className="whitespace-nowrap text-cyan-500 sm:w-14 sm:text-right">
+                          P {line.macros.protein}g
+                        </span>
+                        <span className="whitespace-nowrap font-bold text-[var(--text-primary)] sm:w-16 sm:text-right">
                           {line.macros.calories} kcal
                         </span>
                         <button
@@ -480,7 +492,7 @@ export function QuickFoodModal() {
                             setNlpRemovedIdx((prev) => [...prev, line.originalIdx])
                           }
                           aria-label={`移除 ${line.food.name}`}
-                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400"
+                          className="hidden cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400 sm:inline-flex"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

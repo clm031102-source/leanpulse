@@ -3,6 +3,7 @@ import {
   Activity,
   Brain,
   CheckCircle2,
+  Compass,
   History,
   Moon,
   Plus,
@@ -13,6 +14,8 @@ import {
   Trash2,
   TrendingDown,
 } from 'lucide-react';
+import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
+import type { WeightLogEntry } from '@/types/health';
 import {
   Bar,
   CartesianGrid,
@@ -62,6 +65,7 @@ export function TrendsView() {
   const addBodyMeasurement = useHealthStore((s) => s.addBodyMeasurement);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const deleteWeightLog = useHealthStore((s) => s.deleteWeightLog);
+  const updateWeightMood = useHealthStore((s) => s.updateWeightMood);
 
   const [rangeDays, setRangeDays] = useState<14 | 30 | 90>(30);
   const [showMeasureForm, setShowMeasureForm] = useState(false);
@@ -75,6 +79,20 @@ export function TrendsView() {
     () => computeAdaptiveTdee(profile, foodLogs, weightLogs, selectedDate),
     [profile, foodLogs, weightLogs, selectedDate],
   );
+
+  const plateau = useMemo(
+    () =>
+      diagnoseFatLossPlateau({
+        profile,
+        weightLogs,
+        foodLogs,
+        sleepLogs,
+        referenceDateIso: selectedDate,
+      }),
+    [profile, weightLogs, foodLogs, sleepLogs, selectedDate],
+  );
+
+  const MOOD_CYCLE: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
 
   const currentWeight = adaptive.latestTrendKg ?? profile.startWeightKg;
   const bmi = calculateBmi(currentWeight, profile.heightCm);
@@ -299,6 +317,53 @@ export function TrendsView() {
               补充今日称重
             </Button>
           )}
+        </div>
+      </Card>
+
+      {/* Row 2.5: 14-Day Plateau & Water-Mask Diagnostic Advisor */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Compass className="h-4 w-4 text-cyan-500" />
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              14 日平台期与减脂节奏诊断
+            </h2>
+            <Badge
+              tone={
+                plateau.status === 'optimal'
+                  ? 'emerald'
+                  : plateau.status === 'water-mask'
+                    ? 'cyan'
+                    : plateau.status === 'too-fast' || plateau.status === 'plateau'
+                      ? 'amber'
+                      : 'neutral'
+              }
+            >
+              {plateau.badgeLabel}
+            </Badge>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span>14日控卡率 {plateau.adherencePct14d}%</span>
+            <span>·</span>
+            <span>少睡天数 {plateau.poorSleepNights14d} 天</span>
+          </div>
+        </div>
+        <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">{plateau.headline}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {plateau.explanation}
+        </p>
+        <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
+          {plateau.actionSteps.map((step, idx) => (
+            <div
+              key={idx}
+              className="lp-surface-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs text-[var(--text-secondary)]"
+            >
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/18 text-[10px] font-bold text-emerald-500">
+                {idx + 1}
+              </span>
+              <span className="leading-snug">{step}</span>
+            </div>
+          ))}
         </div>
       </Card>
 
@@ -708,7 +773,21 @@ export function TrendsView() {
                       <td className="py-2.5 pr-3 tabular-nums text-[var(--text-secondary)]">
                         {row.bodyFatPct ? `${row.bodyFatPct.toFixed(1)}%` : '--'}
                       </td>
-                      <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{moodLabel}</td>
+                      <td className="py-2.5 pr-3">
+                        <button
+                          type="button"
+                          title="点击切换当日体感状态"
+                          onClick={() => {
+                            const curr = row.mood ?? 'calm';
+                            const next =
+                              MOOD_CYCLE[(MOOD_CYCLE.indexOf(curr) + 1) % MOOD_CYCLE.length];
+                            updateWeightMood(row.entryId, next);
+                          }}
+                          className="lp-surface-2 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+                        >
+                          {moodLabel}
+                        </button>
+                      </td>
                       <td className="py-2.5 text-right">
                         <button
                           type="button"

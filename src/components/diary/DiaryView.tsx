@@ -6,6 +6,7 @@ import {
   Dumbbell,
   Flame,
   Footprints,
+  Layers,
   Plus,
   Sparkles,
   Star,
@@ -46,6 +47,9 @@ export function DiaryView() {
   const deleteFoodLog = useHealthStore((s) => s.deleteFoodLog);
   const copyMealFromYesterday = useHealthStore((s) => s.copyMealFromYesterday);
   const addMealTemplate = useHealthStore((s) => s.addMealTemplate);
+  const mealTemplates = useHealthStore((s) => s.mealTemplates);
+  const applyMealTemplate = useHealthStore((s) => s.applyMealTemplate);
+  const deleteMealTemplate = useHealthStore((s) => s.deleteMealTemplate);
   const addExerciseLog = useHealthStore((s) => s.addExerciseLog);
   const deleteExerciseLog = useHealthStore((s) => s.deleteExerciseLog);
   const setStepsForDate = useHealthStore((s) => s.setStepsForDate);
@@ -472,6 +476,60 @@ export function DiaryView() {
               <span>0 步</span>
               <span>目标 {profile.stepTarget.toLocaleString()} 步</span>
               <span>20,000 步</span>
+            </div>
+          </Card>
+
+          {/* Saved Meal Templates Quick-Apply Card */}
+          <Card>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-cyan-500" />
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  我的常吃套餐 ({mealTemplates.length})
+                </h2>
+              </div>
+              <Badge tone="cyan">一键入账</Badge>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              左侧任意餐次点「存为套餐」即可沉淀在这里，下次 1 秒复用
+            </p>
+            <div className="mt-3 space-y-2">
+              {mealTemplates.map((tpl) => {
+                const kcal = tpl.items.reduce((s, i) => s + i.calories, 0);
+                const prot = tpl.items.reduce((s, i) => s + i.protein, 0);
+                return (
+                  <div
+                    key={tpl.id}
+                    className="lp-surface-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold text-[var(--text-primary)]">
+                        {tpl.name}
+                      </div>
+                      <div className="mt-0.5 tabular-nums text-[11px] text-[var(--text-muted)]">
+                        {kcal} kcal · 蛋白 {prot.toFixed(0)}g · {tpl.items.length} 项
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="subtle"
+                        onClick={() => applyMealTemplate(tpl.id, selectedDate, quickAddTargetMeal)}
+                      >
+                        记入
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => deleteMealTemplate(tpl.id)}
+                        aria-label={`删除套餐 ${tpl.name}`}
+                        className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:text-orange-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Card>
         </div>
