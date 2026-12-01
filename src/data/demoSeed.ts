@@ -1,0 +1,565 @@
+import type {
+  BodyMeasurementEntry,
+  ExerciseLogEntry,
+  FoodLogEntry,
+  HabitDefinition,
+  HealthDataState,
+  SleepLogEntry,
+  UserProfile,
+  WaterLogEntry,
+  WeightLogEntry,
+} from '@/types/health';
+import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import { DEFAULT_MEAL_TEMPLATES } from '@/data/foodCatalog';
+
+export const DEFAULT_HABITS: HabitDefinition[] = [
+  {
+    id: 'h-protein',
+    name: '优质蛋白达标',
+    description: '每日蛋白质摄入达到目标 90% 以上，守住肌肉与代谢',
+    category: 'nutrition',
+    color: '#10b981',
+    targetPerWeek: 6,
+  },
+  {
+    id: 'h-water',
+    name: '喝够 2000ml 水',
+    description: '分散在全天饮水，降低假性饥饿感并促进代谢',
+    category: 'hydration',
+    color: '#06b6d4',
+    targetPerWeek: 7,
+  },
+  {
+    id: 'h-steps',
+    name: '日常步数 8000+',
+    description: '利用通勤、饭后散步轻松拉高 NEAT 日常消耗',
+    category: 'movement',
+    color: '#f59e0b',
+    targetPerWeek: 5,
+  },
+  {
+    id: 'h-no-sugar-drink',
+    name: '戒含糖饮料与夜宵',
+    description: '用美式、茶饮、无糖气泡水替代隐形液体热量',
+    category: 'nutrition',
+    color: '#8b5cf6',
+    targetPerWeek: 6,
+  },
+  {
+    id: 'h-sleep',
+    name: '睡满 7.5 小时',
+    description: '充足睡眠压低皮质醇与饥饿素，减少次日暴食冲动',
+    category: 'recovery',
+    color: '#3b82f6',
+    targetPerWeek: 6,
+  },
+  {
+    id: 'h-log-meals',
+    name: '记录三餐与晨重',
+    description: '保持觉察而非焦虑，让自适应算法越来越懂你',
+    category: 'mindfulness',
+    color: '#ec4899',
+    targetPerWeek: 6,
+  },
+];
+
+export function createDefaultProfile(todayIso: string): UserProfile {
+  return {
+    name: '林晨',
+    gender: 'male',
+    age: 29,
+    heightCm: 176,
+    startWeightKg: 78.6,
+    targetWeightKg: 70.0,
+    bodyFatPct: 23.4,
+    activityLevel: 'moderate',
+    bmrAlgorithm: 'mifflin',
+    goalMode: 'lose',
+    weeklyRateKg: -0.5,
+    calibratedTdee: null,
+    exerciseEatBackRatio: 0.3,
+    proteinPerKg: 1.8,
+    fatCalorieShare: 0.27,
+    waterTargetMl: 2200,
+    stepTarget: 8500,
+    sleepTargetHours: 7.5,
+    calorieCyclingEnabled: true,
+    calorieCyclingOffsets: {
+      mon: -80,
+      tue: 100,
+      wed: -80,
+      thu: 100,
+      fri: -100,
+      sat: 160,
+      sun: -100,
+    },
+    fastingProtocol: '16:8',
+    customFastingHours: 16,
+    onboardingCompleted: true,
+    startDate: addDaysIso(todayIso, -42),
+  };
+}
+
+/** Deterministic pseudo-random helper so demo data stays realistic and reproducible */
+function seededNoise(seed: number): number {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * Generates a realistic 42-day fat-loss journey with natural water-weight oscillations,
+ * occasional social dinners, sleep correlations, strength/cardio sessions, and habit streaks.
+ */
+export function createDemoHealthState(todayIso: string = toLocalIsoDate()): HealthDataState {
+  const profile = createDefaultProfile(todayIso);
+  const foodLogs: FoodLogEntry[] = [];
+  const weightLogs: WeightLogEntry[] = [];
+  const bodyMeasurements: BodyMeasurementEntry[] = [];
+  const waterLogs: WaterLogEntry[] = [];
+  const exerciseLogs: ExerciseLogEntry[] = [];
+  const sleepLogs: SleepLogEntry[] = [];
+  const dailySteps: Record<string, number> = {};
+  const habitCheckIns: Record<string, string[]> = {};
+
+  const totalDays = 42;
+  const startW = 78.6;
+  const endTrueW = 75.3; // ~3.3 kg true fat loss over 6 weeks (~0.55 kg/wk)
+
+  for (let i = totalDays; i >= 0; i--) {
+    const date = addDaysIso(todayIso, -i);
+    const progress = (totalDays - i) / totalDays;
+    const n1 = seededNoise(i + 11);
+    const n2 = seededNoise(i * 3 + 7);
+    const n3 = seededNoise(i * 7 + 19);
+
+    const isToday = i === 0;
+    const isSocialDay = i % 7 === 1 && i > 0; // occasional weekend dinner
+    const isPoorSleep = i % 9 === 3;
+
+    // Sleep record
+    const sleepHours = isPoorSleep
+      ? Number((5.6 + n1 * 0.7).toFixed(1))
+      : Number((7.1 + n2 * 1.1).toFixed(1));
+    if (!isToday || n1 > 0.2) {
+      sleepLogs.push({
+        id: `slp-${date}`,
+        date,
+        hours: sleepHours,
+        quality: isPoorSleep ? 2 : n1 > 0.5 ? 5 : 4,
+        highSodium: isSocialDay,
+        note: isSocialDay ? '朋友聚餐略重口' : isPoorSleep ? '加班晚睡' : undefined,
+      });
+    }
+
+    // Weight entry (skip ~15% days realistically, always include today & recent days)
+    const shouldWeigh = i <= 6 || n2 > 0.16;
+    if (shouldWeigh) {
+      const trueWeight = startW + (endTrueW - startW) * progress;
+      // Add realistic water retention spike after social day or poor sleep
+      const spike = (isSocialDay ? 0.55 : 0) + (isPoorSleep ? 0.35 : 0);
+      const dailyJitter = (n1 - 0.5) * 0.55;
+      const scaleKg = Number((trueWeight + spike + dailyJitter).toFixed(1));
+      const bfPct = Number((23.4 - progress * 2.1 + (n3 - 0.5) * 0.3).toFixed(1));
+      weightLogs.push({
+        id: `wt-${date}`,
+        date,
+        weightKg: scaleKg,
+        bodyFatPct: i % 3 === 0 || isToday ? bfPct : undefined,
+        mood: isPoorSleep ? 'tired' : isSocialDay ? 'bloated' : n1 > 0.55 ? 'great' : 'calm',
+        note: isSocialDay ? '昨晚聚餐轻微水肿，看趋势线稳住' : isToday ? '晨起空腹称重' : undefined,
+        createdAt: Date.now() - i * 86_400_000,
+      });
+    }
+
+    // Body measurements weekly
+    if (i % 7 === 0) {
+      bodyMeasurements.push({
+        id: `bm-${date}`,
+        date,
+        waistCm: Number((88.5 - progress * 4.3).toFixed(1)),
+        hipCm: Number((98.2 - progress * 2.1).toFixed(1)),
+        chestCm: Number((97.0 - progress * 0.8).toFixed(1)),
+        armCm: Number((33.4 - progress * 0.2).toFixed(1)),
+        thighCm: Number((57.6 - progress * 1.4).toFixed(1)),
+      });
+    }
+
+    // Steps
+    dailySteps[date] = isToday ? 6420 : Math.round(6200 + n2 * 5200);
+
+    // Water logs
+    const targetCups = isToday ? 5 : Math.round(5 + n1 * 3);
+    for (let c = 0; c < targetCups; c++) {
+      waterLogs.push({
+        id: `wtr-${date}-${c}`,
+        date,
+        amountMl: c % 2 === 0 ? 350 : 300,
+        timestamp: Date.now() - i * 86_400_000 + c * 7_200_000,
+      });
+    }
+
+    // Exercise logs (~4x per week)
+    if (i > 0 && (i % 7 === 0 || i % 7 === 2 || i % 7 === 4 || i % 7 === 5)) {
+      const isStrength = i % 2 === 0;
+      exerciseLogs.push({
+        id: `ex-${date}`,
+        date,
+        name: isStrength ? '器械抗阻 / 力量训练' : i % 3 === 0 ? '慢跑 (配速 6:30-7:30)' : '快走 / 爬坡散步',
+        category: isStrength ? 'strength' : i % 3 === 0 ? 'cardio' : 'walking',
+        durationMin: isStrength ? 45 : 35,
+        met: isStrength ? 5.0 : i % 3 === 0 ? 7.2 : 4.3,
+        caloriesBurned: isStrength ? 295 : i % 3 === 0 ? 320 : 198,
+        timestamp: Date.now() - i * 86_400_000 + 36_000_000,
+      });
+    } else if (isToday) {
+      exerciseLogs.push({
+        id: `ex-${date}`,
+        date,
+        name: '快走 / 爬坡散步',
+        category: 'walking',
+        durationMin: 30,
+        met: 4.3,
+        caloriesBurned: 170,
+        notes: '午休户外快走 30 分钟',
+        timestamp: Date.now() - 3_600_000,
+      });
+    }
+
+    // Food logs (for past days full day; for today breakfast + lunch + snack so user has room to log dinner!)
+    const tsBase = Date.now() - i * 86_400_000;
+    // Breakfast
+    foodLogs.push(
+      {
+        id: `fl-${date}-b1`,
+        date,
+        mealType: 'breakfast',
+        foodId: 'boiled-egg',
+        name: '水煮鸡蛋 / 茶叶蛋',
+        grams: 110,
+        servingLabel: '2个 (110g)',
+        calories: 158,
+        protein: 13.9,
+        carbs: 1.2,
+        fat: 10.8,
+        fiber: 0,
+        timestamp: tsBase + 28_800_000,
+      },
+      {
+        id: `fl-${date}-b2`,
+        date,
+        mealType: 'breakfast',
+        foodId: n1 > 0.5 ? 'whole-wheat-bread' : 'rolled-oats',
+        name: n1 > 0.5 ? '100%全麦吐司面包' : '即食纯燕麦片 (干)',
+        grams: n1 > 0.5 ? 70 : 45,
+        servingLabel: n1 > 0.5 ? '2片 (70g)' : '4勺 (45g)',
+        calories: n1 > 0.5 ? 172 : 170,
+        protein: n1 > 0.5 ? 7.3 : 6.1,
+        carbs: n1 > 0.5 ? 30.2 : 29.8,
+        fat: n1 > 0.5 ? 2.5 : 3.0,
+        fiber: n1 > 0.5 ? 4.8 : 4.5,
+        timestamp: tsBase + 29_000_000,
+      },
+      {
+        id: `fl-${date}-b3`,
+        date,
+        mealType: 'breakfast',
+        foodId: 'skim-latte',
+        name: '脱脂/燕麦无糖拿铁',
+        grams: 380,
+        servingLabel: '1大杯 (380ml)',
+        calories: 118,
+        protein: 8.7,
+        carbs: 13.7,
+        fat: 2.7,
+        fiber: 0,
+        timestamp: tsBase + 29_200_000,
+      },
+    );
+
+    // Lunch
+    if (n2 > 0.45) {
+      foodLogs.push(
+        {
+          id: `fl-${date}-l1`,
+          date,
+          mealType: 'lunch',
+          foodId: 'chicken-breast-cooked',
+          name: '香煎/水煮鸡胸肉',
+          grams: 170,
+          servingLabel: '1大块 (170g)',
+          calories: 226,
+          protein: 46.9,
+          carbs: 0.9,
+          fat: 3.6,
+          fiber: 0,
+          timestamp: tsBase + 43_200_000,
+        },
+        {
+          id: `fl-${date}-l2`,
+          date,
+          mealType: 'lunch',
+          foodId: 'brown-quinoa-rice',
+          name: '糙米藜麦杂粮饭 (熟)',
+          grams: 180,
+          servingLabel: '1碗 (180g)',
+          calories: 202,
+          protein: 6.5,
+          carbs: 40.3,
+          fat: 2.0,
+          fiber: 5.0,
+          timestamp: tsBase + 43_400_000,
+        },
+        {
+          id: `fl-${date}-l3`,
+          date,
+          mealType: 'lunch',
+          foodId: 'broccoli-steamed',
+          name: '白灼/清炒西兰花',
+          grams: 200,
+          servingLabel: '1盘 (200g)',
+          calories: 70,
+          protein: 5.6,
+          carbs: 13.2,
+          fat: 0.8,
+          fiber: 6.6,
+          timestamp: tsBase + 43_600_000,
+        },
+      );
+    } else {
+      foodLogs.push({
+        id: `fl-${date}-l1`,
+        date,
+        mealType: 'lunch',
+        foodId: 'light-salad-chicken',
+        name: '轻食鸡胸肉藜麦能量碗 (油醋汁)',
+        grams: 450,
+        servingLabel: '1份标准碗 (450g)',
+        calories: 531,
+        protein: 44.1,
+        carbs: 50.4,
+        fat: 16.2,
+        fiber: 11.3,
+        timestamp: tsBase + 43_200_000,
+      });
+    }
+
+    // Afternoon Snack
+    foodLogs.push({
+      id: `fl-${date}-s1`,
+      date,
+      mealType: 'snack',
+      foodId: n3 > 0.5 ? 'greek-yogurt-unsweetened' : 'whey-protein-scoop',
+      name: n3 > 0.5 ? '无糖希腊酸奶' : '乳清蛋白粉 (冲饮)',
+      grams: n3 > 0.5 ? 160 : 32,
+      servingLabel: n3 > 0.5 ? '1杯 (160g)' : '1勺 (32g)',
+      calories: n3 > 0.5 ? 117 : 122,
+      protein: n3 > 0.5 ? 15.7 : 25.6,
+      carbs: n3 > 0.5 ? 6.2 : 2.1,
+      fat: n3 > 0.5 ? 3.0 : 1.1,
+      fiber: n3 > 0.5 ? 0 : 0.3,
+      timestamp: tsBase + 57_600_000,
+    });
+
+    // Dinner (for past days complete; for today leave open or add a light snack so user sees realistic in-progress day)
+    if (!isToday) {
+      if (isSocialDay) {
+        foodLogs.push(
+          {
+            id: `fl-${date}-d1`,
+            date,
+            mealType: 'dinner',
+            foodId: 'hotpot-beef-clear',
+            name: '潮汕牛肉火锅 (清汤涮肉+蔬菜)',
+            grams: 620,
+            servingLabel: '聚餐份 (620g)',
+            calories: 694,
+            protein: 85.6,
+            carbs: 21.7,
+            fat: 28.5,
+            fiber: 11.2,
+            timestamp: tsBase + 68_400_000,
+          },
+          {
+            id: `fl-${date}-d2`,
+            date,
+            mealType: 'dinner',
+            foodId: 'light-milk-tea',
+            name: '轻乳茶 / 伯牙绝弦 (不另加糖)',
+            grams: 450,
+            servingLabel: '1中杯 (450ml)',
+            calories: 162,
+            protein: 5.4,
+            carbs: 18.5,
+            fat: 7.2,
+            fiber: 0,
+            timestamp: tsBase + 70_000_000,
+          },
+        );
+      } else {
+        foodLogs.push(
+          {
+            id: `fl-${date}-d1`,
+            date,
+            mealType: 'dinner',
+            foodId: n1 > 0.45 ? 'lean-beef-cooked' : 'shrimp-cooked',
+            name: n1 > 0.45 ? '卤牛腱子 / 瘦牛肉' : '白灼基围虾 / 虾仁',
+            grams: 150,
+            servingLabel: '1份 (150g)',
+            calories: n1 > 0.45 ? 222 : 149,
+            protein: n1 > 0.45 ? 39.3 : 32.7,
+            carbs: n1 > 0.45 ? 1.8 : 0.6,
+            fat: n1 > 0.45 ? 6.2 : 1.4,
+            fiber: 0,
+            timestamp: tsBase + 66_600_000,
+          },
+          {
+            id: `fl-${date}-d2`,
+            date,
+            mealType: 'dinner',
+            foodId: 'sweet-potato-steamed',
+            name: '蒸红薯 / 紫薯',
+            grams: 200,
+            servingLabel: '1个 (200g)',
+            calories: 172,
+            protein: 3.2,
+            carbs: 40.2,
+            fat: 0.2,
+            fiber: 6.0,
+            timestamp: tsBase + 66_800_000,
+          },
+          {
+            id: `fl-${date}-d3`,
+            date,
+            mealType: 'dinner',
+            foodId: 'leafy-greens-stirfry',
+            name: '清炒时蔬 (油麦菜/生菜/菠菜)',
+            grams: 220,
+            servingLabel: '1盘 (220g)',
+            calories: 101,
+            protein: 4.6,
+            carbs: 7.9,
+            fat: 6.2,
+            fiber: 4.8,
+            timestamp: tsBase + 67_000_000,
+          },
+        );
+      }
+    }
+
+    // Habit check-ins (high consistency last 14 days so streak & heatmap shine!)
+    const checked: string[] = [];
+    if (isToday) {
+      checked.push('h-protein', 'h-water', 'h-no-sugar-drink', 'h-log-meals');
+    } else if (i <= 14) {
+      checked.push('h-protein', 'h-log-meals');
+      if (n1 > 0.15) checked.push('h-water');
+      if (n2 > 0.22) checked.push('h-steps');
+      if (!isSocialDay) checked.push('h-no-sugar-drink');
+      if (!isPoorSleep) checked.push('h-sleep');
+    } else if (i % 11 !== 0) {
+      if (n1 > 0.25) checked.push('h-protein', 'h-log-meals');
+      if (n2 > 0.35) checked.push('h-water', 'h-steps');
+      if (n3 > 0.3) checked.push('h-no-sugar-drink');
+      if (!isPoorSleep) checked.push('h-sleep');
+    }
+    habitCheckIns[date] = checked;
+  }
+
+  // Active fasting session started 13.5 hours ago so user immediately sees live metabolic ring!
+  const fastingSessions = [
+    {
+      id: 'fast-prev-1',
+      startAt: Date.now() - 40 * 3_600_000,
+      targetHours: 16,
+      endAt: Date.now() - 23.5 * 3_600_000,
+    },
+    {
+      id: 'fast-active',
+      startAt: Date.now() - 13.4 * 3_600_000,
+      targetHours: 16,
+      endAt: null,
+    },
+  ];
+
+  return {
+    version: 1,
+    profile,
+    preferences: {
+      theme: 'dark',
+      locale: 'zh',
+      showDemoBanner: true,
+    },
+    favoriteFoodIds: [
+      'boiled-egg',
+      'chicken-breast-cooked',
+      'skim-latte',
+      'brown-quinoa-rice',
+      'shrimp-cooked',
+      'greek-yogurt-unsweetened',
+      'broccoli-steamed',
+      'light-salad-chicken',
+    ],
+    customFoods: [],
+    mealTemplates: DEFAULT_MEAL_TEMPLATES,
+    foodLogs,
+    weightLogs,
+    bodyMeasurements,
+    waterLogs,
+    exerciseLogs,
+    sleepLogs,
+    dailySteps,
+    habits: DEFAULT_HABITS,
+    habitCheckIns,
+    streakFreezeDates: [addDaysIso(todayIso, -15)],
+    fastingSessions,
+    checkInHistory: [],
+  };
+}
+
+/** Creates a clean fresh user state when user chooses "清空演示数据，开启我的真实记录" */
+export function createFreshHealthState(profileOverrides?: Partial<UserProfile>): HealthDataState {
+  const todayIso = toLocalIsoDate();
+  const baseProfile = createDefaultProfile(todayIso);
+  const startWeight = profileOverrides?.startWeightKg ?? baseProfile.startWeightKg;
+  return {
+    version: 1,
+    profile: {
+      ...baseProfile,
+      name: '我',
+      startDate: todayIso,
+      calibratedTdee: null,
+      onboardingCompleted: true,
+      ...profileOverrides,
+    },
+    preferences: {
+      theme: 'dark',
+      locale: 'zh',
+      showDemoBanner: false,
+    },
+    favoriteFoodIds: ['boiled-egg', 'chicken-breast-cooked', 'skim-latte', 'brown-quinoa-rice'],
+    customFoods: [],
+    mealTemplates: DEFAULT_MEAL_TEMPLATES,
+    foodLogs: [],
+    weightLogs: [
+      {
+        id: `wt-init-${todayIso}`,
+        date: todayIso,
+        weightKg: startWeight,
+        bodyFatPct: profileOverrides?.bodyFatPct ?? undefined,
+        mood: 'great',
+        note: '起始体重记录',
+        createdAt: Date.now(),
+      },
+    ],
+    bodyMeasurements: [],
+    waterLogs: [],
+    exerciseLogs: [],
+    sleepLogs: [],
+    dailySteps: {},
+    habits: DEFAULT_HABITS,
+    habitCheckIns: {},
+    streakFreezeDates: [],
+    fastingSessions: [],
+    checkInHistory: [],
+  };
+}

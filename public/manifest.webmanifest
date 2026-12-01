@@ -1,0 +1,17 @@
+{
+  "name": "LeanPulse 轻律 · 科学减脂与健康坚持系统",
+  "short_name": "LeanPulse 轻律",
+  "description": "科学减脂与健康坚持可视化系统：自适应TDEE、EMA体重平滑、每周弹性热量池、轻断食节律与习惯热力图。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

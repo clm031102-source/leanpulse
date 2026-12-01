@@ -1,0 +1,303 @@
+import React from 'react';
+import {
+  BarChart3,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Command,
+  Flame,
+  LayoutDashboard,
+  Moon,
+  Plus,
+  Scale,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Utensils,
+} from 'lucide-react';
+import type { AppTab } from '@/types/health';
+import { useHealthStore } from '@/store/useHealthStore';
+import { formatDisplayDate, toLocalIsoDate } from '@/lib/date';
+import { computeHabitStreakStats } from '@/lib/nutrition';
+import { cn } from '@/lib/cn';
+
+const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType }[] = [
+  { id: 'dashboard', label: '今日总览', shortLabel: '今日', icon: LayoutDashboard },
+  { id: 'diary', label: '饮食运动', shortLabel: '记录', icon: Utensils },
+  { id: 'trends', label: '趋势分析', shortLabel: '分析', icon: BarChart3 },
+  { id: 'habits', label: '坚持打卡', shortLabel: '打卡', icon: Flame },
+  { id: 'plan', label: '科学方案', shortLabel: '方案', icon: SlidersHorizontal },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const activeTab = useHealthStore((s) => s.activeTab);
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const selectedDate = useHealthStore((s) => s.selectedDate);
+  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
+  const shiftSelectedDate = useHealthStore((s) => s.shiftSelectedDate);
+  const theme = useHealthStore((s) => s.preferences.theme);
+  const toggleTheme = useHealthStore((s) => s.toggleTheme);
+  const showDemoBanner = useHealthStore((s) => s.preferences.showDemoBanner);
+  const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
+  const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
+  const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
+  const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
+  const profile = useHealthStore((s) => s.profile);
+  const habits = useHealthStore((s) => s.habits);
+  const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
+  const foodLogs = useHealthStore((s) => s.foodLogs);
+  const waterLogs = useHealthStore((s) => s.waterLogs);
+  const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
+
+  const todayIso = toLocalIsoDate();
+  const isToday = selectedDate === todayIso;
+  const streak = computeHabitStreakStats(
+    habits,
+    habitCheckIns,
+    foodLogs,
+    waterLogs,
+    streakFreezeDates,
+    todayIso,
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 py-5 backdrop-blur-xl md:sticky md:top-0 md:flex md:h-screen">
+        {/* Brand */}
+        <div className="flex items-center gap-3 px-2">
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/25">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <path d="M3 13h4l2.5-6 4 10 2.5-4H21" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                LeanPulse
+              </span>
+              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-500">
+                轻律
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">科学减脂 · 长期坚持 OS</p>
+          </div>
+        </div>
+
+        {/* Streak Pill */}
+        <div className="mt-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-cyan-500/5 to-transparent p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">连续坚持</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-500">
+              <Flame className="h-3.5 w-3.5 fill-amber-500/30" />
+              {streak.currentStreak} 天
+            </span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span>30日达成率 {streak.completionRate30d}%</span>
+            <span>豁免盾 ×{streak.availableShields}</span>
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav className="mt-5 flex-1 space-y-1" aria-label="主导航">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={cn(
+                  'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
+                  active
+                    ? 'bg-emerald-500/14 text-emerald-600 dark:text-emerald-300 shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:bg-slate-500/8 hover:text-[var(--text-primary)]',
+                )}
+              >
+                <Icon className={cn('h-4 w-4', active ? 'text-emerald-500' : 'opacity-75')} />
+                <span>{item.label}</span>
+                {active && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Quick Actions Footer */}
+        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+          <button
+            onClick={() => setQuickFoodMeal('lunch')}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:bg-emerald-400 active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4" />
+            快速记一餐
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setQuickWeighOpen(true)}
+              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-emerald-500/40"
+            >
+              <Scale className="h-3.5 w-3.5 text-cyan-500" />
+              记体重
+            </button>
+            <button
+              onClick={() => setCommandPaletteOpen(true)}
+              title="快捷命令面板 (Ctrl+K)"
+              className="lp-surface-2 flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40"
+            >
+              <Command className="h-3.5 w-3.5" />
+              <span>K</span>
+            </button>
+            <button
+              onClick={toggleTheme}
+              aria-label="切换明暗主题"
+              className="lp-surface-2 flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+          <div className="px-1 pt-1 text-[11px] text-[var(--text-muted)]">
+            {profile.name} · 目标 {profile.targetWeightKg.toFixed(1)} kg
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-8">
+        {/* Top Bar with Day Navigator */}
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-4 py-3 backdrop-blur-xl md:px-7">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            {/* Mobile Brand */}
+            <div className="flex items-center gap-2 md:hidden">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M3 13h4l2.5-6 4 10 2.5-4H21" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <span className="text-sm font-bold text-[var(--text-primary)]">LeanPulse 轻律</span>
+            </div>
+
+            {/* Day Navigator */}
+            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1">
+              <button
+                onClick={() => shiftSelectedDate(-1)}
+                aria-label="前一天"
+                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-1.5 px-2 text-xs font-medium text-[var(--text-primary)] sm:text-sm">
+                <CalendarDays className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="tabular-nums">{formatDisplayDate(selectedDate, todayIso)}</span>
+              </div>
+              <button
+                onClick={() => shiftSelectedDate(1)}
+                aria-label="后一天"
+                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              {!isToday && (
+                <button
+                  onClick={() => setSelectedDate(todayIso)}
+                  className="ml-1 cursor-pointer rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  回今天
+                </button>
+              )}
+            </div>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setQuickWeighOpen(true)}
+                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 md:hidden"
+              >
+                <Scale className="h-3.5 w-3.5 text-cyan-500" />
+                称重
+              </button>
+              <button
+                onClick={() => setCommandPaletteOpen(true)}
+                className="lp-surface-2 hidden cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40 md:inline-flex"
+              >
+                <span>快捷搜索 / 记一笔</span>
+                <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px]">
+                  Ctrl K
+                </kbd>
+              </button>
+              <button
+                onClick={toggleTheme}
+                aria-label="切换主题"
+                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Optional Demo Showcase Banner */}
+        {showDemoBanner && (
+          <div className="mx-auto w-full max-w-7xl px-4 pt-3 md:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/12 via-cyan-500/8 to-transparent px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span>
+                  当前展示 <strong>42 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与热力图。
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setOnboardingOpen(true)}
+                  className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+                >
+                  创建我的个人档案
+                </button>
+                <button
+                  onClick={dismissDemoBanner}
+                  className="cursor-pointer rounded-lg px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-slate-500/10"
+                >
+                  继续体验
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Active Page Container */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-7 md:py-6">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="移动端导航"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-2 py-1.5 backdrop-blur-xl md:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={cn(
+                  'flex cursor-pointer flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition',
+                  active ? 'text-emerald-500' : 'text-[var(--text-muted)]',
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

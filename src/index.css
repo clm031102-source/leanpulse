@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f3f6fa;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f8fafc;
+  --bg-elevated: #ffffff;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --chart-axis: #64748b;
+  --tooltip-bg: rgba(255, 255, 255, 0.96);
+}
+
+.dark {
+  --bg-canvas: #080c12;
+  --bg-surface: #101620;
+  --bg-surface-2: #151d2a;
+  --bg-elevated: #192231;
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --chart-grid: rgba(148, 163, 184, 0.12);
+  --chart-axis: #94a3b8;
+  --tooltip-bg: rgba(16, 22, 32, 0.96);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    sans-serif;
+  min-height: 100%;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(ellipse 70% 40% at 20% 0%, rgba(16, 185, 129, 0.09), transparent 60%),
+    radial-gradient(ellipse 60% 35% at 85% 0%, rgba(6, 182, 212, 0.07), transparent 60%);
+}
+
+body:not(.dark) {
+  background-image:
+    radial-gradient(ellipse 70% 40% at 15% 0%, rgba(16, 185, 129, 0.07), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 85% 0%, rgba(6, 182, 212, 0.06), transparent 55%);
+}
+
+.lp-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -16px rgba(0, 0, 0, 0.2);
+}
+
+.dark .lp-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 12px 28px -18px rgba(0, 0, 0, 0.65);
+}
+
+.lp-surface-2 {
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
