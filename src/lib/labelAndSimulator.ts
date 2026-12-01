@@ -26,6 +26,7 @@ export interface NutritionLabelResult {
   eatenCarbs: number;
   eatenFat: number;
   eatenSodiumMg: number;
+  highSodiumAlert: boolean;
   proteinCaloriePct: number;
   grade: 'green' | 'amber' | 'coral';
   gradeLabel: string;
@@ -54,6 +55,8 @@ export function analyzeChineseNutritionLabel(input: NutritionLabelInput): Nutrit
   const eatenCarbs = Number((Math.max(0, input.carbsPerBasis || 0) * scaleToEaten).toFixed(1));
   const eatenFat = Number((Math.max(0, input.fatPerBasis || 0) * scaleToEaten).toFixed(1));
   const eatenSodiumMg = Math.round(Math.max(0, input.sodiumMgPerBasis || 0) * scaleToEaten);
+  const sodiumPer100g = Math.round(Math.max(0, input.sodiumMgPerBasis || 0) * scaleTo100);
+  const highSodiumAlert = eatenSodiumMg >= 450 || sodiumPer100g >= 600;
 
   const proteinCaloriePct =
     eatenCalories > 0 ? Math.min(100, Math.round(((eatenProtein * 4) / eatenCalories) * 100)) : 0;
@@ -80,8 +83,8 @@ export function analyzeChineseNutritionLabel(input: NutritionLabelInput): Nutrit
     insights.push(`热量密度适中（${kcalPer100g} kcal/100g），纳入今日预算即可安心吃`);
   }
 
-  if (eatenSodiumMg >= 650) {
-    insights.push(`本份含钠约 ${eatenSodiumMg}mg（偏咸），明早体重若微涨属正常储水，多喝水即可`);
+  if (highSodiumAlert) {
+    insights.push(`本份含钠约 ${eatenSodiumMg}mg（偏咸），明早体重若微涨属正常水分滞留，多喝水即可`);
   }
 
   return {
@@ -94,6 +97,7 @@ export function analyzeChineseNutritionLabel(input: NutritionLabelInput): Nutrit
     eatenCarbs,
     eatenFat,
     eatenSodiumMg,
+    highSodiumAlert,
     proteinCaloriePct,
     grade,
     gradeLabel,

@@ -738,17 +738,22 @@ export function QuickFoodModal() {
               </div>
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3 sm:col-span-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge
-                    tone={
-                      labelAnalysis.grade === 'green'
-                        ? 'emerald'
-                        : labelAnalysis.grade === 'coral'
-                          ? 'rose'
-                          : 'amber'
-                    }
-                  >
-                    {labelAnalysis.gradeLabel}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      tone={
+                        labelAnalysis.grade === 'green'
+                          ? 'emerald'
+                          : labelAnalysis.grade === 'coral'
+                            ? 'rose'
+                            : 'amber'
+                      }
+                    >
+                      {labelAnalysis.gradeLabel}
+                    </Badge>
+                    {labelAnalysis.highSodiumAlert && (
+                      <Badge tone="amber">高钠预警 · 易储水</Badge>
+                    )}
+                  </div>
                   <span className="text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
                     实吃 {labelAnalysis.eatenCalories} kcal
                   </span>
@@ -767,7 +772,7 @@ export function QuickFoodModal() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="sticky bottom-0 -mx-5 -mb-4 flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-3 backdrop-blur-md">
               <Button size="sm" variant="subtle" onClick={() => handleLogLabelResult(false)}>
                 仅记入本餐
               </Button>

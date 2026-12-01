@@ -1,15 +1,22 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   Database,
   Download,
   RefreshCw,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Timer,
   Upload,
   UserCheck,
+  WifiOff,
 } from 'lucide-react';
+import {
+  buildFoodCsv,
+  buildWeightCsv,
+  inspectStorageHealth,
+} from '@/lib/pwaAndStorage';
 import {
   Bar,
   BarChart,
@@ -61,10 +68,18 @@ const CYCLING_PRESETS: { name: string; desc: string; offsets: Record<WeekdayKey,
   },
 ];
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export function PlanView() {
   const profile = useHealthStore((s) => s.profile);
   const weightLogs = useHealthStore((s) => s.weightLogs);
   const foodLogs = useHealthStore((s) => s.foodLogs);
+  const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
+  const waterLogs = useHealthStore((s) => s.waterLogs);
+  const sleepLogs = useHealthStore((s) => s.sleepLogs);
   const updateProfile = useHealthStore((s) => s.updateProfile);
   const exportJsonBackup = useHealthStore((s) => s.exportJsonBackup);
   const importJsonBackup = useHealthStore((s) => s.importJsonBackup);
@@ -73,7 +88,22 @@ export function PlanView() {
   const showToast = useHealthStore((s) => s.showToast);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const todayIso = toLocalIsoDate();
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const storageHealth = useMemo(
+    () => inspectStorageHealth({ foodLogs, weightLogs, exerciseLogs, waterLogs, sleepLogs }),
+    [foodLogs, weightLogs, exerciseLogs, waterLogs, sleepLogs],
+  );
 
   const weightSeries = useMemo(() => computeWeightTrendSeries(weightLogs), [weightLogs]);
   const currentWeightKg = weightSeries[weightSeries.length - 1]?.trendKg ?? profile.startWeightKg;
@@ -117,12 +147,23 @@ export function PlanView() {
   };
 
   const handleExportCsv = () => {
-    const header = '日期,餐次,食物名称,克重,热量kcal,蛋白g,碳水g,脂肪g,纤维g';
-    const rows = foodLogs.map((f) =>
-      [f.date, f.mealType, `"${f.name.replace(/"/g, '""')}"`, f.grams, f.calories, f.protein, f.carbs, f.fat, f.fiber].join(','),
-    );
-    downloadFile(`\uFEFF${[header, ...rows].join('\n')}`, `leanpulse-food-diary-${todayIso}.csv`, 'text/csv;charset=utf-8');
+    downloadFile(buildFoodCsv(foodLogs), `leanpulse-food-diary-${todayIso}.csv`, 'text/csv;charset=utf-8');
     showToast('已导出饮食明细 CSV 表格');
+  };
+
+  const handleExportWeightCsv = () => {
+    downloadFile(buildWeightCsv(weightSeries), `leanpulse-weight-trend-${todayIso}.csv`, 'text/csv;charset=utf-8');
+    showToast('已导出体重与 EMA 趋势 CSV 表格');
+  };
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res.outcome === 'accepted') {
+      showToast('已安装 LeanPulse 到主屏幕 / 桌面！');
+    }
+    setInstallPrompt(null);
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -413,7 +454,27 @@ export function PlanView() {
               所有健康记录 100% 存储在你的浏览器本地，零云端追踪、零广告，支持随时导出迁移。
             </p>
 
-            <div className="mt-4 space-y-2.5">
+            {/* Storage Health & Offline PWA Diagnostics */}
+            <div className="lp-surface-2 mt-3.5 rounded-xl p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <WifiOff className="h-3.5 w-3.5 text-emerald-500" />
+                  离线 PWA 已就绪
+                </span>
+                <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                  本地占用 <strong className="text-[var(--text-primary)]">{storageHealth.kbUsed} KB</strong> · 共{' '}
+                  {storageHealth.totalRecords} 条记录
+                </span>
+              </div>
+              {installPrompt && (
+                <Button size="sm" variant="primary" className="mt-2.5 w-full" onClick={handleInstallPwa}>
+                  <Smartphone className="h-3.5 w-3.5" />
+                  一键安装 LeanPulse 到主屏幕 / 桌面
+                </Button>
+              )}
+            </div>
+
+            <div className="mt-3.5 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="subtle" onClick={handleExportJson}>
                   <Download className="h-4 w-4 text-emerald-500" />
@@ -432,10 +493,16 @@ export function PlanView() {
                 />
               </div>
 
-              <Button variant="subtle" className="w-full" onClick={handleExportCsv}>
-                <Download className="h-4 w-4 text-amber-500" />
-                导出饮食记录 CSV (Excel 可打开)
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="subtle" onClick={handleExportCsv}>
+                  <Download className="h-4 w-4 text-amber-500" />
+                  导出饮食 CSV
+                </Button>
+                <Button variant="subtle" onClick={handleExportWeightCsv}>
+                  <Download className="h-4 w-4 text-violet-400" />
+                  导出体重 CSV
+                </Button>
+              </div>
 
               <div className="border-t border-[var(--border-subtle)] pt-3">
                 <div className="flex flex-col gap-2">

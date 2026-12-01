@@ -52,3 +52,10 @@
 - Built **Chinese Packaging kJ-to-kcal Nutrition Label Analyzer** (`src/lib/labelAndSimulator.ts` + QuickFoodModal `"包装kJ换算"` tab): automatically divides Chinese packaging kJ by `4.184`, normalizes custom serving sizes, grades foods with an adherence-neutral Nutrition Traffic Light (`绿灯优选 / 适量享用 / 高密警惕`), warns on high sodium water retention (`>=650mg`), and lets users log or save to custom foods in 1 click.
 - Built **Interactive What-If Fat-Loss Trajectory Simulator** (`src/components/trends/WhatIfSimulatorCard.tsx`): live sliders for Extra Daily Steps (+0 to +6,000), Daily Calorie Shift (-250 to +250 kcal), and Monthly Social/Refeed Days (0–4) with live Recharts dual-curve trajectory forecast, exact days saved, projected arrival date, and aggressive-deficit guardrails.
 - Added 4 unit tests in `src/lib/__tests__/labelAndSimulator.test.ts` (21/21 tests passing).
+
+## Iteration 7 — `v0.7.0` Offline PWA Service Worker, Crash-Proof ErrorBoundary & Storage Diagnostics (2026-12-01 12:48–13:02)
+- Added production **Offline-First PWA Service Worker** (`public/sw.js` + automatic production-only registration in `src/main.tsx` + `beforeinstallprompt` install button in PlanView).
+- Added global crash-proof **`ErrorBoundary`** (`src/components/shell/ErrorBoundary.tsx`) with 1-click **"紧急导出本地备份"** directly reading raw `localStorage` so user data is protected even under unexpected runtime errors.
+- Added **Local Storage Health & Diagnostics** telemetry card (`KB` footprint + total tracked entries) and **Weight & EMA Trend CSV Export** alongside Food CSV Export (`src/lib/pwaAndStorage.ts`).
+- Addressed all 3 v0.6.0 QA visual polish items: sticky mobile bottom CTA bar inside `QuickFoodModal` (`包装kJ换算`), explicit **`高钠预警 · 易储水`** amber badge when sodium exceeds `450mg/serving` or `600mg/100g`, and compact mobile header row on `WhatIfSimulatorCard`.
+- Added Vitest tests for `ErrorBoundary`, CSV export escaping, and storage diagnostics (24/24 tests passing).

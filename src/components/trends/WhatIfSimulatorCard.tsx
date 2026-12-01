@@ -58,13 +58,15 @@ export function WhatIfSimulatorCard({
 
   return (
     <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Sliders className="h-4 w-4 text-emerald-500" />
             <h2 className="text-base font-bold text-[var(--text-primary)]">
               What-If 减脂进度推演模拟器
             </h2>
+          </div>
+          <div className="flex items-center gap-2">
             {sim.daysSaved > 0 ? (
               <Badge tone="emerald">预计提前 {sim.daysSaved} 天达标</Badge>
             ) : sim.daysSaved < 0 ? (
@@ -72,15 +74,15 @@ export function WhatIfSimulatorCard({
             ) : (
               <Badge tone="cyan">与原计划同步</Badge>
             )}
+            <Button size="sm" variant="ghost" onClick={handleReset}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              重置
+            </Button>
           </div>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            拖动下方滑块即时模拟：如果每天多走 2000 步、少喝一杯奶茶，或每月放纵聚餐 2 天，达标日期会怎么变？
-          </p>
         </div>
-        <Button size="sm" variant="ghost" onClick={handleReset}>
-          <RotateCcw className="h-3.5 w-3.5" />
-          重置基准
-        </Button>
+        <p className="text-xs text-[var(--text-secondary)]">
+          拖动下方滑块即时模拟：如果每天多走 2000 步、少喝一杯奶茶，或每月放纵聚餐 2 天，达标日期会怎么变？
+        </p>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
