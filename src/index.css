@@ -80,6 +80,18 @@ body:not(.dark) {
   font-variant-numeric: tabular-nums;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(16, 185, 129, 0.65);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* Clean custom scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

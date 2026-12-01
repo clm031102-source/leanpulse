@@ -152,21 +152,29 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     }
 
     // Weight entry (skip ~15% days realistically, always include today & recent days)
-    const shouldWeigh = i <= 6 || n2 > 0.16;
+    const prevNightPoorSleep = (i + 1) % 9 === 3;
+    const prevNightSocial = (i + 1) % 7 === 1;
+    const shouldWeigh = i <= 6 || prevNightPoorSleep || isPoorSleep || n2 > 0.14;
     if (shouldWeigh) {
       const trueWeight = startW + (endTrueW - startW) * progress;
-      // Add realistic water retention spike after social day or poor sleep
-      const spike = (isSocialDay ? 0.55 : 0) + (isPoorSleep ? 0.35 : 0);
-      const dailyJitter = (n1 - 0.5) * 0.55;
+      // Poor sleep or high-sodium social meal on night (d-1) causes realistic water retention on morning d!
+      const spike = (prevNightSocial ? 0.52 : 0) + (prevNightPoorSleep ? 0.44 : 0);
+      const dailyJitter = (n1 - 0.5) * 0.36;
       const scaleKg = Number((trueWeight + spike + dailyJitter).toFixed(1));
-      const bfPct = Number((23.4 - progress * 2.1 + (n3 - 0.5) * 0.3).toFixed(1));
+      const bfPct = Number((24.8 - progress * 2.4 + (n3 - 0.5) * 0.25).toFixed(1));
       weightLogs.push({
         id: `wt-${date}`,
         date,
         weightKg: scaleKg,
         bodyFatPct: i % 3 === 0 || isToday ? bfPct : undefined,
-        mood: isPoorSleep ? 'tired' : isSocialDay ? 'bloated' : n1 > 0.55 ? 'great' : 'calm',
-        note: isSocialDay ? '昨晚聚餐轻微水肿，看趋势线稳住' : isToday ? '晨起空腹称重' : undefined,
+        mood: prevNightPoorSleep ? 'tired' : prevNightSocial ? 'bloated' : n1 > 0.55 ? 'great' : 'calm',
+        note: prevNightSocial
+          ? '昨晚聚餐轻微水肿，看趋势线稳住'
+          : prevNightPoorSleep
+            ? '昨晚睡眠不足导致晨重略涨，属正常水分波动'
+            : isToday
+              ? '晨起空腹称重'
+              : undefined,
         createdAt: Date.now() - i * 86_400_000,
       });
     }

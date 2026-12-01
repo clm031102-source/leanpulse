@@ -20,7 +20,10 @@ import {
   Trash2,
   TrendingDown,
 } from 'lucide-react';
-import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
+import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
+import { BUILTIN_FOODS } from '@/data/foodCatalog';
+import { buildRemainingBudgetSuggestions } from '@/lib/smartMealParser';
+import { formatMonthDay } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -78,6 +81,9 @@ export function DashboardView() {
   const upsertSleepLog = useHealthStore((s) => s.upsertSleepLog);
   const startFasting = useHealthStore((s) => s.startFasting);
   const stopFasting = useHealthStore((s) => s.stopFasting);
+  const adjustFastingStart = useHealthStore((s) => s.adjustFastingStart);
+  const addFoodLog = useHealthStore((s) => s.addFoodLog);
+  const customFoods = useHealthStore((s) => s.customFoods);
 
   const [showMathBreakdown, setShowMathBreakdown] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -191,7 +197,17 @@ export function DashboardView() {
   const fastProgress = activeFast ? Math.min(1, fastElapsedHours / fastTargetHours) : 0;
   const fastStage = getFastingStage(fastElapsedHours);
 
-  const sparklineData = weightSeries.slice(-14);
+  const sparklineData = weightSeries.slice(-14).map((p) => ({
+    ...p,
+    label: formatMonthDay(p.date),
+  }));
+
+  const smartMealSuggestions = useMemo(() => {
+    const catalog = [...customFoods, ...BUILTIN_FOODS];
+    const remKcal = Math.max(180, plan.targetCalories - dayMacros.calories);
+    const remProtein = Math.max(0, plan.proteinG - dayMacros.protein);
+    return buildRemainingBudgetSuggestions(remKcal, remProtein, catalog);
+  }, [customFoods, plan.targetCalories, plan.proteinG, dayMacros.calories, dayMacros.protein]);
   const weightDelta7d =
     weightSeries.length >= 2
       ? Number(
@@ -514,6 +530,17 @@ export function DashboardView() {
                       </linearGradient>
                     </defs>
                     <YAxis hide domain={['dataMin - 0.35', 'dataMax + 0.35']} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--tooltip-bg)',
+                        border: '1px solid var(--border-strong)',
+                        borderRadius: '10px',
+                        fontSize: '11px',
+                        padding: '4px 8px',
+                      }}
+                      labelFormatter={(l) => `${l}`}
+                      formatter={(val: number) => [`${val.toFixed(2)} kg`, 'EMA 趋势']}
+                    />
                     <Area
                       type="monotone"
                       dataKey="trendKg"
@@ -620,9 +647,21 @@ export function DashboardView() {
               max={fastTargetHours}
               colorClass="bg-gradient-to-r from-cyan-500 via-emerald-500 to-amber-500"
             />
-            <p className="mt-2 truncate text-[11px] text-[var(--text-muted)]">
-              {activeFast ? fastStage.descZh : '16:8 轻断食有助于减少夜宵摄入、稳定胰岛素'}
-            </p>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+              <p className="truncate text-[var(--text-muted)]">
+                {activeFast ? fastStage.descZh : '16:8 轻断食有助于减少夜宵摄入、稳定胰岛素'}
+              </p>
+              {activeFast && (
+                <button
+                  type="button"
+                  onClick={() => adjustFastingStart(Math.min(23, fastElapsedHours + 1))}
+                  title="忘记及时点开始？将开断时间前移 1 小时"
+                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-md border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-amber-500/40 hover:text-[var(--text-primary)]"
+                >
+                  提前1h
+                </button>
+              )}
+            </div>
           </div>
         </Card>
 
@@ -891,6 +930,87 @@ export function DashboardView() {
           </Card>
         </div>
       </div>
+      {/* Row 4: Smart Remaining-Budget Meal Recommender */}
+      {smartMealSuggestions.length > 0 && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-emerald-500" />
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  下一顿吃什么？按今日剩余预算智能推荐
+                </h2>
+                <Badge tone="emerald">
+                  余 {Math.max(0, remainingKcal)} kcal · 需补 {Math.max(0, Math.round(plan.proteinG - dayMacros.protein))}g 蛋白
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                告别晚上 6 点决策疲劳，以下组合自动匹配你今日剩余热量与保肌蛋白缺口
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            {smartMealSuggestions.map((sug) => (
+              <div
+                key={sug.id}
+                className="lp-surface-2 flex flex-col justify-between rounded-2xl p-4 transition hover:border-emerald-500/40"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      {sug.title}
+                    </span>
+                    <Badge tone="cyan">{sug.totalCalories} kcal</Badge>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {sug.reason}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] text-[var(--text-muted)]">
+                    {sug.items.map((it) => (
+                      <span
+                        key={it.food.id}
+                        className="rounded-md bg-slate-500/10 px-2 py-0.5 text-[var(--text-primary)]"
+                      >
+                        {it.food.name.split(' ')[0]} {it.grams}g
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
+                  <div className="flex gap-2.5 text-[11px] tabular-nums">
+                    <span className="font-semibold text-cyan-500">蛋 {sug.totalProtein}g</span>
+                    <span className="text-amber-500">碳 {sug.totalCarbs}g</span>
+                    <span className="text-violet-400">脂 {sug.totalFat}g</span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    onClick={() => {
+                      const targetMeal: MealType =
+                        dayFoods.some((f) => f.mealType === 'dinner') ? 'snack' : 'dinner';
+                      for (const it of sug.items) {
+                        addFoodLog({
+                          date: selectedDate,
+                          mealType: targetMeal,
+                          foodId: it.food.id,
+                          name: it.food.name,
+                          grams: it.grams,
+                          servingLabel: it.servingLabel,
+                          ...it.macros,
+                        });
+                      }
+                    }}
+                  >
+                    一键采纳
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

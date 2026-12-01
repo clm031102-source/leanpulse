@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Layers, Plus, Search, Sparkles, Star, Zap } from 'lucide-react';
+import { Layers, Plus, Search, Sparkles, Star, Wand2, Zap } from 'lucide-react';
 import { BUILTIN_FOODS, FOOD_CATEGORIES } from '@/data/foodCatalog';
 import { scaleFoodMacros } from '@/lib/nutrition';
+import { parseNaturalMealText } from '@/lib/smartMealParser';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { FoodItem, MealType } from '@/types/health';
 import { Badge, Button, Modal } from '@/components/ui/Primitives';
@@ -25,7 +26,8 @@ export function QuickFoodModal() {
   const toggleFavoriteFood = useHealthStore((s) => s.toggleFavoriteFood);
   const addCustomFood = useHealthStore((s) => s.addCustomFood);
 
-  const [mode, setMode] = useState<'catalog' | 'templates' | 'quick' | 'create'>('catalog');
+  const [mode, setMode] = useState<'catalog' | 'nlp' | 'templates' | 'quick' | 'create'>('catalog');
+  const [nlpText, setNlpText] = useState('');
   const [mealType, setMealType] = useState<MealType>(quickFoodMeal ?? 'lunch');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
@@ -51,6 +53,28 @@ export function QuickFoodModal() {
   const activeMeal = quickFoodMeal ?? mealType;
 
   const allFoods = useMemo(() => [...customFoods, ...BUILTIN_FOODS], [customFoods]);
+
+  const parsedNlpLines = useMemo(
+    () => (nlpText.trim() ? parseNaturalMealText(nlpText, allFoods) : []),
+    [nlpText, allFoods],
+  );
+
+  const handleBatchAddNlp = () => {
+    if (parsedNlpLines.length === 0) return;
+    for (const line of parsedNlpLines) {
+      addFoodLog({
+        date: selectedDate,
+        mealType: activeMeal,
+        foodId: line.food.id,
+        name: line.food.name,
+        grams: line.grams,
+        servingLabel: line.servingLabel,
+        ...line.macros,
+      });
+    }
+    setNlpText('');
+    setQuickFoodMeal(null);
+  };
 
   const filteredFoods = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -174,9 +198,10 @@ export function QuickFoodModal() {
             ))}
           </div>
 
-          <div className="flex gap-1 rounded-xl border border-[var(--border-subtle)] p-1 text-xs">
+          <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] p-1 text-xs">
             {[
               { id: 'catalog', label: '食物库', icon: Search },
+              { id: 'nlp', label: '一句话速记', icon: Wand2 },
               { id: 'templates', label: '常吃套餐', icon: Layers },
               { id: 'quick', label: '极速直录', icon: Zap },
               { id: 'create', label: '新建食物', icon: Plus },
@@ -348,6 +373,86 @@ export function QuickFoodModal() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Mode 1.5: Natural Language One-Sentence Smart Parser */}
+        {mode === 'nlp' && (
+          <div className="space-y-3.5">
+            <p className="text-xs text-[var(--text-secondary)]">
+              直接用自然语言输入这一餐吃了什么，系统本地秒级拆解克重、热量与三大营养素，无需联网：
+            </p>
+            <textarea
+              rows={2}
+              value={nlpText}
+              onChange={(e) => setNlpText(e.target.value)}
+              placeholder="例如：2个水煮蛋 2片全麦吐司 1杯脱脂拿铁"
+              className="lp-surface-2 w-full rounded-xl p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none"
+            />
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="py-1 text-[var(--text-muted)]">试试示例：</span>
+              {[
+                '2个水煮蛋 2片全麦吐司 1杯脱脂拿铁',
+                '180g鸡胸肉 1碗糙米饭 1盘西兰花',
+                '1个麦当劳板烧鸡腿堡 1杯冰美式',
+              ].map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => setNlpText(sample)}
+                  className="lp-surface-2 cursor-pointer rounded-full px-2.5 py-1 text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+
+            {parsedNlpLines.length > 0 ? (
+              <div className="space-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-emerald-500">
+                    已识别 {parsedNlpLines.length} 项食物
+                  </span>
+                  <span className="font-bold tabular-nums text-[var(--text-primary)]">
+                    合计 {parsedNlpLines.reduce((s, l) => s + l.macros.calories, 0)} kcal · 蛋白{' '}
+                    {parsedNlpLines.reduce((s, l) => s + l.macros.protein, 0).toFixed(1)}g
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {parsedNlpLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {line.food.name}
+                        </span>
+                        <span className="ml-2 text-[11px] text-[var(--text-muted)]">
+                          {line.servingLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 tabular-nums">
+                        <span className="text-cyan-500">P {line.macros.protein}g</span>
+                        <span className="font-bold text-[var(--text-primary)]">
+                          {line.macros.calories} kcal
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end pt-1">
+                  <Button size="sm" onClick={handleBatchAddNlp}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    一键批量记入本餐
+                  </Button>
+                </div>
+              </div>
+            ) : nlpText.trim() ? (
+              <div className="rounded-xl border border-dashed border-[var(--border-subtle)] py-4 text-center text-xs text-[var(--text-muted)]">
+                暂未识别到食物关键词，可试试“鸡胸肉 / 鸡蛋 / 拿铁 / 米饭 / 沙拉”等词
+              </div>
+            ) : null}
           </div>
         )}
 

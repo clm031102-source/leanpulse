@@ -239,7 +239,7 @@ export function TrendsView() {
             </span>
             <Badge tone={bmi.bmi < 24 ? 'emerald' : 'amber'}>{bmi.labelZh}</Badge>
           </div>
-          <div className="mt-2 text-[11px] tabular-nums text-[var(--text-secondary)]">
+          <div className="mt-2 truncate text-[11px] tabular-nums text-[var(--text-secondary)]">
             {leanMassKg ? `瘦体重 ${leanMassKg}kg · 体脂 ${profile.bodyFatPct}%` : '录入体脂率可追踪瘦体重'}
             {whr ? ` · WHR ${whr}` : ''}
           </div>
@@ -477,10 +477,10 @@ export function TrendsView() {
                   <strong className="tabular-nums text-[var(--text-primary)]">{m.value}%</strong>
                 </div>
               ))}
-              <div className="lp-surface-2 mt-2 rounded-xl p-2.5 text-[11px] text-[var(--text-secondary)]">
-                近 14 天蛋白达标天数：
-                <strong className="ml-1 tabular-nums text-cyan-500">
-                  {nutrition14d.filter((d) => d.protein >= d.targetProtein * 0.85).length} / 14 天
+              <div className="lp-surface-2 mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+                <span className="whitespace-nowrap">近14天蛋白达标</span>
+                <strong className="whitespace-nowrap tabular-nums text-cyan-500">
+                  {nutrition14d.filter((d) => d.protein >= d.targetProtein * 0.85).length}/14 天
                 </strong>
               </div>
             </div>
@@ -498,7 +498,7 @@ export function TrendsView() {
                 <h2 className="text-base font-bold text-[var(--text-primary)]">围度塑形趋势 (cm)</h2>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                有时体重平台但腰围已缩小 2cm，围度是消除平台期焦虑的强心剂
+                体重平台但腰围已缩小 2cm，围度是击碎平台期焦虑的最佳证据
               </p>
             </div>
             <Button size="sm" variant="subtle" onClick={() => setShowMeasureForm((v) => !v)}>

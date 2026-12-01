@@ -4,6 +4,7 @@ import {
   Award,
   Check,
   Copy,
+  Download,
   Flame,
   Plus,
   Shield,
@@ -11,6 +12,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react';
+import { exportWeeklySharePosterPng } from '@/lib/posterExporter';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -68,7 +70,8 @@ export function HabitsView() {
     [habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, todayIso],
   );
 
-  // Build 16 weeks (112 days) heatmap grid ending on todayIso
+  // Build 24 weeks (168 days) square heatmap grid ending on todayIso
+  const HEATMAP_WEEKS = 24;
   const heatmapDays = useMemo(() => {
     const foodByDate = new Map<string, { kcal: number; protein: number }>();
     for (const f of foodLogs) {
@@ -82,7 +85,7 @@ export function HabitsView() {
       waterByDate.set(w.date, (waterByDate.get(w.date) ?? 0) + w.amountMl);
     }
 
-    const totalCells = 112; // 16 columns x 7 rows
+    const totalCells = HEATMAP_WEEKS * 7; // 24 columns x 7 rows
     const cells = [];
     for (let i = totalCells - 1; i >= 0; i--) {
       const date = addDaysIso(todayIso, -i);
@@ -356,7 +359,7 @@ export function HabitsView() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-base font-bold text-[var(--text-primary)]">
-              16 周坚持热力矩阵 (Consistency Heatmap)
+              24 周坚持热力森林 (Half-Year Heatmap)
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
               把每一天的微小行动可视化成绿色森林 · 点击任意方块可直接跳转查看当日详情
@@ -387,19 +390,19 @@ export function HabitsView() {
           </div>
         </div>
 
-        {/* Heatmap Grid: responsive full-width 16 columns x 7 rows with weekday & month axes */}
+        {/* Heatmap Grid: crisp square 24 columns x 7 rows with weekday & month axes */}
         <div className="mt-4 overflow-x-auto pb-1">
-          <div className="min-w-[540px]">
+          <div className="min-w-[660px]">
             {/* Month markers row */}
-            <div className="mb-1.5 ml-8 grid grid-cols-16 gap-1.5 text-[10px] text-[var(--text-muted)]">
-              {Array.from({ length: 16 }, (_, colIdx) => {
+            <div className="mb-1.5 ml-8 grid grid-cols-24 gap-1.5 text-[10px] text-[var(--text-muted)]">
+              {Array.from({ length: HEATMAP_WEEKS }, (_, colIdx) => {
                 const cell = heatmapDays[colIdx * 7];
                 const prevCell = colIdx > 0 ? heatmapDays[(colIdx - 1) * 7] : null;
                 const month = cell ? Number(cell.date.slice(5, 7)) : null;
                 const prevMonth = prevCell ? Number(prevCell.date.slice(5, 7)) : null;
                 const showMonth = colIdx === 0 || month !== prevMonth;
                 return (
-                  <span key={colIdx} className="truncate text-left">
+                  <span key={colIdx} className="whitespace-nowrap text-left">
                     {showMonth && month ? `${month}月` : ''}
                   </span>
                 );
@@ -414,8 +417,8 @@ export function HabitsView() {
                   </span>
                 ))}
               </div>
-              {/* 16x7 cells filling card width */}
-              <div className="grid flex-1 grid-flow-col grid-cols-16 grid-rows-7 gap-1.5">
+              {/* 24x7 crisp rounded squares filling desktop card width */}
+              <div className="grid flex-1 grid-flow-col grid-cols-24 grid-rows-7 gap-1.5">
                 {heatmapDays.map((cell) => (
                   <button
                     key={cell.date}
@@ -431,7 +434,7 @@ export function HabitsView() {
                       showToast(`已切换到 ${cell.date}：${cell.detail}`);
                     }}
                     aria-label={`${cell.date} ${cell.detail}`}
-                    className={`aspect-square w-full max-h-6 cursor-pointer rounded-[5px] transition-transform hover:scale-110 ${levelBg(
+                    className={`aspect-square w-full cursor-pointer rounded-[5px] transition-transform hover:scale-115 ${levelBg(
                       cell.level,
                       cell.frozen,
                     )} ${cell.date === selectedDate ? 'ring-2 ring-white dark:ring-emerald-200' : ''}`}
@@ -663,10 +666,36 @@ export function HabitsView() {
             </div>
           </div>
 
-          <Button className="mt-4 w-full" variant="subtle" onClick={handleCopyWeeklyReport}>
-            <Copy className="h-4 w-4" />
-            复制本周复盘卡片文案
-          </Button>
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Button
+              variant="primary"
+              className="w-full"
+              onClick={() => {
+                const ok = exportWeeklySharePosterPng({
+                  userName: profile.name,
+                  dateRangeLabel: todayIso,
+                  currentStreak: streak.currentStreak,
+                  completionRate30d: streak.completionRate30d,
+                  totalLostKg: Number((profile.startWeightKg - currentWeightKg).toFixed(1)),
+                  weeklyTrendDeltaKg: weeklyReview.trendDelta,
+                  avgKcal: weeklyReview.avgKcal,
+                  avgProtein: weeklyReview.avgProtein,
+                  workoutsThisWeek: weeklyReview.weekWorkouts,
+                  unlockedBadges: achievements.filter((a) => a.current >= a.target).length,
+                  totalBadges: achievements.length,
+                  trendPoints: weightSeries.map((w) => w.trendKg),
+                });
+                showToast(ok ? '高清减脂打卡海报 PNG 已生成并下载！' : '海报导出失败');
+              }}
+            >
+              <Download className="h-4 w-4" />
+              导出高清海报 PNG
+            </Button>
+            <Button className="w-full" variant="subtle" onClick={handleCopyWeeklyReport}>
+              <Copy className="h-4 w-4" />
+              复制周报文案
+            </Button>
+          </div>
         </Card>
       </div>
 

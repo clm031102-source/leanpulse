@@ -22,3 +22,13 @@
 - Upgraded 16-week Consistency Heatmap to full-width responsive 16×7 grid with weekday & month axes, expanded demo journey to 84 days (~12 weeks), and added a 7-day habit completion mini-bar ribbon in Weekly Review card.
 - Added inline color-dot legend on Body Measurements chart, added scatter Y-axis padding on Sleep × Weight correlation chart, and eliminated vertical wrapping on all badges/buttons (`whitespace-nowrap shrink-0`).
 - Added smooth Framer Motion (`motion/react`) tab transition animations and hid native scrollbars on modal category pills.
+
+## Iteration 3 — `v0.3.0` Natural Language Meal Parser, Smart Budget Recommender & PNG Poster Exporter (2026-12-01 04:51–05:05)
+- Built deterministic client-side Chinese/English **Natural Language Meal Parser** (`src/lib/smartMealParser.ts`) inside QuickFoodModal ("一句话速记"): type e.g. `"2个水煮蛋 2片全麦吐司 1杯脱脂拿铁"` or `"180g鸡胸肉 半碗糙米饭"` for instant multi-item macro extraction & 1-click batch logging.
+- Built **Smart Remaining-Budget Meal Recommender** right on DashboardView: dynamically ranks 3 fat-loss meal combos tailored to today's exact remaining calories & remaining protein gap with 1-click adoption.
+- Built client-side High-DPI Canvas **Weekly Share Poster PNG Exporter** (`src/lib/posterExporter.ts`) on HabitsView (960×1200 retina obsidian achievement card with live EMA curve, streak, macros & badges).
+- Expanded Chinese food catalog with convenience-store, fast-food & restaurant options (麦当劳去酱板烧鸡腿堡、便利店三角饭团、三文鱼寿司、沙县去皮卤鸡腿饭、杂粮煎饼、清蒸鲈鱼、蒜蓉扇贝、西冷牛排).
+- Added retroactive fasting start adjuster (`提前1h`) on Dashboard fasting card + hover tooltip on Dashboard EMA sparkline.
+- Fixed Sleep × Next-Day Weight fluctuation correlation timing in demo seed so poor sleep realistically spikes next-morning water weight (`+0.35kg` instead of inverted sign).
+- Upgraded Consistency Heatmap to 24-week (half-year) crisp square tiles, refined global `focus-visible` outlines, and resolved final minor text wraps in TrendsView.
+- Added unit tests for NLP parser & smart recommender (14/14 tests passing).
