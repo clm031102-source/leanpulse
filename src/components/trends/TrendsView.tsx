@@ -15,6 +15,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
+import { WhatIfSimulatorCard } from '@/components/trends/WhatIfSimulatorCard';
 import type { WeightLogEntry } from '@/types/health';
 import {
   Bar,
@@ -698,6 +699,14 @@ export function TrendsView() {
           </div>
         </Card>
       </div>
+
+      {/* Row 5.5: Interactive What-If Fat-Loss Trajectory Simulator */}
+      <WhatIfSimulatorCard
+        currentWeightKg={currentWeight}
+        targetWeightKg={profile.targetWeightKg}
+        baselineWeeklyRateKg={adaptive.weeklyRateKg ?? profile.weeklyRateKg}
+        startDateIso={selectedDate}
+      />
 
       {/* Row 6: Weight & Water-Noise History Ledger */}
       <Card>

@@ -47,3 +47,8 @@
 - Added **Saved Meal Templates Quick-Apply & Management Card** directly inside DiaryView.
 - Fixed Mobile (`390px`) layout of `"一句话速记"` parsed rows by stacking name + delete on line 1 and editable grams + macros on line 2, plus `.no-spinner` CSS to hide browser number spinners cleanly.
 - Added 3 unit tests for `diagnoseFatLossPlateau` (17/17 tests passing).
+
+## Iteration 6 — `v0.6.0` Chinese kJ Nutrition Label Analyzer & What-If Fat-Loss Trajectory Simulator (2026-12-01 09:41–09:55)
+- Built **Chinese Packaging kJ-to-kcal Nutrition Label Analyzer** (`src/lib/labelAndSimulator.ts` + QuickFoodModal `"包装kJ换算"` tab): automatically divides Chinese packaging kJ by `4.184`, normalizes custom serving sizes, grades foods with an adherence-neutral Nutrition Traffic Light (`绿灯优选 / 适量享用 / 高密警惕`), warns on high sodium water retention (`>=650mg`), and lets users log or save to custom foods in 1 click.
+- Built **Interactive What-If Fat-Loss Trajectory Simulator** (`src/components/trends/WhatIfSimulatorCard.tsx`): live sliders for Extra Daily Steps (+0 to +6,000), Daily Calorie Shift (-250 to +250 kcal), and Monthly Social/Refeed Days (0–4) with live Recharts dual-curve trajectory forecast, exact days saved, projected arrival date, and aggressive-deficit guardrails.
+- Added 4 unit tests in `src/lib/__tests__/labelAndSimulator.test.ts` (21/21 tests passing).

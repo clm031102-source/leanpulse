@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Layers, Plus, Search, Sparkles, Star, Trash2, Wand2, Zap } from 'lucide-react';
+import { Layers, Plus, ScanLine, Search, Sparkles, Star, Trash2, Wand2, Zap } from 'lucide-react';
 import { BUILTIN_FOODS, FOOD_CATEGORIES } from '@/data/foodCatalog';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { parseNaturalMealText } from '@/lib/smartMealParser';
+import { analyzeChineseNutritionLabel } from '@/lib/labelAndSimulator';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { FoodItem, MealType } from '@/types/health';
 import { Badge, Button, Modal } from '@/components/ui/Primitives';
@@ -26,11 +27,22 @@ export function QuickFoodModal() {
   const toggleFavoriteFood = useHealthStore((s) => s.toggleFavoriteFood);
   const addCustomFood = useHealthStore((s) => s.addCustomFood);
 
-  const [mode, setMode] = useState<'catalog' | 'nlp' | 'templates' | 'quick' | 'create'>('catalog');
+  const [mode, setMode] = useState<'catalog' | 'nlp' | 'label' | 'templates' | 'quick' | 'create'>('catalog');
   const [nlpText, setNlpText] = useState('');
   const [nlpGramOverrides, setNlpGramOverrides] = useState<Record<number, number>>({});
   const [nlpRemovedIdx, setNlpRemovedIdx] = useState<number[]>([]);
   const [mealType, setMealType] = useState<MealType>(quickFoodMeal ?? 'lunch');
+
+  // Chinese kJ nutrition label converter state
+  const [lblName, setLblName] = useState('便利店即食鸡胸肉');
+  const [lblEnergy, setLblEnergy] = useState('540');
+  const [lblUnit, setLblUnit] = useState<'kj' | 'kcal'>('kj');
+  const [lblBasisG, setLblBasisG] = useState('100');
+  const [lblEatenG, setLblEatenG] = useState('100');
+  const [lblProtein, setLblProtein] = useState('23.5');
+  const [lblCarbs, setLblCarbs] = useState('2.1');
+  const [lblFat, setLblFat] = useState('2.8');
+  const [lblSodium, setLblSodium] = useState('460');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
@@ -79,6 +91,53 @@ export function QuickFoodModal() {
     setNlpText(val);
     setNlpGramOverrides({});
     setNlpRemovedIdx([]);
+  };
+
+  const labelAnalysis = useMemo(
+    () =>
+      analyzeChineseNutritionLabel({
+        energyValue: Number(lblEnergy) || 0,
+        energyUnit: lblUnit,
+        basisGrams: Number(lblBasisG) || 100,
+        proteinPerBasis: Number(lblProtein) || 0,
+        carbsPerBasis: Number(lblCarbs) || 0,
+        fatPerBasis: Number(lblFat) || 0,
+        sodiumMgPerBasis: Number(lblSodium) || 0,
+        eatenGrams: Number(lblEatenG) || 100,
+      }),
+    [lblEnergy, lblUnit, lblBasisG, lblProtein, lblCarbs, lblFat, lblSodium, lblEatenG],
+  );
+
+  const handleLogLabelResult = (saveToCatalog: boolean) => {
+    const cleanName = lblName.trim() || '包装食品记录';
+    const eaten = Math.max(1, Number(lblEatenG) || 100);
+    if (saveToCatalog) {
+      addCustomFood({
+        name: cleanName,
+        category: 'custom',
+        caloriesPer100g: labelAnalysis.kcalPer100g,
+        proteinPer100g: labelAnalysis.proteinPer100g,
+        carbsPer100g: labelAnalysis.carbsPer100g,
+        fatPer100g: labelAnalysis.fatPer100g,
+        fiberPer100g: 1,
+        defaultServingName: `1份 (${eaten}g)`,
+        defaultServingGrams: eaten,
+        tags: ['包装换算', labelAnalysis.grade === 'green' ? '减脂优选' : '自定义'],
+      });
+    }
+    addFoodLog({
+      date: selectedDate,
+      mealType: activeMeal,
+      name: cleanName,
+      grams: eaten,
+      servingLabel: `${eaten}g`,
+      calories: labelAnalysis.eatenCalories,
+      protein: labelAnalysis.eatenProtein,
+      carbs: labelAnalysis.eatenCarbs,
+      fat: labelAnalysis.eatenFat,
+      fiber: 1,
+    });
+    setQuickFoodMeal(null);
   };
 
   const handleBatchAddNlp = () => {
@@ -224,9 +283,10 @@ export function QuickFoodModal() {
             {[
               { id: 'catalog', label: '食物库', icon: Search },
               { id: 'nlp', label: '一句话速记', icon: Wand2 },
+              { id: 'label', label: '包装kJ换算', icon: ScanLine },
               { id: 'templates', label: '常吃套餐', icon: Layers },
               { id: 'quick', label: '极速直录', icon: Zap },
-              { id: 'create', label: '新建食物', icon: Plus },
+              { id: 'create', label: '新建', icon: Plus },
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -512,6 +572,210 @@ export function QuickFoodModal() {
                 暂未识别到食物关键词，可试试“鸡胸肉 / 鸡蛋 / 拿铁 / 米饭 / 沙拉”等词
               </div>
             ) : null}
+          </div>
+        )}
+
+        {/* Mode 1.8: Chinese Packaging kJ-to-kcal Nutrition Label Analyzer */}
+        {mode === 'label' && (
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                照抄国内食品包装背面的营养成分表（自动把 <strong>千焦 kJ ÷ 4.184</strong> 换算为大卡）
+              </span>
+              <div className="flex gap-1.5 text-[11px]">
+                {[
+                  {
+                    label: '鸡胸肉',
+                    name: '便利店即食鸡胸肉',
+                    kj: '540',
+                    p: '23.5',
+                    c: '2.1',
+                    f: '2.8',
+                    na: '460',
+                    g: '100',
+                  },
+                  {
+                    label: '薯片',
+                    name: '原味马铃薯片',
+                    kj: '2210',
+                    p: '6.2',
+                    c: '54.5',
+                    f: '31.5',
+                    na: '680',
+                    g: '70',
+                  },
+                  {
+                    label: '全麦欧包',
+                    name: '无糖全麦欧包',
+                    kj: '1060',
+                    p: '10.8',
+                    c: '44.0',
+                    f: '2.9',
+                    na: '310',
+                    g: '90',
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setLblName(preset.name);
+                      setLblUnit('kj');
+                      setLblEnergy(preset.kj);
+                      setLblBasisG('100');
+                      setLblEatenG(preset.g);
+                      setLblProtein(preset.p);
+                      setLblCarbs(preset.c);
+                      setLblFat(preset.f);
+                      setLblSodium(preset.na);
+                    }}
+                    className="lp-surface-2 cursor-pointer rounded-full px-2.5 py-0.5 text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+                  >
+                    示例:{preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">食品名称</label>
+                <input
+                  value={lblName}
+                  onChange={(e) => setLblName(e.target.value)}
+                  className="lp-surface-2 w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">实际食用克重 (g/ml)</label>
+                <input
+                  type="number"
+                  value={lblEatenG}
+                  onChange={(e) => setLblEatenG(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-3 py-2 text-xs font-semibold tabular-nums text-[var(--text-primary)]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
+              <div className="col-span-2">
+                <div className="mb-1 flex items-center justify-between text-[11px]">
+                  <span className="text-emerald-500">包装标注能量</span>
+                  <div className="flex gap-1">
+                    {(['kj', 'kcal'] as const).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setLblUnit(u)}
+                        className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          lblUnit === u
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-slate-500/15 text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {u === 'kj' ? 'kJ 千焦' : 'kcal'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  value={lblEnergy}
+                  onChange={(e) => setLblEnergy(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-3 py-2 text-xs font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">标注基准(g)</label>
+                <input
+                  type="number"
+                  value={lblBasisG}
+                  onChange={(e) => setLblBasisG(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-2.5 py-2 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-cyan-500">蛋白 (g)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={lblProtein}
+                  onChange={(e) => setLblProtein(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-2.5 py-2 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-amber-500">碳水 (g)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={lblCarbs}
+                  onChange={(e) => setLblCarbs(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-2.5 py-2 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-violet-400">脂肪 (g)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={lblFat}
+                  onChange={(e) => setLblFat(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-2.5 py-2 text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-4">
+                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">钠含量 (mg，选填)</label>
+                <input
+                  type="number"
+                  value={lblSodium}
+                  onChange={(e) => setLblSodium(e.target.value)}
+                  className="lp-surface-2 no-spinner w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+                />
+              </div>
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3 sm:col-span-8">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge
+                    tone={
+                      labelAnalysis.grade === 'green'
+                        ? 'emerald'
+                        : labelAnalysis.grade === 'coral'
+                          ? 'rose'
+                          : 'amber'
+                    }
+                  >
+                    {labelAnalysis.gradeLabel}
+                  </Badge>
+                  <span className="text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
+                    实吃 {labelAnalysis.eatenCalories} kcal
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                  <span className="text-cyan-500">蛋白 {labelAnalysis.eatenProtein}g</span>
+                  <span className="text-amber-500">碳水 {labelAnalysis.eatenCarbs}g</span>
+                  <span className="text-violet-400">脂肪 {labelAnalysis.eatenFat}g</span>
+                  <span>每100g ≈ {labelAnalysis.kcalPer100g} kcal</span>
+                </div>
+                <ul className="mt-2 space-y-0.5 text-[11px] text-[var(--text-muted)]">
+                  {labelAnalysis.insights.map((tip, idx) => (
+                    <li key={idx}>• {tip}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" variant="subtle" onClick={() => handleLogLabelResult(false)}>
+                仅记入本餐
+              </Button>
+              <Button size="sm" onClick={() => handleLogLabelResult(true)}>
+                <Sparkles className="h-3.5 w-3.5" />
+                保存到食物库并记入
+              </Button>
+            </div>
           </div>
         )}
 

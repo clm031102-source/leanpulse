@@ -1,0 +1,220 @@
+import { addDaysIso } from '@/lib/date';
+import { KCAL_PER_KG } from '@/lib/nutrition';
+
+export const KJ_PER_KCAL = 4.184;
+
+export interface NutritionLabelInput {
+  energyValue: number;
+  energyUnit: 'kj' | 'kcal';
+  /** Reference basis on package, e.g. per 100g or per 100ml or per 35g serving */
+  basisGrams: number;
+  proteinPerBasis: number;
+  carbsPerBasis: number;
+  fatPerBasis: number;
+  sodiumMgPerBasis?: number;
+  /** Actual grams/ml eaten right now */
+  eatenGrams: number;
+}
+
+export interface NutritionLabelResult {
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  eatenCalories: number;
+  eatenProtein: number;
+  eatenCarbs: number;
+  eatenFat: number;
+  eatenSodiumMg: number;
+  proteinCaloriePct: number;
+  grade: 'green' | 'amber' | 'coral';
+  gradeLabel: string;
+  insights: string[];
+}
+
+/**
+ * Converts Chinese nutrition facts tables (usually printed in kJ/100g) into kcal,
+ * computes exact eaten macros, and gives an adherence-neutral traffic-light rating.
+ */
+export function analyzeChineseNutritionLabel(input: NutritionLabelInput): NutritionLabelResult {
+  const basis = Math.max(1, input.basisGrams || 100);
+  const eaten = Math.max(1, input.eatenGrams || basis);
+  const rawEnergy = Math.max(0, input.energyValue || 0);
+  const kcalPerBasis = input.energyUnit === 'kj' ? rawEnergy / KJ_PER_KCAL : rawEnergy;
+
+  const scaleTo100 = 100 / basis;
+  const kcalPer100g = Math.round(kcalPerBasis * scaleTo100);
+  const proteinPer100g = Number((Math.max(0, input.proteinPerBasis || 0) * scaleTo100).toFixed(1));
+  const carbsPer100g = Number((Math.max(0, input.carbsPerBasis || 0) * scaleTo100).toFixed(1));
+  const fatPer100g = Number((Math.max(0, input.fatPerBasis || 0) * scaleTo100).toFixed(1));
+
+  const scaleToEaten = eaten / basis;
+  const eatenCalories = Math.round(kcalPerBasis * scaleToEaten);
+  const eatenProtein = Number((Math.max(0, input.proteinPerBasis || 0) * scaleToEaten).toFixed(1));
+  const eatenCarbs = Number((Math.max(0, input.carbsPerBasis || 0) * scaleToEaten).toFixed(1));
+  const eatenFat = Number((Math.max(0, input.fatPerBasis || 0) * scaleToEaten).toFixed(1));
+  const eatenSodiumMg = Math.round(Math.max(0, input.sodiumMgPerBasis || 0) * scaleToEaten);
+
+  const proteinCaloriePct =
+    eatenCalories > 0 ? Math.min(100, Math.round(((eatenProtein * 4) / eatenCalories) * 100)) : 0;
+  const fatCaloriePct =
+    eatenCalories > 0 ? Math.min(100, Math.round(((eatenFat * 9) / eatenCalories) * 100)) : 0;
+
+  const insights: string[] = [];
+  if (input.energyUnit === 'kj') {
+    insights.push(`${rawEnergy} kJ ÷ 4.184 ≈ ${Math.round(kcalPerBasis)} kcal / ${basis}g`);
+  }
+
+  let grade: NutritionLabelResult['grade'] = 'amber';
+  let gradeLabel = '适量享用 · 中等热量密度';
+
+  if (proteinCaloriePct >= 24 || (kcalPer100g <= 120 && fatCaloriePct <= 30)) {
+    grade = 'green';
+    gradeLabel = '绿灯优选 · 减脂友好';
+    insights.push(`蛋白质供能占比达 ${proteinCaloriePct}%，饱腹感与保肌性价比出色`);
+  } else if (kcalPer100g >= 380 && proteinCaloriePct < 12) {
+    grade = 'coral';
+    gradeLabel = '高密警惕 · 建议控量';
+    insights.push(`每 100g 达 ${kcalPer100g} kcal 且蛋白偏低，建议分次吃或搭配蛋白/蔬菜`);
+  } else {
+    insights.push(`热量密度适中（${kcalPer100g} kcal/100g），纳入今日预算即可安心吃`);
+  }
+
+  if (eatenSodiumMg >= 650) {
+    insights.push(`本份含钠约 ${eatenSodiumMg}mg（偏咸），明早体重若微涨属正常储水，多喝水即可`);
+  }
+
+  return {
+    kcalPer100g,
+    proteinPer100g,
+    carbsPer100g,
+    fatPer100g,
+    eatenCalories,
+    eatenProtein,
+    eatenCarbs,
+    eatenFat,
+    eatenSodiumMg,
+    proteinCaloriePct,
+    grade,
+    gradeLabel,
+    insights,
+  };
+}
+
+export interface WhatIfInput {
+  currentWeightKg: number;
+  targetWeightKg: number;
+  baselineWeeklyRateKg: number;
+  startDateIso: string;
+  /** Extra NEAT steps per day (0 to 6000) */
+  extraDailySteps: number;
+  /** Daily intake shift in kcal (-250 to +250, negative = eat less) */
+  dailyCalorieShift: number;
+  /** Maintenance / social refeed days per 30 days (0 to 4) */
+  refeedDaysPerMonth: number;
+}
+
+export interface WhatIfPoint {
+  week: number;
+  label: string;
+  baselineKg: number;
+  simulatedKg: number;
+}
+
+export interface WhatIfSimulationResult {
+  points: WhatIfPoint[];
+  baselineWeeklyRateKg: number;
+  simulatedWeeklyRateKg: number;
+  extraDailyBurnKcal: number;
+  netDailyDeficitChangeKcal: number;
+  baselineWeeks: number | null;
+  simulatedWeeks: number | null;
+  daysSaved: number;
+  baselineEta: string | null;
+  simulatedEta: string | null;
+  safetyNoteZh: string | null;
+}
+
+/**
+ * Projects dual weight-loss curves (Baseline vs What-If) up to 20 weeks.
+ */
+export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationResult {
+  const {
+    currentWeightKg,
+    targetWeightKg,
+    baselineWeeklyRateKg,
+    startDateIso,
+    extraDailySteps,
+    dailyCalorieShift,
+    refeedDaysPerMonth,
+  } = input;
+
+  const baseRate = baselineWeeklyRateKg < -0.05 ? baselineWeeklyRateKg : -0.35;
+  const baseDailyDeficit = Math.abs((baseRate * KCAL_PER_KG) / 7);
+
+  // Realistic NEAT expenditure: ~40 kcal per 1,000 steps at 70 kg, scaled by weight
+  const extraDailyBurnKcal = Math.round(extraDailySteps * 0.04 * (currentWeightKg / 70));
+  const rawDailyDeficit = baseDailyDeficit + extraDailyBurnKcal - dailyCalorieShift;
+
+  // Social / refeed days bring that day's deficit to ~0 (maintenance)
+  const effectiveDeficitDaysRatio = Math.max(0.5, (30 - Math.max(0, Math.min(8, refeedDaysPerMonth))) / 30);
+  const effectiveDailyDeficit = Math.max(0, rawDailyDeficit * effectiveDeficitDaysRatio);
+
+  const simulatedWeeklyRateKg = Number((-((effectiveDailyDeficit * 7) / KCAL_PER_KG)).toFixed(2));
+  const netDailyDeficitChangeKcal = Math.round(effectiveDailyDeficit - baseDailyDeficit);
+
+  const remainingKg = Math.max(0, currentWeightKg - targetWeightKg);
+  const baselineWeeks =
+    remainingKg <= 0.1 ? 0 : Math.min(104, Number((remainingKg / Math.abs(baseRate)).toFixed(1)));
+  const simulatedWeeks =
+    remainingKg <= 0.1
+      ? 0
+      : Math.abs(simulatedWeeklyRateKg) >= 0.05
+        ? Math.min(104, Number((remainingKg / Math.abs(simulatedWeeklyRateKg)).toFixed(1)))
+        : null;
+
+  const baselineEta = baselineWeeks !== null ? addDaysIso(startDateIso, Math.round(baselineWeeks * 7)) : null;
+  const simulatedEta = simulatedWeeks !== null ? addDaysIso(startDateIso, Math.round(simulatedWeeks * 7)) : null;
+  const daysSaved =
+    baselineWeeks !== null && simulatedWeeks !== null
+      ? Math.round((baselineWeeks - simulatedWeeks) * 7)
+      : 0;
+
+  const horizonWeeks = Math.max(
+    8,
+    Math.min(24, Math.ceil(Math.max(baselineWeeks ?? 12, simulatedWeeks ?? 12))),
+  );
+
+  const points: WhatIfPoint[] = [];
+  for (let w = 0; w <= horizonWeeks; w++) {
+    const bVal = Math.max(targetWeightKg, currentWeightKg + baseRate * w);
+    const sVal = Math.max(targetWeightKg, currentWeightKg + simulatedWeeklyRateKg * w);
+    points.push({
+      week: w,
+      label: w === 0 ? '今天' : `${w}周`,
+      baselineKg: Number(bVal.toFixed(2)),
+      simulatedKg: Number(sVal.toFixed(2)),
+    });
+  }
+
+  let safetyNoteZh: string | null = null;
+  if (effectiveDailyDeficit > 850) {
+    safetyNoteZh = `推演日均缺口达 ${Math.round(effectiveDailyDeficit)} kcal（偏激进），建议降低饮食削减幅度，优先靠增加步数或留出 2 天弹性日提高坚持度。`;
+  } else if (refeedDaysPerMonth >= 2 && daysSaved >= -5) {
+    safetyNoteZh = `每月预留 ${refeedDaysPerMonth} 天聚餐/高碳弹性日几乎不拖慢达标时间，却能大幅降低暴食风险！`;
+  }
+
+  return {
+    points,
+    baselineWeeklyRateKg: Number(baseRate.toFixed(2)),
+    simulatedWeeklyRateKg,
+    extraDailyBurnKcal,
+    netDailyDeficitChangeKcal,
+    baselineWeeks,
+    simulatedWeeks,
+    daysSaved,
+    baselineEta,
+    simulatedEta,
+    safetyNoteZh,
+  };
+}
