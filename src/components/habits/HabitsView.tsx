@@ -4,15 +4,15 @@ import {
   Award,
   Check,
   Copy,
-  Download,
   Flame,
+  Image as ImageIcon,
   Plus,
   Shield,
   Sparkles,
   Trash2,
   Trophy,
 } from 'lucide-react';
-import { exportWeeklySharePosterPng } from '@/lib/posterExporter';
+import { PosterPreviewModal } from '@/components/modals/PosterPreviewModal';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -51,6 +51,7 @@ export function HabitsView() {
   const [newHabitDesc, setNewHabitDesc] = useState('');
   const [newHabitTarget, setNewHabitTarget] = useState(5);
   const [newHabitCategory, setNewHabitCategory] = useState<HabitCategory>('nutrition');
+  const [posterOpen, setPosterOpen] = useState(false);
 
   const todayIso = toLocalIsoDate();
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
@@ -336,7 +337,7 @@ export function HabitsView() {
             )}
           </div>
           <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-            每坚持 7 天获赠 1 枚，外出聚餐不断档
+            每坚持 7 天获赠 1 枚，聚餐不断档
           </div>
         </Card>
 
@@ -670,26 +671,10 @@ export function HabitsView() {
             <Button
               variant="primary"
               className="w-full"
-              onClick={() => {
-                const ok = exportWeeklySharePosterPng({
-                  userName: profile.name,
-                  dateRangeLabel: todayIso,
-                  currentStreak: streak.currentStreak,
-                  completionRate30d: streak.completionRate30d,
-                  totalLostKg: Number((profile.startWeightKg - currentWeightKg).toFixed(1)),
-                  weeklyTrendDeltaKg: weeklyReview.trendDelta,
-                  avgKcal: weeklyReview.avgKcal,
-                  avgProtein: weeklyReview.avgProtein,
-                  workoutsThisWeek: weeklyReview.weekWorkouts,
-                  unlockedBadges: achievements.filter((a) => a.current >= a.target).length,
-                  totalBadges: achievements.length,
-                  trendPoints: weightSeries.map((w) => w.trendKg),
-                });
-                showToast(ok ? '高清减脂打卡海报 PNG 已生成并下载！' : '海报导出失败');
-              }}
+              onClick={() => setPosterOpen(true)}
             >
-              <Download className="h-4 w-4" />
-              导出高清海报 PNG
+              <ImageIcon className="h-4 w-4" />
+              预览 / 导出打卡海报
             </Button>
             <Button className="w-full" variant="subtle" onClick={handleCopyWeeklyReport}>
               <Copy className="h-4 w-4" />
@@ -740,6 +725,27 @@ export function HabitsView() {
           })}
         </div>
       </Card>
+
+      <PosterPreviewModal
+        open={posterOpen}
+        onClose={() => setPosterOpen(false)}
+        data={{
+          userName: profile.name,
+          dateRangeLabel: todayIso,
+          currentStreak: streak.currentStreak,
+          completionRate30d: streak.completionRate30d,
+          totalLostKg: Number((profile.startWeightKg - currentWeightKg).toFixed(1)),
+          currentWeightKg,
+          weeklyTrendDeltaKg: weeklyReview.trendDelta,
+          avgKcal: weeklyReview.avgKcal,
+          avgProtein: weeklyReview.avgProtein,
+          workoutsThisWeek: weeklyReview.weekWorkouts,
+          unlockedBadges: achievements.filter((a) => a.current >= a.target).length,
+          totalBadges: achievements.length,
+          trendPoints: weightSeries.map((w) => w.trendKg),
+        }}
+        onDownloaded={() => showToast('高清减脂打卡海报 PNG 已生成并下载！')}
+      />
     </div>
   );
 }

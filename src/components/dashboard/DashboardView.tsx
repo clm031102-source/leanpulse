@@ -86,6 +86,7 @@ export function DashboardView() {
   const customFoods = useHealthStore((s) => s.customFoods);
 
   const [showMathBreakdown, setShowMathBreakdown] = useState(false);
+  const [recommenderMeal, setRecommenderMeal] = useState<MealType>('dinner');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const activeFast = useMemo(
@@ -935,7 +936,7 @@ export function DashboardView() {
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="h-4 w-4 text-emerald-500" />
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
                   下一顿吃什么？按今日剩余预算智能推荐
@@ -947,6 +948,30 @@ export function DashboardView() {
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 告别晚上 6 点决策疲劳，以下组合自动匹配你今日剩余热量与保肌蛋白缺口
               </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl bg-slate-500/10 p-1 text-xs">
+              <span className="px-1.5 text-[11px] text-[var(--text-muted)]">记入：</span>
+              {(
+                [
+                  { id: 'breakfast', label: '早餐' },
+                  { id: 'lunch', label: '午餐' },
+                  { id: 'dinner', label: '晚餐' },
+                  { id: 'snack', label: '加餐' },
+                ] as { id: MealType; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setRecommenderMeal(m.id)}
+                  className={`cursor-pointer whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium transition ${
+                    recommenderMeal === m.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -988,12 +1013,10 @@ export function DashboardView() {
                     size="sm"
                     variant="subtle"
                     onClick={() => {
-                      const targetMeal: MealType =
-                        dayFoods.some((f) => f.mealType === 'dinner') ? 'snack' : 'dinner';
                       for (const it of sug.items) {
                         addFoodLog({
                           date: selectedDate,
-                          mealType: targetMeal,
+                          mealType: recommenderMeal,
                           foodId: it.food.id,
                           name: it.food.name,
                           grams: it.grams,

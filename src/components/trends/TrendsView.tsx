@@ -3,12 +3,14 @@ import {
   Activity,
   Brain,
   CheckCircle2,
+  History,
   Moon,
   Plus,
   Ruler,
   Scale,
   Sparkles,
   Target,
+  Trash2,
   TrendingDown,
 } from 'lucide-react';
 import {
@@ -59,6 +61,7 @@ export function TrendsView() {
   const applyAdaptiveCalibration = useHealthStore((s) => s.applyAdaptiveCalibration);
   const addBodyMeasurement = useHealthStore((s) => s.addBodyMeasurement);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const deleteWeightLog = useHealthStore((s) => s.deleteWeightLog);
 
   const [rangeDays, setRangeDays] = useState<14 | 30 | 90>(30);
   const [showMeasureForm, setShowMeasureForm] = useState(false);
@@ -630,6 +633,99 @@ export function TrendsView() {
           </div>
         </Card>
       </div>
+
+      {/* Row 6: Weight & Water-Noise History Ledger */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-cyan-500" />
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                近期称重与水分波动明细 (最近 14 条)
+              </h2>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              直观对比实测秤重与 EMA 趋势之差，辨别短期水肿与真实减脂
+            </p>
+          </div>
+          <Button size="sm" variant="subtle" onClick={() => setQuickWeighOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            新增称重
+          </Button>
+        </div>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                <th className="py-2 pr-3 font-medium">日期</th>
+                <th className="py-2 pr-3 font-medium">实测体重</th>
+                <th className="py-2 pr-3 font-medium">EMA 趋势</th>
+                <th className="py-2 pr-3 font-medium">水分噪音差值</th>
+                <th className="py-2 pr-3 font-medium">体脂率</th>
+                <th className="py-2 pr-3 font-medium">体感状态</th>
+                <th className="py-2 text-right font-medium">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {[...adaptive.weightSeries]
+                .reverse()
+                .slice(0, 14)
+                .map((row) => {
+                  const noise = Number((row.scaleKg - row.trendKg).toFixed(2));
+                  const moodLabel =
+                    row.mood === 'great'
+                      ? '✨ 轻盈'
+                      : row.mood === 'bloated'
+                        ? '💧 微水肿'
+                        : row.mood === 'tired'
+                          ? '😴 睡偏少'
+                          : '😌 平稳';
+                  return (
+                    <tr key={row.entryId} className="hover:bg-slate-500/5">
+                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-primary)]">
+                        {row.date}
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold tabular-nums text-[var(--text-primary)]">
+                        {row.scaleKg.toFixed(1)} kg
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold tabular-nums text-cyan-500">
+                        {row.trendKg.toFixed(2)} kg
+                      </td>
+                      <td className="py-2.5 pr-3 tabular-nums">
+                        <span
+                          className={
+                            noise > 0.35
+                              ? 'text-orange-400'
+                              : noise < -0.2
+                                ? 'text-emerald-500'
+                                : 'text-[var(--text-secondary)]'
+                          }
+                        >
+                          {noise > 0 ? `+${noise.toFixed(2)}` : noise.toFixed(2)} kg
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-secondary)]">
+                        {row.bodyFatPct ? `${row.bodyFatPct.toFixed(1)}%` : '--'}
+                      </td>
+                      <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{moodLabel}</td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteWeightLog(row.entryId)}
+                          aria-label={`删除 ${row.date} 体重记录`}
+                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </div>
   );
 }

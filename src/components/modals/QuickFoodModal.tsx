@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Layers, Plus, Search, Sparkles, Star, Wand2, Zap } from 'lucide-react';
+import { Layers, Plus, Search, Sparkles, Star, Trash2, Wand2, Zap } from 'lucide-react';
 import { BUILTIN_FOODS, FOOD_CATEGORIES } from '@/data/foodCatalog';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { parseNaturalMealText } from '@/lib/smartMealParser';
@@ -28,6 +28,8 @@ export function QuickFoodModal() {
 
   const [mode, setMode] = useState<'catalog' | 'nlp' | 'templates' | 'quick' | 'create'>('catalog');
   const [nlpText, setNlpText] = useState('');
+  const [nlpGramOverrides, setNlpGramOverrides] = useState<Record<number, number>>({});
+  const [nlpRemovedIdx, setNlpRemovedIdx] = useState<number[]>([]);
   const [mealType, setMealType] = useState<MealType>(quickFoodMeal ?? 'lunch');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
@@ -54,10 +56,30 @@ export function QuickFoodModal() {
 
   const allFoods = useMemo(() => [...customFoods, ...BUILTIN_FOODS], [customFoods]);
 
-  const parsedNlpLines = useMemo(
-    () => (nlpText.trim() ? parseNaturalMealText(nlpText, allFoods) : []),
-    [nlpText, allFoods],
-  );
+  const parsedNlpLines = useMemo(() => {
+    if (!nlpText.trim()) return [];
+    const base = parseNaturalMealText(nlpText, allFoods);
+    return base
+      .map((line, originalIdx) => {
+        if (nlpRemovedIdx.includes(originalIdx)) return null;
+        const customG = nlpGramOverrides[originalIdx];
+        const grams = customG !== undefined ? customG : line.grams;
+        return {
+          ...line,
+          originalIdx,
+          grams,
+          servingLabel: customG !== undefined ? `${grams}g` : line.servingLabel,
+          macros: customG !== undefined ? scaleFoodMacros(line.food, grams) : line.macros,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [nlpText, allFoods, nlpGramOverrides, nlpRemovedIdx]);
+
+  const handleSetNlpText = (val: string) => {
+    setNlpText(val);
+    setNlpGramOverrides({});
+    setNlpRemovedIdx([]);
+  };
 
   const handleBatchAddNlp = () => {
     if (parsedNlpLines.length === 0) return;
@@ -72,7 +94,7 @@ export function QuickFoodModal() {
         ...line.macros,
       });
     }
-    setNlpText('');
+    handleSetNlpText('');
     setQuickFoodMeal(null);
   };
 
@@ -385,7 +407,7 @@ export function QuickFoodModal() {
             <textarea
               rows={2}
               value={nlpText}
-              onChange={(e) => setNlpText(e.target.value)}
+              onChange={(e) => handleSetNlpText(e.target.value)}
               placeholder="例如：2个水煮蛋 2片全麦吐司 1杯脱脂拿铁"
               className="lp-surface-2 w-full rounded-xl p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none"
             />
@@ -399,7 +421,7 @@ export function QuickFoodModal() {
                 <button
                   key={sample}
                   type="button"
-                  onClick={() => setNlpText(sample)}
+                  onClick={() => handleSetNlpText(sample)}
                   className="lp-surface-2 cursor-pointer rounded-full px-2.5 py-1 text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
                 >
                   {sample}
@@ -411,7 +433,7 @@ export function QuickFoodModal() {
               <div className="space-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-emerald-500">
-                    已识别 {parsedNlpLines.length} 项食物
+                    已识别 {parsedNlpLines.length} 项食物（可直接微调克重）
                   </span>
                   <span className="font-bold tabular-nums text-[var(--text-primary)]">
                     合计 {parsedNlpLines.reduce((s, l) => s + l.macros.calories, 0)} kcal · 蛋白{' '}
@@ -419,24 +441,49 @@ export function QuickFoodModal() {
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  {parsedNlpLines.map((line, idx) => (
+                  {parsedNlpLines.map((line) => (
                     <div
-                      key={idx}
-                      className="flex items-center justify-between rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                      key={line.originalIdx}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs"
                     >
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <span className="font-medium text-[var(--text-primary)]">
                           {line.food.name}
                         </span>
-                        <span className="ml-2 text-[11px] text-[var(--text-muted)]">
-                          {line.servingLabel}
-                        </span>
                       </div>
-                      <div className="flex items-center gap-2.5 tabular-nums">
-                        <span className="text-cyan-500">P {line.macros.protein}g</span>
-                        <span className="font-bold text-[var(--text-primary)]">
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-1.5 py-0.5">
+                          <input
+                            type="number"
+                            min={5}
+                            max={2000}
+                            step={10}
+                            aria-label={`${line.food.name} 克重`}
+                            value={line.grams}
+                            onChange={(e) =>
+                              setNlpGramOverrides((prev) => ({
+                                ...prev,
+                                [line.originalIdx]: Math.max(5, Number(e.target.value) || 0),
+                              }))
+                            }
+                            className="w-14 bg-transparent text-right text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
+                          />
+                          <span className="text-[10px] text-[var(--text-muted)]">g</span>
+                        </div>
+                        <span className="w-12 text-right text-cyan-500">P {line.macros.protein}g</span>
+                        <span className="w-16 text-right font-bold text-[var(--text-primary)]">
                           {line.macros.calories} kcal
                         </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNlpRemovedIdx((prev) => [...prev, line.originalIdx])
+                          }
+                          aria-label={`移除 ${line.food.name}`}
+                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
                   ))}

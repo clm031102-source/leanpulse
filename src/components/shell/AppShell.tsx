@@ -246,7 +246,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
-                  当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 16 周热力图。
+                  当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 24 周热力森林。
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -272,6 +272,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* Mobile Floating Quick-Add FAB */}
+      <button
+        type="button"
+        onClick={() => setQuickFoodMeal('lunch')}
+        aria-label="快速记一餐"
+        className="fixed right-4 bottom-20 z-40 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl shadow-emerald-500/35 transition hover:bg-emerald-400 active:scale-95 md:hidden"
+      >
+        <Plus className="h-6 w-6 stroke-[2.5]" />
+      </button>
 
       {/* Mobile Bottom Navigation */}
       <nav

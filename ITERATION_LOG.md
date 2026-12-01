@@ -32,3 +32,11 @@
 - Fixed Sleep × Next-Day Weight fluctuation correlation timing in demo seed so poor sleep realistically spikes next-morning water weight (`+0.35kg` instead of inverted sign).
 - Upgraded Consistency Heatmap to 24-week (half-year) crisp square tiles, refined global `focus-visible` outlines, and resolved final minor text wraps in TrendsView.
 - Added unit tests for NLP parser & smart recommender (14/14 tests passing).
+
+## Iteration 4 — `v0.4.0` Interactive Poster Preview Studio, Editable NLP Grams, Weight Ledger & Mobile FAB (2026-12-01 06:25–06:35)
+- Built **Weekly Share Poster Preview Studio (`PosterPreviewModal.tsx`)** with live Canvas preview, Dark/Light poster theme toggle (`曜石黑 / 薄荷白`), and Privacy Mode (`隐藏具体体重数字`) before exporting 960×1200 PNG.
+- Upgraded `"一句话速记"` NLP parser preview with inline editable gram inputs and per-row remove buttons.
+- Added explicit target meal selector (`早餐 / 午餐 / 晚餐 / 加餐`) inside the Dashboard Smart Budget Recommender.
+- Added **Weight & Water-Noise History Ledger** table on TrendsView showing Scale vs EMA Trend, Water Noise Delta (`±kg`), Body Fat %, Mood badge, and row deletion.
+- Added **Mobile Floating Quick-Add Action Button (`+`)** above the bottom navigation bar + Global Desktop Keyboard Shortcuts (`F`, `W`, `T`, `1–5`, `?` shortcuts cheat sheet modal).
+- Polished stale demo banner text (`24 周热力森林`) and eliminated Habits KPI #3 orphan-character wrap.
