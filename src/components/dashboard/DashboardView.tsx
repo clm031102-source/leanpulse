@@ -20,7 +20,7 @@ import {
   Trash2,
   TrendingDown,
 } from 'lucide-react';
-import { Area, AreaChart, ResponsiveContainer } from 'recharts';
+import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -298,9 +298,9 @@ export function DashboardView() {
             <div className="space-y-4 sm:col-span-7">
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
-                  <div className="mb-1 flex items-baseline justify-between text-xs">
-                    <span className="font-medium text-cyan-500">蛋白质 (保肌核心)</span>
-                    <span className="tabular-nums text-[var(--text-secondary)]">
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                    <span className="whitespace-nowrap font-medium text-cyan-500">蛋白质 · 保肌</span>
+                    <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.protein}g</strong> / {plan.proteinG}g
                     </span>
                   </div>
@@ -308,9 +308,9 @@ export function DashboardView() {
                 </div>
 
                 <div>
-                  <div className="mb-1 flex items-baseline justify-between text-xs">
-                    <span className="font-medium text-amber-500">碳水化合物</span>
-                    <span className="tabular-nums text-[var(--text-secondary)]">
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                    <span className="whitespace-nowrap font-medium text-amber-500">碳水化合物</span>
+                    <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.carbs}g</strong> / {plan.carbsG}g
                     </span>
                   </div>
@@ -318,9 +318,9 @@ export function DashboardView() {
                 </div>
 
                 <div>
-                  <div className="mb-1 flex items-baseline justify-between text-xs">
-                    <span className="font-medium text-violet-400">脂肪</span>
-                    <span className="tabular-nums text-[var(--text-secondary)]">
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                    <span className="whitespace-nowrap font-medium text-violet-400">脂肪</span>
+                    <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.fat}g</strong> / {plan.fatG}g
                     </span>
                   </div>
@@ -328,9 +328,9 @@ export function DashboardView() {
                 </div>
 
                 <div>
-                  <div className="mb-1 flex items-baseline justify-between text-xs">
-                    <span className="font-medium text-emerald-500">膳食纤维 (饱腹)</span>
-                    <span className="tabular-nums text-[var(--text-secondary)]">
+                  <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                    <span className="whitespace-nowrap font-medium text-emerald-500">膳食纤维</span>
+                    <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.fiber}g</strong> / {plan.fiberG}g
                     </span>
                   </div>
@@ -504,20 +504,21 @@ export function DashboardView() {
             </div>
 
             {sparklineData.length >= 2 && (
-              <div className="mt-2 h-16 w-full">
+              <div className="mt-2.5 h-16 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={sparklineData}>
+                  <AreaChart data={sparklineData} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
                     <defs>
                       <linearGradient id="miniWeightGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                        <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.38} />
+                        <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
+                    <YAxis hide domain={['dataMin - 0.35', 'dataMax + 0.35']} />
                     <Area
                       type="monotone"
                       dataKey="trendKg"
                       stroke="#06b6d4"
-                      strokeWidth={2.2}
+                      strokeWidth={2.4}
                       fill="url(#miniWeightGrad)"
                       isAnimationActive={false}
                     />

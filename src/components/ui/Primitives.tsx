@@ -38,7 +38,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
         toneClasses,
         className,
       )}
@@ -79,7 +79,7 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center transition-all disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-45',
         variants,
         sizes,
         className,

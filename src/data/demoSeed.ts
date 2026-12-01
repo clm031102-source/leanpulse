@@ -69,9 +69,9 @@ export function createDefaultProfile(todayIso: string): UserProfile {
     gender: 'male',
     age: 29,
     heightCm: 176,
-    startWeightKg: 78.6,
+    startWeightKg: 81.2,
     targetWeightKg: 70.0,
-    bodyFatPct: 23.4,
+    bodyFatPct: 24.8,
     activityLevel: 'moderate',
     bmrAlgorithm: 'mifflin',
     goalMode: 'lose',
@@ -96,7 +96,7 @@ export function createDefaultProfile(todayIso: string): UserProfile {
     fastingProtocol: '16:8',
     customFastingHours: 16,
     onboardingCompleted: true,
-    startDate: addDaysIso(todayIso, -42),
+    startDate: addDaysIso(todayIso, -84),
   };
 }
 
@@ -121,9 +121,9 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
   const dailySteps: Record<string, number> = {};
   const habitCheckIns: Record<string, string[]> = {};
 
-  const totalDays = 42;
-  const startW = 78.6;
-  const endTrueW = 75.3; // ~3.3 kg true fat loss over 6 weeks (~0.55 kg/wk)
+  const totalDays = 84;
+  const startW = 81.2;
+  const endTrueW = 75.3; // ~5.9 kg true fat loss over 12 weeks (~0.49 kg/wk)
 
   for (let i = totalDays; i >= 0; i--) {
     const date = addDaysIso(todayIso, -i);

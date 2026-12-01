@@ -15,9 +15,9 @@ export function UndoToast() {
   if (!toast) return null;
 
   return (
-    <div className="fixed bottom-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 md:bottom-6">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur-md">
-        <span className="truncate">{toast.message}</span>
+    <div className="fixed bottom-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 md:bottom-6">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur-md">
+        <span className="leading-snug">{toast.message}</span>
         <div className="flex shrink-0 items-center gap-1.5">
           {toast.undo && (
             <button

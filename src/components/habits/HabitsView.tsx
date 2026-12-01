@@ -333,7 +333,7 @@ export function HabitsView() {
             )}
           </div>
           <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-            每坚持 7 天获赠 1 枚，聚餐出差不断档
+            每坚持 7 天获赠 1 枚，外出聚餐不断档
           </div>
         </Card>
 
@@ -387,30 +387,58 @@ export function HabitsView() {
           </div>
         </div>
 
-        {/* Heatmap Grid (16 columns x 7 rows) */}
-        <div className="mt-4 overflow-x-auto pb-2">
-          <div className="inline-grid grid-flow-col grid-rows-7 gap-1.5">
-            {heatmapDays.map((cell) => (
-              <button
-                key={cell.date}
-                type="button"
-                onMouseEnter={() =>
-                  setHoveredCell({ date: cell.date, score: cell.level, detail: cell.detail })
-                }
-                onFocus={() =>
-                  setHoveredCell({ date: cell.date, score: cell.level, detail: cell.detail })
-                }
-                onClick={() => {
-                  setSelectedDate(cell.date);
-                  showToast(`已切换到 ${cell.date}：${cell.detail}`);
-                }}
-                aria-label={`${cell.date} ${cell.detail}`}
-                className={`h-4 w-4 cursor-pointer rounded-[4px] transition-transform hover:scale-125 ${levelBg(
-                  cell.level,
-                  cell.frozen,
-                )} ${cell.date === selectedDate ? 'ring-2 ring-white dark:ring-emerald-200' : ''}`}
-              />
-            ))}
+        {/* Heatmap Grid: responsive full-width 16 columns x 7 rows with weekday & month axes */}
+        <div className="mt-4 overflow-x-auto pb-1">
+          <div className="min-w-[540px]">
+            {/* Month markers row */}
+            <div className="mb-1.5 ml-8 grid grid-cols-16 gap-1.5 text-[10px] text-[var(--text-muted)]">
+              {Array.from({ length: 16 }, (_, colIdx) => {
+                const cell = heatmapDays[colIdx * 7];
+                const prevCell = colIdx > 0 ? heatmapDays[(colIdx - 1) * 7] : null;
+                const month = cell ? Number(cell.date.slice(5, 7)) : null;
+                const prevMonth = prevCell ? Number(prevCell.date.slice(5, 7)) : null;
+                const showMonth = colIdx === 0 || month !== prevMonth;
+                return (
+                  <span key={colIdx} className="truncate text-left">
+                    {showMonth && month ? `${month}月` : ''}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              {/* Weekday labels */}
+              <div className="grid w-6 shrink-0 grid-rows-7 gap-1.5 text-[10px] text-[var(--text-muted)]">
+                {['一', '', '三', '', '五', '', '日'].map((lbl, idx) => (
+                  <span key={idx} className="flex items-center justify-end pr-0.5">
+                    {lbl}
+                  </span>
+                ))}
+              </div>
+              {/* 16x7 cells filling card width */}
+              <div className="grid flex-1 grid-flow-col grid-cols-16 grid-rows-7 gap-1.5">
+                {heatmapDays.map((cell) => (
+                  <button
+                    key={cell.date}
+                    type="button"
+                    onMouseEnter={() =>
+                      setHoveredCell({ date: cell.date, score: cell.level, detail: cell.detail })
+                    }
+                    onFocus={() =>
+                      setHoveredCell({ date: cell.date, score: cell.level, detail: cell.detail })
+                    }
+                    onClick={() => {
+                      setSelectedDate(cell.date);
+                      showToast(`已切换到 ${cell.date}：${cell.detail}`);
+                    }}
+                    aria-label={`${cell.date} ${cell.detail}`}
+                    className={`aspect-square w-full max-h-6 cursor-pointer rounded-[5px] transition-transform hover:scale-110 ${levelBg(
+                      cell.level,
+                      cell.frozen,
+                    )} ${cell.date === selectedDate ? 'ring-2 ring-white dark:ring-emerald-200' : ''}`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -600,6 +628,38 @@ export function HabitsView() {
               {weeklyReview.trendDelta <= -0.25
                 ? '减脂速率处于黄金舒适区！继续守住优质蛋白质摄入，不必进一步削减热量。'
                 : '体重趋势偏平稳，建议优先把日均步数提升 1,500 步或减少液态饮品热量，温和拉开缺口。'}
+            </div>
+
+            {/* 7-day habit completion mini bars */}
+            <div className="lp-surface-2 mt-4 rounded-xl p-3.5">
+              <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                <span>近 7 日微习惯完成率</span>
+                <span className="tabular-nums text-emerald-500">
+                  已录饮食 {weeklyReview.loggedFoodDays}/7 天
+                </span>
+              </div>
+              <div className="grid grid-cols-7 items-end gap-2 pt-1">
+                {Array.from({ length: 7 }, (_, i) => {
+                  const d = addDaysIso(todayIso, -(6 - i));
+                  const done = (habitCheckIns[d] ?? []).filter((id) =>
+                    activeHabits.some((h) => h.id === id),
+                  ).length;
+                  const pct = activeHabits.length > 0 ? Math.round((done / activeHabits.length) * 100) : 0;
+                  return (
+                    <div key={d} className="flex flex-col items-center gap-1">
+                      <div className="flex h-14 w-full items-end rounded-md bg-slate-500/10 p-0.5">
+                        <div
+                          className="w-full rounded-sm bg-gradient-to-t from-emerald-500 to-cyan-400 transition-all"
+                          style={{ height: `${Math.max(8, pct)}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] tabular-nums text-[var(--text-muted)]">
+                        {d.slice(8)}日
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

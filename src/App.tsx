@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { AppShell } from '@/components/shell/AppShell';
 import { CommandPalette } from '@/components/shell/CommandPalette';
@@ -28,11 +29,21 @@ export function App() {
   return (
     <>
       <AppShell>
-        {activeTab === 'dashboard' && <DashboardView />}
-        {activeTab === 'diary' && <DiaryView />}
-        {activeTab === 'trends' && <TrendsView />}
-        {activeTab === 'habits' && <HabitsView />}
-        {activeTab === 'plan' && <PlanView />}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+          >
+            {activeTab === 'dashboard' && <DashboardView />}
+            {activeTab === 'diary' && <DiaryView />}
+            {activeTab === 'trends' && <TrendsView />}
+            {activeTab === 'habits' && <HabitsView />}
+            {activeTab === 'plan' && <PlanView />}
+          </motion.div>
+        </AnimatePresence>
       </AppShell>
       <QuickWeighModal />
       <QuickFoodModal />

@@ -65,7 +65,7 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(series[1].trendKg).toBeGreaterThan(75.0);
   });
 
-  it('calibrates Adaptive TDEE from realistic 42-day demo data', () => {
+  it('calibrates Adaptive TDEE from realistic 84-day demo data with consistent stepped check-in', () => {
     const demo = createDemoHealthState(today);
     const report = computeAdaptiveTdee(demo.profile, demo.foodLogs, demo.weightLogs, today);
     expect(report.status).toBe('ready');
@@ -73,6 +73,17 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(report.observedTdee).toBeLessThan(3500);
     expect(report.weeklyRateKg).toBeLessThan(0);
     expect(report.projectedGoalDate).toBeTruthy();
+
+    // Regression check: applying proposedCalibratedTdee yields the exact proposedCalories
+    if (report.weeklyCheckIn && report.latestTrendKg) {
+      const updated = calculateDailyTargetPlan(
+        { ...demo.profile, calibratedTdee: report.weeklyCheckIn.proposedCalibratedTdee },
+        report.latestTrendKg,
+        today,
+        0,
+      );
+      expect(updated.baseCalories).toBe(report.weeklyCheckIn.proposedCalories);
+    }
   });
 
   it('scales food macros linearly by gram weight', () => {

@@ -246,7 +246,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
-                  当前展示 <strong>42 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与热力图。
+                  当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 16 周热力图。
                 </span>
               </div>
               <div className="flex items-center gap-2">

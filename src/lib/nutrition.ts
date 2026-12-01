@@ -309,7 +309,8 @@ export interface AdaptiveTdeeReport {
   tdeeSeries: TdeeSeriesPoint[];
   weeklyCheckIn: {
     eligible: boolean;
-    proposedTdee: number;
+    observedTdee: number;
+    proposedCalibratedTdee: number;
     proposedCalories: number;
     currentCalories: number;
     deltaCalories: number;
@@ -453,17 +454,22 @@ export function computeAdaptiveTdee(
     const minFloor = profile.gender === 'male' ? 1400 : 1200;
     const proposedCalories = Math.max(minFloor, currentPlan.baseCalories + cappedShift);
     const actualDelta = proposedCalories - currentPlan.baseCalories;
+    // Step calibratedTdee cleanly so applying check-in yields exact proposedCalories (no sudden >200kcal cliff)
+    const proposedCalibratedTdee = Math.round(
+      Math.min(5500, Math.max(1100, proposedCalories - desiredDelta)),
+    );
 
     let reasonZh = '当前代谢与减脂速率非常匹配，建议维持现行预算。';
     if (actualDelta <= -30) {
-      reasonZh = `近21天实际代谢约为 ${currentWindow.observedTdee} kcal，略低于原估算，微调 ${actualDelta} kcal 可保持稳定减脂节奏。`;
+      reasonZh = `近21天实测代谢约 ${currentWindow.observedTdee} kcal，建议本周先温和调整 ${actualDelta} kcal，循序渐进不伤代谢。`;
     } else if (actualDelta >= 30) {
-      reasonZh = `好消息！你的实测消耗约 ${currentWindow.observedTdee} kcal 高于预期，可放宽 +${actualDelta} kcal 提升饱腹感与坚持度。`;
+      reasonZh = `好消息！你的实测消耗约 ${currentWindow.observedTdee} kcal 高于预期，可放宽 +${actualDelta} kcal 提升饱腹感。`;
     }
 
     weeklyCheckIn = {
       eligible: Math.abs(actualDelta) >= 20,
-      proposedTdee: currentWindow.observedTdee,
+      observedTdee: currentWindow.observedTdee,
+      proposedCalibratedTdee,
       proposedCalories,
       currentCalories: currentPlan.baseCalories,
       deltaCalories: actualDelta,

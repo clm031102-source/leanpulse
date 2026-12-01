@@ -438,14 +438,14 @@ export function PlanView() {
               </Button>
 
               <div className="border-t border-[var(--border-subtle)] pt-3">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Button variant="primary" onClick={() => setOnboardingOpen(true)}>
+                <div className="flex flex-col gap-2">
+                  <Button variant="primary" className="w-full" onClick={() => setOnboardingOpen(true)}>
                     <UserCheck className="h-4 w-4" />
                     重置为我的个人档案
                   </Button>
-                  <Button variant="ghost" onClick={loadDemoData}>
+                  <Button variant="ghost" className="w-full" onClick={loadDemoData}>
                     <RefreshCw className="h-4 w-4" />
-                    载入 42 天示范数据
+                    载入 84 天减脂示范数据
                   </Button>
                 </div>
               </div>
@@ -553,7 +553,7 @@ export function PlanView() {
                     disabled={!profile.calorieCyclingEnabled}
                     min={-250}
                     max={300}
-                    step={20}
+                    step={10}
                     value={val}
                     onChange={(e) =>
                       updateProfile({

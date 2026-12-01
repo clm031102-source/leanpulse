@@ -185,8 +185,8 @@ export function TrendsView() {
             <ProgressBar value={goalProgressPct} max={100} heightClass="h-1.5" />
           </div>
           <div className="mt-1.5 text-[11px] tabular-nums text-[var(--text-muted)]">
-            目标完成度 {goalProgressPct}% · 距 {profile.targetWeightKg}kg 还差{' '}
-            {Math.max(0, currentWeight - profile.targetWeightKg).toFixed(1)}kg
+            完成度 {goalProgressPct}% · 距 {profile.targetWeightKg}kg 还差{' '}
+            <span className="whitespace-nowrap">{Math.max(0, currentWeight - profile.targetWeightKg).toFixed(1)}kg</span>
           </div>
         </Card>
 
@@ -203,7 +203,7 @@ export function TrendsView() {
           </div>
           <div className="mt-2 text-[11px] text-[var(--text-secondary)]">
             {adaptive.status === 'ready'
-              ? `基于近21天摄入与趋势体重反推 (公式估 ${adaptive.formulaTdee})`
+              ? `21日实测反推 · 公式估 ${adaptive.formulaTdee} kcal`
               : `校准中：已录饮食 ${adaptive.loggedFoodDays}/${adaptive.requiredFoodDays} 天`}
           </div>
         </Card>
@@ -223,7 +223,7 @@ export function TrendsView() {
           </div>
           <div className="mt-2 text-[11px] text-[var(--text-secondary)]">
             {adaptive.projectedGoalDate
-              ? `按当前趋势预计 ${adaptive.projectedGoalDate} 达标 (${adaptive.weeksToGoal}周)`
+              ? `预计 ${adaptive.projectedGoalDate} 达标 (${adaptive.weeksToGoal}周)`
               : '持续记录体重后自动预测达标日期'}
           </div>
         </Card>
@@ -234,14 +234,14 @@ export function TrendsView() {
             <Scale className="h-4 w-4 text-violet-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+            <span className="whitespace-nowrap text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
               BMI {bmi.bmi}
             </span>
             <Badge tone={bmi.bmi < 24 ? 'emerald' : 'amber'}>{bmi.labelZh}</Badge>
           </div>
           <div className="mt-2 text-[11px] tabular-nums text-[var(--text-secondary)]">
-            {leanMassKg ? `估算瘦体重 ${leanMassKg} kg · 体脂 ${profile.bodyFatPct}%` : '录入体脂率可追踪瘦体重'}
-            {whr ? ` · 腰臀比 ${whr}` : ''}
+            {leanMassKg ? `瘦体重 ${leanMassKg}kg · 体脂 ${profile.bodyFatPct}%` : '录入体脂率可追踪瘦体重'}
+            {whr ? ` · WHR ${whr}` : ''}
           </div>
         </Card>
       </div>
@@ -277,16 +277,19 @@ export function TrendsView() {
           {adaptive.weeklyCheckIn ? (
             <Button
               size="sm"
+              disabled={!adaptive.weeklyCheckIn.eligible}
               onClick={() =>
                 applyAdaptiveCalibration(
-                  adaptive.weeklyCheckIn!.proposedTdee,
+                  adaptive.weeklyCheckIn!.proposedCalibratedTdee,
                   adaptive.weeklyCheckIn!.currentCalories,
                   adaptive.weeklyCheckIn!.proposedCalories,
                 )
               }
             >
               <CheckCircle2 className="h-4 w-4" />
-              应用实测 TDEE ({adaptive.weeklyCheckIn.proposedTdee} kcal)
+              {adaptive.weeklyCheckIn.eligible
+                ? `应用温和校准 (${adaptive.weeklyCheckIn.proposedCalories} kcal/日)`
+                : '当前预算已达最优'}
             </Button>
           ) : (
             <Button size="sm" variant="subtle" onClick={() => setQuickWeighOpen(true)}>
@@ -363,6 +366,7 @@ export function TrendsView() {
                 strokeDasharray="3 3"
                 dot={{ r: 3, fill: '#94a3b8' }}
                 activeDot={{ r: 5 }}
+                animationDuration={320}
               />
               <Line
                 type="monotone"
@@ -372,6 +376,7 @@ export function TrendsView() {
                 strokeWidth={3}
                 dot={false}
                 activeDot={{ r: 6, fill: '#06b6d4' }}
+                animationDuration={320}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -531,7 +536,22 @@ export function TrendsView() {
             </div>
           )}
 
-          <div className="mt-4 h-56 w-full">
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              腰围 {latestBm?.waistCm ? `${latestBm.waistCm} cm` : '--'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-cyan-500" />
+              臀围 {latestBm?.hipCm ? `${latestBm.hipCm} cm` : '--'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              大腿围 {latestBm?.thighCm ? `${latestBm.thighCm} cm` : '--'}
+            </span>
+          </div>
+
+          <div className="mt-2 h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={bodyMeasurements.map((b) => ({ ...b, label: formatMonthDay(b.date) }))}
@@ -539,18 +559,18 @@ export function TrendsView() {
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis dataKey="label" tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
-                <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
+                <YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Line type="monotone" dataKey="waistCm" name="腰围 (cm)" stroke="#10b981" strokeWidth={2.5} />
-                <Line type="monotone" dataKey="hipCm" name="臀围 (cm)" stroke="#06b6d4" strokeWidth={2} />
-                <Line type="monotone" dataKey="thighCm" name="大腿围 (cm)" stroke="#f59e0b" strokeWidth={2} />
+                <Line type="monotone" dataKey="waistCm" name="腰围 (cm)" stroke="#10b981" strokeWidth={2.5} animationDuration={300} />
+                <Line type="monotone" dataKey="hipCm" name="臀围 (cm)" stroke="#06b6d4" strokeWidth={2} animationDuration={300} />
+                <Line type="monotone" dataKey="thighCm" name="大腿围 (cm)" stroke="#f59e0b" strokeWidth={2} animationDuration={300} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
         <Card className="lg:col-span-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <Moon className="h-4 w-4 text-indigo-400" />
@@ -571,7 +591,7 @@ export function TrendsView() {
 
           <div className="mt-4 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 10, right: 16, left: -10, bottom: 4 }}>
+              <ScatterChart margin={{ top: 12, right: 18, left: -8, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis
                   type="number"
@@ -586,6 +606,7 @@ export function TrendsView() {
                   dataKey="nextDayWeightDelta"
                   name="次日体重变化"
                   unit="kg"
+                  domain={['dataMin - 0.25', 'dataMax + 0.25']}
                   tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
                 />
                 <ZAxis range={[55, 55]} />

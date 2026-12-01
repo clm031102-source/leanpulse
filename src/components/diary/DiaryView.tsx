@@ -166,20 +166,28 @@ export function DiaryView() {
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                 常吃收藏一键速记
               </span>
-              <div className="flex items-center gap-1 text-[11px]">
+              <div className="flex items-center gap-1.5 text-xs" role="group" aria-label="快捷速记目标餐次">
                 <span className="text-[var(--text-muted)]">记入餐次：</span>
-                {(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map((m) => (
+                {(
+                  [
+                    { id: 'breakfast', label: '早餐' },
+                    { id: 'lunch', label: '午餐' },
+                    { id: 'dinner', label: '晚餐' },
+                    { id: 'snack', label: '加餐' },
+                  ] as { id: MealType; label: string }[]
+                ).map((m) => (
                   <button
-                    key={m}
+                    key={m.id}
                     type="button"
-                    onClick={() => setQuickAddTargetMeal(m)}
-                    className={`cursor-pointer rounded-md px-2 py-0.5 font-medium ${
-                      quickAddTargetMeal === m
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-slate-500/10 text-[var(--text-secondary)]'
+                    aria-pressed={quickAddTargetMeal === m.id}
+                    onClick={() => setQuickAddTargetMeal(m.id)}
+                    className={`cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      quickAddTargetMeal === m.id
+                        ? 'bg-emerald-500 text-slate-950 shadow-xs'
+                        : 'bg-slate-500/12 text-[var(--text-secondary)] hover:bg-slate-500/20 hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {m === 'breakfast' ? '早' : m === 'lunch' ? '午' : m === 'dinner' ? '晚' : '加'}
+                    {m.label}
                   </button>
                 ))}
               </div>
@@ -420,13 +428,14 @@ export function DiaryView() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold tabular-nums text-amber-500">
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="whitespace-nowrap font-bold tabular-nums text-amber-500">
                           -{ex.caloriesBurned} kcal
                         </span>
                         <button
                           type="button"
                           onClick={() => deleteExerciseLog(ex.id)}
+                          aria-label={`删除运动 ${ex.name}`}
                           className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:text-orange-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

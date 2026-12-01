@@ -215,7 +215,7 @@ export function QuickFoodModal() {
             </div>
 
             {/* Category pills */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               {FOOD_CATEGORIES.map((c) => (
                 <button
                   key={c.id}

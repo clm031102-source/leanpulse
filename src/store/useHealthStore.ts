@@ -144,14 +144,14 @@ export const useHealthStore = create<HealthStore>()(
       updateProfile: (patch) =>
         set((s) => ({ profile: { ...s.profile, ...patch } })),
 
-      applyAdaptiveCalibration: (observedTdee, previousTarget, newTarget) =>
+      applyAdaptiveCalibration: (calibratedTdee, previousTarget, newTarget) =>
         set((s) => ({
-          profile: { ...s.profile, calibratedTdee: Math.round(observedTdee) },
+          profile: { ...s.profile, calibratedTdee: Math.round(calibratedTdee) },
           checkInHistory: [
             {
               id: uid('chk'),
               date: toLocalIsoDate(),
-              observedTdee: Math.round(observedTdee),
+              observedTdee: Math.round(calibratedTdee),
               previousTarget,
               newTarget,
               accepted: true,
@@ -160,7 +160,7 @@ export const useHealthStore = create<HealthStore>()(
           ],
           toast: {
             id: uid('toast'),
-            message: `已校准实测代谢 TDEE 为 ${Math.round(observedTdee)} kcal，每日目标更新为 ${newTarget} kcal`,
+            message: `已完成本周温和校准：每日基准目标更新为 ${newTarget} kcal`,
           },
         })),
 
@@ -457,7 +457,7 @@ export const useHealthStore = create<HealthStore>()(
           ...freshDemo,
           preferences: { ...freshDemo.preferences, theme: s.preferences.theme },
           selectedDate: toLocalIsoDate(),
-          toast: { id: uid('toast'), message: '已载入 42 天完整减脂示范数据' },
+          toast: { id: uid('toast'), message: '已载入 84 天完整减脂示范数据' },
         }));
       },
 
@@ -520,7 +520,7 @@ export const useHealthStore = create<HealthStore>()(
       },
     }),
     {
-      name: 'leanpulse-health-os-v1',
+      name: 'leanpulse-health-os-v2',
       partialize: (s) => ({
         version: s.version,
         profile: s.profile,
