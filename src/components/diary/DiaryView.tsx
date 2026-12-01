@@ -2,16 +2,20 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   BookmarkPlus,
+  BookOpenCheck,
   Copy,
   Dumbbell,
   Flame,
   Footprints,
   Layers,
   Plus,
+  ShoppingBasket,
   Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
+import { GroceryPlannerModal } from '@/components/diary/GroceryPlannerModal';
+import { DiningOutGuideModal } from '@/components/diary/DiningOutGuideModal';
 import { useHealthStore } from '@/store/useHealthStore';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { EXERCISE_PRESETS } from '@/data/exercisePresets';
@@ -58,6 +62,8 @@ export function DiaryView() {
   const [durationMin, setDurationMin] = useState<number>(EXERCISE_PRESETS[0].defaultMinutes);
   const [customExNotes, setCustomExNotes] = useState('');
   const [quickAddTargetMeal, setQuickAddTargetMeal] = useState<MealType>('lunch');
+  const [groceryOpen, setGroceryOpen] = useState(false);
+  const [diningGuideOpen, setDiningGuideOpen] = useState(false);
 
   const weightSeries = useMemo(() => computeWeightTrendSeries(weightLogs), [weightLogs]);
   const currentWeightKg =
@@ -143,22 +149,33 @@ export function DiaryView() {
               收藏常吃食物实现 1 秒打卡 · 科学 MET 算法避免运动消耗虚高陷阱
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
-            <div className="lp-surface-2 rounded-xl px-3.5 py-2">
-              <span className="text-[var(--text-muted)]">摄入 </span>
-              <strong className="text-sm text-[var(--text-primary)]">{dayMacros.calories}</strong>
-              <span className="text-[var(--text-muted)]"> / {plan.targetCalories} kcal</span>
-            </div>
-            <div className="lp-surface-2 rounded-xl px-3.5 py-2">
-              <span className="text-cyan-500">蛋白 </span>
-              <strong className="text-sm text-[var(--text-primary)]">{dayMacros.protein}g</strong>
-              <span className="text-[var(--text-muted)]"> / {plan.proteinG}g</span>
-            </div>
-            <div className="lp-surface-2 rounded-xl px-3.5 py-2">
-              <span className="text-amber-500">运动 </span>
-              <strong className="text-sm text-[var(--text-primary)]">{dayExerciseBurn}</strong>
-              <span className="text-[var(--text-muted)]"> kcal</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="subtle" onClick={() => setGroceryOpen(true)}>
+              <ShoppingBasket className="h-3.5 w-3.5 text-emerald-500" />
+              周采买备餐单
+            </Button>
+            <Button size="sm" variant="subtle" onClick={() => setDiningGuideOpen(true)}>
+              <BookOpenCheck className="h-3.5 w-3.5 text-amber-500" />
+              外食避坑指南
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs tabular-nums">
+          <div className="lp-surface-2 rounded-xl px-3.5 py-2">
+            <span className="text-[var(--text-muted)]">摄入 </span>
+            <strong className="text-sm text-[var(--text-primary)]">{dayMacros.calories}</strong>
+            <span className="text-[var(--text-muted)]"> / {plan.targetCalories} kcal</span>
+          </div>
+          <div className="lp-surface-2 rounded-xl px-3.5 py-2">
+            <span className="text-cyan-500">蛋白 </span>
+            <strong className="text-sm text-[var(--text-primary)]">{dayMacros.protein}g</strong>
+            <span className="text-[var(--text-muted)]"> / {plan.proteinG}g</span>
+          </div>
+          <div className="lp-surface-2 rounded-xl px-3.5 py-2">
+            <span className="text-amber-500">运动 </span>
+            <strong className="text-sm text-[var(--text-primary)]">{dayExerciseBurn}</strong>
+            <span className="text-[var(--text-muted)]"> kcal</span>
           </div>
         </div>
 
@@ -534,6 +551,9 @@ export function DiaryView() {
           </Card>
         </div>
       </div>
+
+      <GroceryPlannerModal open={groceryOpen} onClose={() => setGroceryOpen(false)} />
+      <DiningOutGuideModal open={diningGuideOpen} onClose={() => setDiningGuideOpen(false)} />
     </div>
   );
 }

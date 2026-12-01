@@ -59,3 +59,9 @@
 - Added **Local Storage Health & Diagnostics** telemetry card (`KB` footprint + total tracked entries) and **Weight & EMA Trend CSV Export** alongside Food CSV Export (`src/lib/pwaAndStorage.ts`).
 - Addressed all 3 v0.6.0 QA visual polish items: sticky mobile bottom CTA bar inside `QuickFoodModal` (`包装kJ换算`), explicit **`高钠预警 · 易储水`** amber badge when sodium exceeds `450mg/serving` or `600mg/100g`, and compact mobile header row on `WhatIfSimulatorCard`.
 - Added Vitest tests for `ErrorBoundary`, CSV export escaping, and storage diagnostics (24/24 tests passing).
+
+## Iteration 8 — `v0.8.0` Smart Weekly Grocery Planner & Chinese Dining-Out Survival Guide (2026-12-01 15:54–16:08)
+- Built **Smart Weekly Grocery & Meal-Prep Shopping List Generator** (`src/lib/groceryPlanner.ts` + `GroceryPlannerModal.tsx`): aggregates ingredients from selectable Meal Templates across 3/5/7 prep days, groups by supermarket aisle (`肉禽海鲜与蛋白 / 新鲜蔬果与菌菇 / 主食杂粮与薯类 / 蛋奶与豆制品 / 咖啡饮品与加餐`), formats smart purchase amounts (egg counts, kg, liters), supports interactive check-off progress bar, and copies formatted checkbox lists for WeChat/Notes.
+- Built **Chinese Dining-Out Survival Guide ("外食避坑红黑榜 & 点单口令")** (`DiningOutGuideModal.tsx`): covers 8 real Chinese dining scenes (火锅、麻辣烫、咖啡奶茶、快餐、烧烤、便利店、川湘菜、广式茶餐厅) with Green Orders, Red Traps, Ordering Scripts, and 1-click meal estimation logging.
+- Polished `QuickFoodModal` mobile sticky footer to fully opaque surface with top elevation shadow so underlying preview content never bleeds through.
+- Added Vitest tests for `groceryPlanner.ts` (26/26 tests passing).
