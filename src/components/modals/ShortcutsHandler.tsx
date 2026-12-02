@@ -2,23 +2,57 @@ import { useEffect, useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { Modal } from '@/components/ui/Primitives';
 import { useHealthStore } from '@/store/useHealthStore';
-
-const SHORTCUTS = [
-  { keys: ['Ctrl', 'K'], desc: '打开全局快捷命令面板' },
-  { keys: ['A'], desc: '切换到 AI 减脂智能助手（多图识图 + 问答）' },
-  { keys: ['F'], desc: '快速记一餐（打开食物库 / 一句话速记）' },
-  { keys: ['W'], desc: '快速记录晨起体重' },
-  { keys: ['1', '–', '6'], desc: '快速切换 6 个核心页面' },
-  { keys: ['T'], desc: '快速切换深色 / 浅色护眼主题' },
-  { keys: ['?'], desc: '打开 / 关闭快捷键指南' },
-];
+import { isEnglishLocale, tr } from '@/lib/i18n';
 
 export function ShortcutsHandler() {
   const [open, setOpen] = useState(false);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+  const isEn = isEnglishLocale(locale);
+  const setLocale = useHealthStore((s) => s.setLocale);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
+
+  const shortcuts = [
+    {
+      keys: ['Ctrl', 'K'],
+      desc: tr(locale, '打开全局快捷命令面板', 'Open global command palette'),
+    },
+    {
+      keys: ['A'],
+      desc: tr(locale, '切换到 AI 减脂智能助手（多图识图 + 问答）', 'Jump to AI Vision Coach'),
+    },
+    {
+      keys: ['F'],
+      desc: tr(locale, '快速记一餐（打开食物库 / 一句话速记）', 'Quick log a meal'),
+    },
+    {
+      keys: ['W'],
+      desc: tr(locale, '快速记录晨起体重', 'Quick log morning weight'),
+    },
+    {
+      keys: ['1', '–', '6'],
+      desc: tr(locale, '快速切换 6 个核心页面', 'Switch between 6 core tabs'),
+    },
+    {
+      keys: ['T'],
+      desc: tr(locale, '快速切换深色 / 浅色护眼主题', 'Toggle Dark / Light theme'),
+    },
+    {
+      keys: ['L'],
+      desc: tr(locale, '实时切换 中文 / English 界面语言', 'Toggle 中文 / English language'),
+    },
+    {
+      keys: ['U'],
+      desc: tr(locale, '打开多端客户端下载与端内检查更新中心', 'Open Downloads & In-App Updater'),
+    },
+    {
+      keys: ['?'],
+      desc: tr(locale, '打开 / 关闭快捷键指南', 'Toggle keyboard shortcuts guide'),
+    },
+  ];
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -49,6 +83,12 @@ export function ShortcutsHandler() {
       } else if (e.key.toLowerCase() === 't') {
         e.preventDefault();
         toggleTheme();
+      } else if (e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setLocale(isEn ? 'zh' : 'en');
+      } else if (e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        setIphoneGuideOpen(true);
       } else if (e.key === '1') {
         setActiveTab('dashboard');
       } else if (e.key === '2') {
@@ -66,24 +106,32 @@ export function ShortcutsHandler() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setActiveTab, setQuickFoodMeal, setQuickWeighOpen, toggleTheme]);
+  }, [
+    isEn,
+    setActiveTab,
+    setIphoneGuideOpen,
+    setLocale,
+    setQuickFoodMeal,
+    setQuickWeighOpen,
+    toggleTheme,
+  ]);
 
   return (
     <Modal
       open={open}
       onClose={() => setOpen(false)}
-      title="效率快捷键指南"
-      subtitle="桌面端单手极速记录，省去层层点击"
+      title={tr(locale, '效率快捷键指南', 'Keyboard Shortcuts')}
+      subtitle={tr(locale, '桌面端单手极速记录，省去层层点击', 'Navigate and log hands-free on desktop')}
       maxWidth="max-w-md"
     >
-      <div className="space-y-2.5">
-        {SHORTCUTS.map((s) => (
+      <div className="space-y-2">
+        {shortcuts.map((s) => (
           <div
             key={s.desc}
-            className="lp-surface-2 flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs"
+            className="lp-surface-2 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs"
           >
             <span className="text-[var(--text-primary)]">{s.desc}</span>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               {s.keys.map((k) => (
                 <kbd
                   key={k}
@@ -97,7 +145,11 @@ export function ShortcutsHandler() {
         ))}
         <div className="flex items-center gap-1.5 pt-1 text-[11px] text-[var(--text-muted)]">
           <Keyboard className="h-3.5 w-3.5 text-emerald-500" />
-          在输入框打字时自动屏蔽单键快捷键，放心输入。
+          {tr(
+            locale,
+            '在输入框打字时自动屏蔽单键快捷键，放心输入。',
+            'Single-key shortcuts automatically pause while typing inside any text input.',
+          )}
         </div>
       </div>
     </Modal>

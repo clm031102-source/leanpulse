@@ -20,19 +20,20 @@ import {
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
-import { formatDisplayDate, toLocalIsoDate } from '@/lib/date';
+import { formatDisplayDateLocalized, getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
+import { toLocalIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { formatWeight } from '@/lib/units';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 
-const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType; highlight?: boolean }[] = [
-  { id: 'dashboard', label: '今日总览', shortLabel: '今日', icon: LayoutDashboard },
-  { id: 'diary', label: '饮食运动', shortLabel: '记录', icon: Utensils },
-  { id: 'ai', label: 'AI 助手', shortLabel: 'AI助手', icon: Bot, highlight: true },
-  { id: 'trends', label: '趋势分析', shortLabel: '分析', icon: BarChart3 },
-  { id: 'habits', label: '坚持打卡', shortLabel: '打卡', icon: Flame },
-  { id: 'plan', label: '科学方案', shortLabel: '方案', icon: SlidersHorizontal },
+const NAV_ITEMS: { id: AppTab; icon: React.ElementType; highlight?: boolean }[] = [
+  { id: 'dashboard', icon: LayoutDashboard },
+  { id: 'diary', icon: Utensils },
+  { id: 'ai', icon: Bot, highlight: true },
+  { id: 'trends', icon: BarChart3 },
+  { id: 'habits', icon: Flame },
+  { id: 'plan', icon: SlidersHorizontal },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -42,6 +43,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
   const shiftSelectedDate = useHealthStore((s) => s.shiftSelectedDate);
   const theme = useHealthStore((s) => s.preferences.theme);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+  const setLocale = useHealthStore((s) => s.setLocale);
+  const isEn = isEnglishLocale(locale);
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
@@ -59,6 +63,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
   const [updateAvailableTag, setUpdateAvailableTag] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+  }, [isEn]);
 
   useEffect(() => {
     let active = true;
@@ -103,30 +111,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 LeanPulse
               </span>
               <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-500">
-                轻律
+                {tr(locale, '轻律', 'OS')}
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)]">科学减脂 · 长期坚持 OS</p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {tr(locale, '科学减脂 · 长期坚持 OS', 'Science-Backed Fat-Loss OS')}
+            </p>
           </div>
         </div>
 
         {/* Streak Pill */}
         <div className="mt-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-cyan-500/5 to-transparent p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">连续坚持</span>
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              {tr(locale, '连续坚持', 'Active Streak')}
+            </span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-500">
               <Flame className="h-3.5 w-3.5 fill-amber-500/30" />
-              {streak.currentStreak} 天
+              {streak.currentStreak} {tr(locale, '天', 'd')}
             </span>
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>30日达成率 {streak.completionRate30d}%</span>
-            <span>豁免盾 ×{streak.availableShields}</span>
+            <span>
+              {tr(locale, '30日达成率', '30d Rate')} {streak.completionRate30d}%
+            </span>
+            <span>
+              {tr(locale, '豁免盾', 'Shields')} ×{streak.availableShields}
+            </span>
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="mt-5 flex-1 space-y-1" aria-label="主导航">
+        <nav className="mt-5 flex-1 space-y-1" aria-label={tr(locale, '主导航', 'Primary navigation')}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -142,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon className={cn('h-4 w-4', active ? 'text-emerald-500' : 'opacity-75')} />
-                <span>{item.label}</span>
+                <span>{getNavLabel(item.id, locale, false)}</span>
                 {active && (
                   <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 )}
@@ -158,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 px-3.5 py-2.5 text-sm font-bold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:opacity-95 active:scale-[0.98]"
           >
             <Camera className="h-4 w-4" />
-            多图识图 · AI 助手
+            {tr(locale, '多图识图 · AI 助手', 'AI Photo Coach')}
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -166,14 +182,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-emerald-500/40"
             >
               <Plus className="h-3.5 w-3.5 text-emerald-500" />
-              记一餐
+              {tr(locale, '记一餐', 'Log Meal')}
             </button>
             <button
               onClick={() => setQuickWeighOpen(true)}
               className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40"
             >
               <Scale className="h-3.5 w-3.5 text-cyan-500" />
-              记体重
+              {tr(locale, '记体重', 'Weigh In')}
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -182,14 +198,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="lp-surface-2 relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
             >
               <Download className="h-3.5 w-3.5 text-emerald-500" />
-              <span>{updateAvailableTag ? `更新 v${updateAvailableTag}` : `客户端 · v${APP_VERSION}`}</span>
+              <span>
+                {updateAvailableTag
+                  ? tr(locale, `更新 v${updateAvailableTag}`, `Update v${updateAvailableTag}`)
+                  : tr(locale, `客户端 · v${APP_VERSION}`, `Apps · v${APP_VERSION}`)}
+              </span>
               {updateAvailableTag && (
                 <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
               )}
             </button>
             <button
               onClick={() => setCommandPaletteOpen(true)}
-              title="快捷命令面板 (Ctrl+K)"
+              title={tr(locale, '快捷命令面板 (Ctrl+K)', 'Command Palette (Ctrl+K)')}
+              aria-label={tr(locale, '快捷命令面板', 'Command Palette')}
               className="lp-surface-2 flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40"
             >
               <Command className="h-3.5 w-3.5" />
@@ -197,31 +218,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <button
               onClick={toggleTheme}
-              aria-label="切换明暗主题"
+              aria-label={tr(locale, '切换明暗主题', 'Toggle color theme')}
               className="lp-surface-2 flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
             >
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
           </div>
-          <div className="flex items-center justify-between px-1 pt-1 text-[11px] text-[var(--text-muted)]">
-            <span>
-              {profile.name} · 目标 {formatWeight(profile.targetWeightKg, weightUnit)}
+          <div className="flex items-center justify-between gap-1 px-1 pt-1 text-[11px] text-[var(--text-muted)]">
+            <span className="truncate">
+              {profile.name} · {tr(locale, '目标', 'Goal')} {formatWeight(profile.targetWeightKg, weightUnit)}
             </span>
-            <div className="flex gap-0.5 rounded-md bg-slate-500/10 p-0.5 text-[10px]">
-              {(['kg', 'jin', 'lbs'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => setWeightUnit(u)}
-                  className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold transition ${
-                    weightUnit === u
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {u === 'jin' ? '斤' : u}
-                </button>
-              ))}
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setLocale(isEn ? 'zh' : 'en')}
+                aria-label={tr(locale, '切换中英双语界面', 'Switch language (中文 / EN)')}
+                title={tr(locale, '切换界面语言 (快捷键 L)', 'Toggle 中文 / EN (Key L)')}
+                className="cursor-pointer rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] transition hover:bg-cyan-500/20 hover:text-cyan-500"
+              >
+                {isEn ? '中' : 'EN'}
+              </button>
+              <div className="flex gap-0.5 rounded-md bg-slate-500/10 p-0.5 text-[10px]">
+                {(['kg', 'jin', 'lbs'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setWeightUnit(u)}
+                    className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold transition ${
+                      weightUnit === u
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {u === 'jin' ? '斤' : u}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -239,25 +271,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <path d="M3 13h4l2.5-6 4 10 2.5-4H21" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </div>
-              <span className="text-sm font-bold text-[var(--text-primary)]">LeanPulse 轻律</span>
+              <span className="text-sm font-bold text-[var(--text-primary)]">
+                {tr(locale, 'LeanPulse 轻律', 'LeanPulse')}
+              </span>
             </div>
 
             {/* Day Navigator */}
             <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1">
               <button
                 onClick={() => shiftSelectedDate(-1)}
-                aria-label="前一天"
+                aria-label={tr(locale, '前一天', 'Previous day')}
                 className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <div className="flex items-center gap-1.5 px-2 text-xs font-medium text-[var(--text-primary)] sm:text-sm">
                 <CalendarDays className="h-3.5 w-3.5 text-emerald-500" />
-                <span className="tabular-nums">{formatDisplayDate(selectedDate, todayIso)}</span>
+                <span className="tabular-nums">
+                  {formatDisplayDateLocalized(selectedDate, todayIso, locale)}
+                </span>
               </div>
               <button
                 onClick={() => shiftSelectedDate(1)}
-                aria-label="后一天"
+                aria-label={tr(locale, '后一天', 'Next day')}
                 className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -267,7 +303,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setSelectedDate(todayIso)}
                   className="ml-1 cursor-pointer rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25"
                 >
-                  回今天
+                  {tr(locale, '回今天', 'Today')}
                 </button>
               )}
             </div>
@@ -279,28 +315,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95"
               >
                 <Camera className="h-3.5 w-3.5" />
-                AI 识图
+                {tr(locale, 'AI 识图', 'AI Scan')}
               </button>
               <button
                 onClick={() => setQuickWeighOpen(true)}
                 className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 md:hidden"
               >
                 <Scale className="h-3.5 w-3.5 text-cyan-500" />
-                称重
+                {tr(locale, '称重', 'Weigh')}
               </button>
               <button
                 onClick={() => setCommandPaletteOpen(true)}
                 className="lp-surface-2 hidden cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40 md:inline-flex"
               >
-                <span>快捷搜索 / 记一笔</span>
+                <span>{tr(locale, '快捷搜索 / 记一笔', 'Quick Search / Log')}</span>
                 <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px]">
                   Ctrl K
                 </kbd>
               </button>
               <button
+                onClick={() => setLocale(isEn ? 'zh' : 'en')}
+                aria-label={tr(locale, '切换语言', 'Toggle Language')}
+                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl px-2 py-2 text-[11px] font-bold text-[var(--text-secondary)] md:hidden"
+              >
+                {isEn ? '中' : 'EN'}
+              </button>
+              <button
                 onClick={() => setIphoneGuideOpen(true)}
-                aria-label="检查更新与多端下载"
-                title="检查更新与多端下载"
+                aria-label={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
+                title={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
                 className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
               >
                 <Download className="h-4 w-4 text-emerald-500" />
@@ -310,7 +353,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 onClick={toggleTheme}
-                aria-label="切换主题"
+                aria-label={tr(locale, '切换主题', 'Toggle theme')}
                 className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -326,7 +369,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 text-[var(--text-primary)]">
                 <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
-                  当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 24 周热力森林。
+                  {isEn ? (
+                    <>
+                      Exploring an <strong>84-day realistic fat-loss demo profile</strong> — preview Adaptive TDEE, EMA trend smoothing, and the 24-week heatmap.
+                    </>
+                  ) : (
+                    <>
+                      当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 24 周热力森林。
+                    </>
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -334,13 +385,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setOnboardingOpen(true)}
                   className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
                 >
-                  创建我的个人档案
+                  {tr(locale, '创建我的个人档案', 'Start My Profile')}
                 </button>
                 <button
                   onClick={dismissDemoBanner}
                   className="cursor-pointer rounded-lg px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-slate-500/10"
                 >
-                  继续体验
+                  {tr(locale, '继续体验', 'Keep Exploring')}
                 </button>
               </div>
             </div>
@@ -355,7 +406,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation (6 crisp thumb-reachable tabs with highlighted AI Coach) */}
       <nav
-        aria-label="移动端导航"
+        aria-label={tr(locale, '移动端导航', 'Mobile navigation')}
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-1.5 pt-1.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5">
@@ -376,7 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon className="h-5 w-5" />
-                <span className="whitespace-nowrap">{item.shortLabel}</span>
+                <span className="whitespace-nowrap">{getNavLabel(item.id, locale, true)}</span>
               </button>
             );
           })}

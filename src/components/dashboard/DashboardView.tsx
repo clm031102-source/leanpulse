@@ -25,6 +25,7 @@ import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { buildRemainingBudgetSuggestions } from '@/lib/smartMealParser';
 import { formatMonthDay } from '@/lib/date';
 import { formatWeightDelta, formatWeightNumber, weightUnitLabel } from '@/lib/units';
+import { tr } from '@/lib/i18n';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -59,6 +60,7 @@ function formatDurationMs(ms: number): string {
 
 export function DashboardView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
@@ -244,18 +246,26 @@ export function DashboardView() {
         <Card className="lg:col-span-8">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
-                  今日能量预算与营养结构
+                  {tr(locale, '今日能量预算与营养结构', "Today's Energy & Macro Budget")}
                 </h1>
                 {plan.tdeeSource === 'adaptive' ? (
-                  <Badge tone="emerald">自适应 TDEE 已校准</Badge>
+                  <Badge tone="emerald">
+                    {tr(locale, '自适应 TDEE 已校准', 'Adaptive TDEE Calibrated')}
+                  </Badge>
                 ) : (
-                  <Badge tone="cyan">公式估算 · 可在趋势页校准</Badge>
+                  <Badge tone="cyan">
+                    {tr(locale, '公式估算 · 可在趋势页校准', 'Formula Est. · Calibrate in Analytics')}
+                  </Badge>
                 )}
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                无羞耻弹性追踪 · 关注周度平均缺口与足量蛋白，拒绝单日焦虑
+                {tr(
+                  locale,
+                  '无羞耻弹性追踪 · 关注周度平均缺口与足量蛋白，拒绝单日焦虑',
+                  'Guilt-free flexible tracking · Focus on weekly deficit & muscle-sparing protein',
+                )}
               </p>
             </div>
             <button
@@ -264,7 +274,7 @@ export function DashboardView() {
               className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
             >
               <Calculator className="h-3.5 w-3.5 text-emerald-500" />
-              预算怎么算的？
+              {tr(locale, '预算怎么算的？', 'Show Math')}
               {showMathBreakdown ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
           </div>
@@ -292,7 +302,9 @@ export function DashboardView() {
                 center={
                   <div className="px-4">
                     <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {isSlightlyOver ? '超出今日预算' : '今日还可摄入'}
+                      {isSlightlyOver
+                        ? tr(locale, '超出今日预算', 'Over Daily Budget')
+                        : tr(locale, '今日还可摄入', 'Remaining Today')}
                     </div>
                     <div
                       className={`mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums ${
@@ -308,11 +320,13 @@ export function DashboardView() {
               <div className="mt-3 flex items-center gap-4 text-xs tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  已摄入 <strong className="text-[var(--text-primary)]">{dayMacros.calories}</strong> / {plan.targetCalories}
+                  {tr(locale, '已摄入', 'Eaten')}{' '}
+                  <strong className="text-[var(--text-primary)]">{dayMacros.calories}</strong> / {plan.targetCalories}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                   <span className="h-2 w-2 rounded-full bg-cyan-500" />
-                  蛋白 <strong className="text-[var(--text-primary)]">{Math.round(proteinProgress * 100)}%</strong>
+                  {tr(locale, '蛋白', 'Protein')}{' '}
+                  <strong className="text-[var(--text-primary)]">{Math.round(proteinProgress * 100)}%</strong>
                 </span>
               </div>
             </div>
@@ -322,7 +336,9 @@ export function DashboardView() {
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
                   <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                    <span className="whitespace-nowrap font-medium text-cyan-500">蛋白质 · 保肌</span>
+                    <span className="whitespace-nowrap font-medium text-cyan-500">
+                      {tr(locale, '蛋白质 · 保肌', 'Protein · Muscle')}
+                    </span>
                     <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.protein}g</strong> / {plan.proteinG}g
                     </span>
@@ -332,7 +348,9 @@ export function DashboardView() {
 
                 <div>
                   <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                    <span className="whitespace-nowrap font-medium text-amber-500">碳水化合物</span>
+                    <span className="whitespace-nowrap font-medium text-amber-500">
+                      {tr(locale, '碳水化合物', 'Carbs')}
+                    </span>
                     <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.carbs}g</strong> / {plan.carbsG}g
                     </span>
@@ -342,7 +360,9 @@ export function DashboardView() {
 
                 <div>
                   <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                    <span className="whitespace-nowrap font-medium text-violet-400">脂肪</span>
+                    <span className="whitespace-nowrap font-medium text-violet-400">
+                      {tr(locale, '脂肪', 'Fat')}
+                    </span>
                     <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.fat}g</strong> / {plan.fatG}g
                     </span>
@@ -352,7 +372,9 @@ export function DashboardView() {
 
                 <div>
                   <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                    <span className="whitespace-nowrap font-medium text-emerald-500">膳食纤维</span>
+                    <span className="whitespace-nowrap font-medium text-emerald-500">
+                      {tr(locale, '膳食纤维', 'Fiber')}
+                    </span>
                     <span className="whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dayMacros.fiber}g</strong> / {plan.fiberG}g
                     </span>
@@ -366,7 +388,7 @@ export function DashboardView() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                     <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-                    本周弹性热量池
+                    {tr(locale, '本周弹性热量池', 'Weekly Elastic Calorie Pool')}
                   </div>
                   <Badge
                     tone={
@@ -377,7 +399,7 @@ export function DashboardView() {
                           : 'cyan'
                     }
                   >
-                    本周余量 {weeklyPool.weeklyRemaining.toLocaleString()} kcal
+                    {tr(locale, '本周余量', 'Weekly Left')} {weeklyPool.weeklyRemaining.toLocaleString()} kcal
                   </Badge>
                 </div>
                 <div className="mt-2">

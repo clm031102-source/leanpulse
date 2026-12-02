@@ -132,3 +132,10 @@
   - Added 14-day fasting completion count, average duration, target hit-rate KPIs, 1-click retroactive overnight fast presets (`14h / 16h / 18h` + custom hours via `logCompletedFast` with Undo toast), and recent session history list.
 - **Live Production URL & Dual-Theme Verification**:
   - Verified both local `v1.6.0` and live production `https://clm031102-source.github.io/leanpulse/` across Obsidian Dark & Porcelain Light themes, desktop & 390px mobile viewports, with 0 console errors.
+
+## Iteration 17 (`v1.7.0`) — Live Bilingual ZH/EN Switcher, Keyboard Shortcuts Polish, Workflow Self-Upload & Full README Refresh
+- **Live Bilingual ZH/EN UI (`src/lib/i18n.ts`, `src/lib/__tests__/i18n.test.ts`, `src/components/shell/AppShell.tsx`, `src/components/dashboard/DashboardView.tsx`, `src/components/modals/ShortcutsHandler.tsx`)**:
+  - Added instant `中 / EN` toggle in both desktop sidebar & mobile topbar (and keyboard shortcut `L`), syncing `document.documentElement.lang`, localized topbar dates, 6-tab navigation, streak pill, quick actions, hero calorie/macro bento, demo banner, and bilingual `?` shortcuts guide (plus `U` hotkey for Updates & Downloads).
+- **CI Workflow Resilience & Public README Refresh**:
+  - Upgraded `build-windows-exe.yml`, `build-android-apk.yml`, and `build-ios-ipa.yml` with optional `workflow_dispatch.inputs.release_tag` self-upload support.
+  - Updated `README.md` to comprehensively document the full `v1.7.0` 4-platform suite (`.exe`, `.apk`, `.ipa`, Web/PWA), DeepSeek multi-photo AI coach, local-first IndexedDB + AES-256 vault, and 55 automated unit tests.

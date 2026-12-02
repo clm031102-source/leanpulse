@@ -2,6 +2,11 @@ name: Build Native iOS IPA (Capacitor + Xcode)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag to attach the built IPA to'
+        required: false
+        type: string
   release:
     types: [published]
 
@@ -86,8 +91,9 @@ jobs:
           retention-days: 30
 
       - name: Attach IPA to GitHub Release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" LeanPulse-iOS-Unsigned.ipa --clobber
+          gh release upload "$TARGET_TAG" LeanPulse-iOS-Unsigned.ipa --clobber
