@@ -1,8 +1,20 @@
-import { CheckCircle2, Copy, Share, Smartphone, Sparkles, Terminal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  QrCode,
+  Share,
+  Smartphone,
+  Sparkles,
+} from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui/Primitives';
 import { useHealthStore } from '@/store/useHealthStore';
 
 const LIVE_URL = 'https://clm031102-source.github.io/leanpulse/';
+const IPA_RELEASE_URL = 'https://github.com/clm031102-source/leanpulse/releases/latest';
+const IPA_WORKFLOW_URL = 'https://github.com/clm031102-source/leanpulse/actions/workflows/build-ios-ipa.yml';
 
 export function IphoneAppGuideModal({
   open,
@@ -12,6 +24,29 @@ export function IphoneAppGuideModal({
   onClose: () => void;
 }) {
   const showToast = useHealthStore((s) => s.showToast);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    import('qrcode')
+      .then((QRCode) =>
+        QRCode.toDataURL(LIVE_URL, {
+          width: 220,
+          margin: 2,
+          color: { dark: '#0f172a', light: '#ffffff' },
+        }),
+      )
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   const handleCopyUrl = async () => {
     try {
@@ -27,92 +62,123 @@ export function IphoneAppGuideModal({
       open={open}
       onClose={onClose}
       title="安装到我的苹果 iPhone 手机"
-      subtitle="支持零成本 30 秒变成全屏独立桌面 App（永久不掉签），也内置 Capacitor 原生 Xcode 打包工程"
+      subtitle="拿起 iPhone 扫下方二维码 15 秒落地独立桌面 App，同时也支持下载云端编译的真·原生 .ipa"
       maxWidth="max-w-xl"
     >
       <div className="space-y-4 text-xs">
-        {/* Method 1: Native-like iOS Standalone PWA */}
+        {/* Method 1: Instant Scannable QR Code -> Native-like iOS Standalone App */}
         <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/8 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-emerald-500" />
               <span className="text-sm font-bold text-[var(--text-primary)]">
-                方式一：30 秒安装到 iPhone 桌面（最推荐）
+                方式一：iPhone 相机扫码 · 15 秒装好桌面 App（最推荐）
               </span>
             </div>
             <Badge tone="emerald">免费 · 永久不掉签 · 离线可用</Badge>
           </div>
-          <p className="mt-1.5 text-[var(--text-secondary)]">
-            已专门为 iPhone 适配 180×180 高清桌面图标、灵动岛安全区、无浏览器地址栏全屏体验、直接调起相册/拍照与 DeepSeek 识图！
-          </p>
 
-          <ol className="mt-3 space-y-2 text-[var(--text-primary)]">
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
-                1
+          <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+            {/* Scannable QR Code */}
+            <div className="flex shrink-0 flex-col items-center rounded-2xl bg-white p-2.5 shadow-lg">
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt="LeanPulse iPhone 安装二维码"
+                  className="h-32 w-32 rounded-lg"
+                />
+              ) : (
+                <div className="flex h-32 w-32 items-center justify-center text-slate-400">
+                  <QrCode className="h-10 w-10" />
+                </div>
+              )}
+              <span className="mt-1 text-[10px] font-semibold text-slate-700">
+                iPhone 相机扫码直达
               </span>
-              <span>
-                用 iPhone 自带 <strong>Safari 浏览器</strong> 打开网址：
-                <code className="ml-1 rounded bg-slate-500/15 px-1.5 py-0.5 font-mono text-[11px] text-emerald-500">
-                  {LIVE_URL}
-                </code>
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
-                2
-              </span>
-              <span>
-                点击 Safari 底部正中央的 <Share className="mx-0.5 inline h-3.5 w-3.5 text-cyan-500" />{' '}
-                <strong>「分享」</strong> 按钮，向上滑动找到并点击 <strong>「添加到主屏幕」</strong>。
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
-                3
-              </span>
-              <span>
-                回到 iPhone 桌面点击 <strong>LeanPulse 轻律</strong> 图标打开：全屏原生手感，平时截图后打开点右下角{' '}
-                <strong>「AI 识图」</strong> 选最近截屏即可自动填完当天数据！
-              </span>
-            </li>
-          </ol>
+            </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" onClick={handleCopyUrl}>
-              <Copy className="h-3.5 w-3.5" />
-              复制 iPhone 安装链接
-            </Button>
-            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              支持深色/浅色主题与本地离线存储
-            </span>
+            <div className="min-w-0 flex-1 space-y-2">
+              <ol className="space-y-2 text-[var(--text-primary)]">
+                <li className="flex items-start gap-2">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
+                    1
+                  </span>
+                  <span>
+                    打开 iPhone 相机扫描左侧二维码，在 <strong>Safari</strong> 中打开在线版。
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
+                    2
+                  </span>
+                  <span>
+                    点击 Safari 底部中间 <Share className="mx-0.5 inline h-3.5 w-3.5 text-cyan-500" />{' '}
+                    <strong>「分享」</strong> → <strong>「添加到主屏幕」</strong> → 点右上角「添加」。
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
+                    3
+                  </span>
+                  <span>
+                    点开桌面上的 <strong>LeanPulse 轻律</strong> → 底部切到 <strong>「AI助手」</strong> → 填入你的 DeepSeek Key → 点「测试连通性」通过即可直接多选相册识图！
+                  </span>
+                </li>
+              </ol>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button size="sm" onClick={handleCopyUrl}>
+                  <Copy className="h-3.5 w-3.5" />
+                  复制链接发微信
+                </Button>
+                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  全屏无地址栏 · 自动同步新版
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Method 2: True Native iOS App via Capacitor */}
+        {/* Method 2: Real Native iOS .ipa built in Cloud via GitHub Actions macOS Xcode */}
         <div className="lp-surface-2 rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-cyan-500" />
+              <Download className="h-4 w-4 text-cyan-500" />
               <span className="text-sm font-bold text-[var(--text-primary)]">
-                方式二：打包真·原生 iOS App（Capacitor + Xcode）
+                方式二：真·原生 iOS .ipa 安装包（GitHub 云端 Xcode 自动编译）
               </span>
             </div>
-            <Badge tone="cyan">支持 TestFlight / App Store</Badge>
+            <Badge tone="cyan">无需 Mac · Capacitor 原生壳</Badge>
           </div>
           <p className="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
-            仓库已内置 <code className="rounded bg-slate-500/15 px-1">capacitor.config.ts</code> 与完整指引{' '}
-            <code className="rounded bg-slate-500/15 px-1">docs/IOS_APP_GUIDE.md</code>。如你后续有 Mac（或使用 GitHub Actions macOS 构建），3 条命令即可生成原生 iOS 工程安装到自己的 iPhone：
+            已配置 GitHub Actions 云端 macOS Xcode 流水线自动编译生成含相机与相册权限的原生安装包{' '}
+            <code className="rounded bg-slate-500/15 px-1">LeanPulse-iOS-Unsigned.ipa</code>。下载后在 Windows 电脑用{' '}
+            <strong>Sideloadly / AltStore / 爱思助手</strong> 签名即可装进你的 iPhone：
           </p>
-          <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-950/80 p-3 font-mono text-[11px] text-emerald-300">
-{`npm install @capacitor/core @capacitor/cli @capacitor/ios
-npm run build && npx cap add ios && npx cap sync ios
-npx cap open ios   # 在 Xcode 中连接 iPhone 点击 Run`}
-          </pre>
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a
+              href={IPA_RELEASE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/12 px-3 py-1.5 text-xs font-semibold text-cyan-600 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              直链下载最新 .ipa 安装包
+            </a>
+            <a
+              href={IPA_WORKFLOW_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              查看云端编译记录
+            </a>
+          </div>
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            提示：在 Windows 环境下无需 Mac，方式一（iOS Safari 添加到主屏幕）已拥有 95% 原生 App 体验且随时同步最新版本。
+            对比建议：免费个人签名的 .ipa 每 7 天需续签一次；方式一（Safari 添加到主屏幕）永久不掉签且随时自动升级，最省心！
           </div>
         </div>
 

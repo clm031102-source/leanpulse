@@ -130,13 +130,35 @@ export function parseCoachReplyWithActions(
   };
 }
 
-export async function testAiConnection(config: AiVisionConfig): Promise<{ ok: boolean; message: string }> {
+export async function testAiConnection(
+  config: AiVisionConfig,
+): Promise<{ ok: boolean; message: string; models?: string[] }> {
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
     return { ok: false, message: '请先填写 API Key' };
   }
-  const base = config.baseUrl.replace(/\/+$/, '');
-  const endpoint = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
+  const base = config.baseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+
+  // Step 1: Discover live models on the user's account via GET /models (fast & free)
+  let discoveredModels: string[] = [];
+  try {
+    const modelsRes = await fetch(`${base}/models`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (modelsRes.ok) {
+      const mJson = (await modelsRes.json()) as { data?: { id?: string }[] };
+      discoveredModels = (mJson.data ?? [])
+        .map((m) => String(m.id ?? '').trim())
+        .filter(Boolean)
+        .slice(0, 12);
+    }
+  } catch {
+    // Ignore /models failure and still test chat completions directly
+  }
+
+  // Step 2: Ping /chat/completions with selected model
+  const endpoint = `${base}/chat/completions`;
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -151,7 +173,11 @@ export async function testAiConnection(config: AiVisionConfig): Promise<{ ok: bo
       }),
     });
     if (res.ok) {
-      return { ok: true, message: `连接成功！模型「${config.model}」响应正常，可直接发图对话。` };
+      return {
+        ok: true,
+        models: discoveredModels,
+        message: `连接成功！模型「${config.model}」响应正常，可直接发图对话。`,
+      };
     }
     let detail = '';
     try {
@@ -160,12 +186,25 @@ export async function testAiConnection(config: AiVisionConfig): Promise<{ ok: bo
     } catch {
       detail = res.statusText;
     }
-    if (res.status === 401) return { ok: false, message: '密钥无效或已过期 (401)，请核对 API Key。' };
-    if (res.status === 402) return { ok: false, message: '账户余额不足 (402)，充值后即可使用。' };
-    return { ok: false, message: `接口返回 ${res.status}：${detail}` };
+    if (res.status === 401) {
+      return { ok: false, message: '密钥无效或已过期 (401)，请核对 API Key。' };
+    }
+    if (res.status === 402) {
+      return { ok: false, message: '账户余额不足 (402)，充值后即可使用。' };
+    }
+    const modelHint =
+      discoveredModels.length > 0
+        ? ` 当前 Key 可用模型：${discoveredModels.join(', ')}（可点下方标签一键切换）`
+        : '';
+    return {
+      ok: false,
+      models: discoveredModels,
+      message: `模型「${config.model}」返回 ${res.status}：${detail}。${modelHint}`,
+    };
   } catch {
     return {
       ok: false,
+      models: discoveredModels,
       message: '网络无法连通或被跨域拦截，请检查网络或确认使用支持浏览器直连的接口。',
     };
   }

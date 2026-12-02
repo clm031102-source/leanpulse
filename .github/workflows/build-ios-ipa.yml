@@ -1,0 +1,92 @@
+name: Build Native iOS IPA (Capacitor + Xcode)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Build production web bundle for Capacitor
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build
+
+      - name: Install Capacitor iOS toolchain
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+
+      - name: Generate and sync native iOS Xcode project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Configure iOS Camera, Photo Library permissions & App Icon
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'LeanPulse 需要相机权限以拍摄食物和包装营养表进行 AI 自动识别。'" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription 'LeanPulse 需要相机权限以拍摄食物和包装营养表进行 AI 自动识别。'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'LeanPulse 需要访问相册以选择餐食、营养表和体脂秤截图进行 AI 识别填表。'" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'LeanPulse 需要访问相册以选择餐食、营养表和体脂秤截图进行 AI 识别填表。'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'LeanPulse 需要相册写入权限以保存你的高清减脂周报打卡海报。'" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription 'LeanPulse 需要相册写入权限以保存你的高清减脂周报打卡海报。'" "$PLIST"
+
+          ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          if [ -f "public/icon-512.png" ] && [ -d "$ICON_DIR" ]; then
+            sips -z 1024 1024 public/icon-512.png --out "$ICON_DIR/AppIcon-512@2x.png"
+          fi
+
+      - name: Compile Release iOS App with Xcode (Unsigned for Sideloadly / AltStore)
+        run: |
+          cd ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos \
+              -derivedDataPath "$PWD/DerivedData" \
+              CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+              build
+          else
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+              -derivedDataPath "$PWD/DerivedData" \
+              CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+              build
+          fi
+
+      - name: Package LeanPulse-iOS-Unsigned.ipa
+        run: |
+          APP_PATH="ios/App/DerivedData/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          mkdir -p ipa_stage/Payload
+          cp -R "$APP_PATH" ipa_stage/Payload/LeanPulse.app
+          cd ipa_stage
+          zip -qry ../LeanPulse-iOS-Unsigned.ipa Payload
+          ls -lh ../LeanPulse-iOS-Unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeanPulse-iOS-Unsigned-IPA
+          path: LeanPulse-iOS-Unsigned.ipa
+          retention-days: 30
+
+      - name: Attach IPA to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" LeanPulse-iOS-Unsigned.ipa --clobber

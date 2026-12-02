@@ -57,6 +57,18 @@ body {
   padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
 }
 
+/* Prevent annoying iOS Safari auto-zoom when tapping inputs/textareas */
+@media (max-width: 640px) {
+  input[type='text'],
+  input[type='number'],
+  input[type='password'],
+  input[type='search'],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 .dark body {
   background-image:
     radial-gradient(ellipse 70% 40% at 20% 0%, rgba(16, 185, 129, 0.09), transparent 60%),

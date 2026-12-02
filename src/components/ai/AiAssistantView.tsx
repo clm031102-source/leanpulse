@@ -45,6 +45,7 @@ import {
 import { useHealthStore } from '@/store/useHealthStore';
 import type { MealType } from '@/types/health';
 import { Badge, Button, Card } from '@/components/ui/Primitives';
+import { RichChatText } from '@/components/ai/RichChatText';
 
 const CHAT_STORAGE_KEY = 'leanpulse-ai-chat-history-v1';
 
@@ -306,19 +307,21 @@ function ActionConfirmCard({
                     <option value="dinner">晚餐</option>
                     <option value="snack">加餐</option>
                   </select>
-                  <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-1.5 py-0.5">
+                  <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2 py-0.5">
                     <input
                       type="number"
                       disabled={committed}
                       value={f.grams}
                       onChange={(e) => updateFoodGrams(idx, Number(e.target.value) || f.grams)}
                       aria-label={`${f.name} 克重`}
-                      className="no-spinner w-12 bg-transparent text-right text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none"
+                      className="no-spinner w-12 bg-transparent pr-0.5 text-right text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none"
                     />
                     <span className="text-[10px] text-[var(--text-muted)]">g</span>
                   </div>
-                  <span className="text-cyan-500">P {f.protein}g</span>
-                  <span className="font-bold text-[var(--text-primary)]">{f.calories} kcal</span>
+                  <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+                    <span className="text-cyan-500">P {f.protein}g</span>
+                    <span className="font-bold text-[var(--text-primary)]">{f.calories} kcal</span>
+                  </span>
                 </div>
               </div>
             );
@@ -440,9 +443,13 @@ export function AiAssistantView() {
   const showToast = useHealthStore((s) => s.showToast);
 
   const [config, setConfig] = useState<AiVisionConfig>(() => loadAiConfig());
-  const [showConfig, setShowConfig] = useState(false);
+  const [showConfig, setShowConfig] = useState(() => !loadAiConfig().apiKey);
   const [testingConn, setTestingConn] = useState(false);
-  const [connStatus, setConnStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [connStatus, setConnStatus] = useState<{
+    ok: boolean;
+    message: string;
+    models?: string[];
+  } | null>(null);
 
   const [messages, setMessages] = useState<AiChatMessage[]>(() => loadChatHistory());
   const [inputText, setInputText] = useState('');
@@ -654,10 +661,10 @@ export function AiAssistantView() {
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/20">
               <Bot className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-base font-bold text-[var(--text-primary)]">
                   AI 减脂智能助手 · 多图识别 + 私人问答
@@ -784,13 +791,32 @@ export function AiAssistantView() {
 
             {connStatus && (
               <div
-                className={`rounded-xl px-3 py-2 text-xs ${
+                className={`space-y-2 rounded-xl px-3 py-2 text-xs ${
                   connStatus.ok
                     ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
                     : 'border border-orange-500/30 bg-orange-500/10 text-orange-400'
                 }`}
               >
-                {connStatus.message}
+                <div>{connStatus.message}</div>
+                {connStatus.models && connStatus.models.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[10px] text-[var(--text-muted)]">账号可用模型（点选切换）：</span>
+                    {connStatus.models.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setConfig((prev) => ({ ...prev, model: m }))}
+                        className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[10px] ${
+                          config.model === m
+                            ? 'border-emerald-500 bg-emerald-500 text-slate-950 font-bold'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -901,9 +927,13 @@ export function AiAssistantView() {
                   )}
 
                   {/* Message Text */}
-                  <div className="whitespace-pre-wrap text-xs leading-relaxed sm:text-[13px]">
-                    {msg.text}
-                  </div>
+                  {msg.role === 'assistant' && !msg.isError ? (
+                    <RichChatText content={msg.text} />
+                  ) : (
+                    <div className="whitespace-pre-wrap text-xs leading-relaxed sm:text-[13px]">
+                      {msg.text}
+                    </div>
+                  )}
 
                   {/* Interactive Action Confirmation Card */}
                   {msg.role === 'assistant' && msg.actions && (

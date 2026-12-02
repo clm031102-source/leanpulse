@@ -91,3 +91,10 @@
 - Supports full **multi-turn Q&A with live health context** (today's remaining calories/protein, EMA weight, 7d trend, steps, water) + 1-click **API connectivity test (`测试连通性`)**!
 - Embedded **Interactive Editable Action Confirm Cards** right inside AI chat bubbles: edit meal slot, edit grams with live proportional kcal/macro recalculation, toggle **"同时存入我的食物库"** so photographed packaged foods are permanently remembered, and 1-click batch commit into LeanPulse.
 - Added built-in entries for real Chinese fat-loss staples (`全麦中式恰巴塔面包`, `冷卡 0脂荞麦面饼`, `啵啵动力 无淀粉香辣鸡胸肉丸`) + 7-photo interactive demo turn + 3 new Vitest unit tests (34/34 tests passing).
+
+## Iteration 12 — `v1.2.0` Real iPhone App Landing: Scannable QR Install, Cloud Xcode `.ipa` Builder, Live DeepSeek Model Discovery & Rich Chat Rendering (2026-12-01 21:14–21:28)
+- Built offline scannable **iPhone QR Code Installer** right inside `IphoneAppGuideModal.tsx` (`qrcode`) so desktop users scan their screen with iPhone Camera to install LeanPulse onto their iPhone Home Screen in 15 seconds.
+- Added automated **Cloud macOS Xcode iOS `.ipa` Build Workflow** (`.github/workflows/build-ios-ipa.yml`): runs on GitHub `macos-15` runner, wraps `dist/` via Capacitor 7, injects iOS Camera & Photo Library `Info.plist` descriptions, converts `icon-512.png` to 1024×1024 `AppIcon`, builds with `xcodebuild -sdk iphoneos`, and uploads downloadable `LeanPulse-iOS-Unsigned.ipa` (installable via Sideloadly / AltStore / 爱思助手 from Windows with zero Mac required).
+- Upgraded `testAiConnection` in `src/lib/aiCoachChat.ts` to auto-discover the user's live models via `GET /models` and display clickable model chips inside the DeepSeek API setup panel.
+- Added safe zero-dependency **`RichChatText.tsx`** Markdown renderer for AI chat bubbles (bold, inline code formulas, italics, crisp bullets), fixed mobile AI header Bot icon `shrink-0`, widened gram input padding, and added iOS Safari `@media (max-width: 640px)` `16px` input font-size rule to eliminate tap auto-zoom jank.
+- Added unit test for `RichChatText` (35/35 tests passing).
