@@ -68,6 +68,8 @@ interface HealthStore extends HealthDataState {
   deleteMealTemplate: (id: string) => void;
   toggleFavoriteFood: (foodId: string) => void;
   addCustomFood: (food: Omit<FoodItem, 'id' | 'isCustom'>) => FoodItem;
+  updateCustomFood: (id: string, patch: Partial<Omit<FoodItem, 'id' | 'isCustom'>>) => void;
+  deleteCustomFood: (id: string) => void;
 
   // Weight & measurements
   addWeightLog: (entry: Omit<WeightLogEntry, 'id' | 'createdAt'>) => void;
@@ -93,6 +95,8 @@ interface HealthStore extends HealthDataState {
   startFasting: (customHours?: number) => void;
   stopFasting: () => void;
   adjustFastingStart: (hoursAgo: number) => void;
+  logCompletedFast: (durationHours: number, targetHours?: number, endAtMs?: number) => void;
+  deleteFastingSession: (id: string) => void;
 
   // Data management
   loadDemoData: () => void;
@@ -305,6 +309,32 @@ export const useHealthStore = create<HealthStore>()(
         return created;
       },
 
+      updateCustomFood: (id, patch) =>
+        set((s) => ({
+          customFoods: s.customFoods.map((f) =>
+            f.id === id ? { ...f, ...patch, id: f.id, isCustom: true } : f,
+          ),
+          toast: { id: uid('toast'), message: '已更新我的食物库条目' },
+        })),
+
+      deleteCustomFood: (id) => {
+        const target = get().customFoods.find((f) => f.id === id);
+        if (!target) return;
+        set((s) => ({
+          customFoods: s.customFoods.filter((f) => f.id !== id),
+          favoriteFoodIds: s.favoriteFoodIds.filter((fid) => fid !== id),
+          toast: {
+            id: uid('toast'),
+            message: `已移除「${target.name}」`,
+            undo: () =>
+              set((curr) => ({
+                customFoods: [target, ...curr.customFoods],
+                toast: null,
+              })),
+          },
+        }));
+      },
+
       addWeightLog: (entry) => {
         const created: WeightLogEntry = {
           ...entry,
@@ -472,6 +502,38 @@ export const useHealthStore = create<HealthStore>()(
           fastingSessions: s.fastingSessions.map((fs) =>
             fs.endAt === null ? { ...fs, startAt: Date.now() - hoursAgo * 3_600_000 } : fs,
           ),
+        })),
+
+      logCompletedFast: (durationHours, targetHours, endAtMs) => {
+        const clampedHours = Math.max(4, Math.min(48, Number(durationHours) || 16));
+        const endAt = endAtMs ?? Date.now();
+        const startAt = Math.round(endAt - clampedHours * 3_600_000);
+        const s = get();
+        const resolvedTarget =
+          targetHours ?? getProtocolHours(s.profile.fastingProtocol, s.profile.customFastingHours);
+        const created = {
+          id: uid('fast'),
+          startAt,
+          endAt,
+          targetHours: resolvedTarget,
+        };
+        set((curr) => ({
+          fastingSessions: [...curr.fastingSessions, created],
+          toast: {
+            id: uid('toast'),
+            message: `已补录 ${clampedHours.toFixed(1)} 小时轻断食记录`,
+            undo: () =>
+              set((prev) => ({
+                fastingSessions: prev.fastingSessions.filter((f) => f.id !== created.id),
+                toast: null,
+              })),
+          },
+        }));
+      },
+
+      deleteFastingSession: (id) =>
+        set((s) => ({
+          fastingSessions: s.fastingSessions.filter((f) => f.id !== id),
         })),
 
       loadDemoData: () => {

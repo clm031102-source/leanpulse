@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { GroceryPlannerModal } from '@/components/diary/GroceryPlannerModal';
 import { DiningOutGuideModal } from '@/components/diary/DiningOutGuideModal';
+import { CustomFoodLibraryCard } from '@/components/diary/CustomFoodLibraryCard';
+import { FastingHistoryCard } from '@/components/diary/FastingHistoryCard';
 import { useHealthStore } from '@/store/useHealthStore';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { EXERCISE_PRESETS } from '@/data/exercisePresets';
@@ -549,6 +551,15 @@ export function DiaryView() {
               })}
             </div>
           </Card>
+
+          {/* Personal Custom Food Library Manager (AI Vision & Manual Foods) */}
+          <CustomFoodLibraryCard
+            selectedDate={selectedDate}
+            targetMeal={quickAddTargetMeal}
+          />
+
+          {/* Fasting Window History & Retroactive Overnight Fast Logger */}
+          <FastingHistoryCard />
         </div>
       </div>
 

@@ -124,3 +124,11 @@
 - **8-Week Habit Adherence & Anchor-Habit Leaderboard (`src/lib/habitAnalytics.ts`, `src/lib/__tests__/habitAnalytics.test.ts`, `src/components/habits/HabitAdherenceCard.tsx`)**:
   - Adds an 8-week Recharts adherence bar chart (with 80% gold target line & 2-week momentum delta) paired with a 30-day per-habit leaderboard and habit-stacking friction advice on `HabitsView`.
 - **iOS Cloud Runner Resilience**: Switched `build-ios-ipa.yml` to `macos-latest` with explicit `timeout-minutes: 30` after `macos-15` hit a 15-minute capacity queue cancellation on `v1.4.0`.
+
+## Iteration 16 (`v1.6.0`) — Personal Custom Food Library Manager, Retroactive Fasting Logger & Live Production URL QA
+- **Personal Custom Food Vault (`src/components/diary/CustomFoodLibraryCard.tsx`, `src/store/useHealthStore.ts`)**:
+  - Added full CRUD manager in `DiaryView` for AI-saved and manually added foods: instant search, kJ ÷ 4.184 auto-converting manual entry form, inline macro/serving editor (`updateCustomFood`), 1-click meal logging, and deletion with Undo toast (`deleteCustomFood`).
+- **Fasting Window Analytics & Retroactive Overnight Fast Logger (`src/lib/fastingAnalytics.ts`, `src/components/diary/FastingHistoryCard.tsx`)**:
+  - Added 14-day fasting completion count, average duration, target hit-rate KPIs, 1-click retroactive overnight fast presets (`14h / 16h / 18h` + custom hours via `logCompletedFast` with Undo toast), and recent session history list.
+- **Live Production URL & Dual-Theme Verification**:
+  - Verified both local `v1.6.0` and live production `https://clm031102-source.github.io/leanpulse/` across Obsidian Dark & Porcelain Light themes, desktop & 390px mobile viewports, with 0 console errors.
