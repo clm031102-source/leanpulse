@@ -139,3 +139,11 @@
 - **CI Workflow Resilience & Public README Refresh**:
   - Upgraded `build-windows-exe.yml`, `build-android-apk.yml`, and `build-ios-ipa.yml` with optional `workflow_dispatch.inputs.release_tag` self-upload support.
   - Updated `README.md` to comprehensively document the full `v1.7.0` 4-platform suite (`.exe`, `.apk`, `.ipa`, Web/PWA), DeepSeek multi-photo AI coach, local-first IndexedDB + AES-256 vault, and 55 automated unit tests.
+
+## Iteration 18 (`v1.8.0`) — Lazy Modal Bundle Optimization, AI Coach Contextual Prompt Chips & Expanded Bilingual UI
+- **Cold-Boot Bundle Slimming (`src/App.tsx`, `src/components/modals/ShortcutsHandler.tsx`)**:
+  - Moved `Ctrl+K` global trigger into lightweight `ShortcutsHandler` and converted all 6 heavy modals (`QuickWeighModal`, `QuickFoodModal`, `OnboardingModal`, `AiScreenshotModal`, `IphoneAppGuideModal`, `CommandPalette`) to on-demand `React.lazy`, cutting the initial cold-boot JS bundle cleanly under 500 kB with zero Vite chunk warnings.
+- **AI Coach Conversation Ergonomics (`src/components/ai/AiAssistantView.tsx`)**:
+  - Added 1-tap contextual coaching chips above the chat dock powered by live remaining calories & protein (`点评今日饮食` / `推荐高蛋白晚餐` / `涨秤水肿排查`), plus assistant message timestamps and 1-tap **复制回复** button.
+- **Expanded Bilingual ZH/EN View Headers (`DiaryView`, `TrendsView`, `HabitsView`, `PlanView`)**:
+  - Extended `tr(locale, ...)` headings and primary controls across all core views for cohesive ZH/EN switching.

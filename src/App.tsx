@@ -2,16 +2,11 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { AppShell } from '@/components/shell/AppShell';
-import { CommandPalette } from '@/components/shell/CommandPalette';
 import { UndoToast } from '@/components/shell/UndoToast';
-import { QuickWeighModal } from '@/components/modals/QuickWeighModal';
-import { QuickFoodModal } from '@/components/modals/QuickFoodModal';
-import { OnboardingModal } from '@/components/modals/OnboardingModal';
 import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
-import { AiScreenshotModal } from '@/components/modals/AiScreenshotModal';
-import { IphoneAppGuideModal } from '@/components/modals/IphoneAppGuideModal';
 import { DashboardView } from '@/components/dashboard/DashboardView';
 
+// Lazy-loaded route views
 const DiaryView = lazy(() =>
   import('@/components/diary/DiaryView').then((m) => ({ default: m.DiaryView })),
 );
@@ -28,6 +23,28 @@ const PlanView = lazy(() =>
   import('@/components/plan/PlanView').then((m) => ({ default: m.PlanView })),
 );
 
+// Lazy-loaded modals (mounted on demand for lean cold-boot bundle)
+const QuickWeighModal = lazy(() =>
+  import('@/components/modals/QuickWeighModal').then((m) => ({ default: m.QuickWeighModal })),
+);
+const QuickFoodModal = lazy(() =>
+  import('@/components/modals/QuickFoodModal').then((m) => ({ default: m.QuickFoodModal })),
+);
+const OnboardingModal = lazy(() =>
+  import('@/components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
+);
+const AiScreenshotModal = lazy(() =>
+  import('@/components/modals/AiScreenshotModal').then((m) => ({ default: m.AiScreenshotModal })),
+);
+const IphoneAppGuideModal = lazy(() =>
+  import('@/components/modals/IphoneAppGuideModal').then((m) => ({
+    default: m.IphoneAppGuideModal,
+  })),
+);
+const CommandPalette = lazy(() =>
+  import('@/components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
+
 function ViewFallback() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -41,6 +58,10 @@ function ViewFallback() {
 export function App() {
   const activeTab = useHealthStore((s) => s.activeTab);
   const theme = useHealthStore((s) => s.preferences.theme);
+  const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
+  const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
+  const onboardingOpen = useHealthStore((s) => s.onboardingOpen);
+  const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
   const aiScreenshotOpen = useHealthStore((s) => s.aiScreenshotOpen);
   const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
@@ -77,18 +98,26 @@ export function App() {
           </motion.div>
         </AnimatePresence>
       </AppShell>
-      <QuickWeighModal />
-      <QuickFoodModal />
-      <OnboardingModal />
-      <AiScreenshotModal
-        open={aiScreenshotOpen}
-        onClose={() => setAiScreenshotOpen(false)}
-      />
-      <IphoneAppGuideModal
-        open={iphoneGuideOpen}
-        onClose={() => setIphoneGuideOpen(false)}
-      />
-      <CommandPalette />
+
+      <Suspense fallback={null}>
+        {quickWeighOpen && <QuickWeighModal />}
+        {quickFoodMeal !== null && <QuickFoodModal />}
+        {onboardingOpen && <OnboardingModal />}
+        {aiScreenshotOpen && (
+          <AiScreenshotModal
+            open={aiScreenshotOpen}
+            onClose={() => setAiScreenshotOpen(false)}
+          />
+        )}
+        {iphoneGuideOpen && (
+          <IphoneAppGuideModal
+            open={iphoneGuideOpen}
+            onClose={() => setIphoneGuideOpen(false)}
+          />
+        )}
+        {commandPaletteOpen && <CommandPalette />}
+      </Suspense>
+
       <ShortcutsHandler />
       <UndoToast />
     </>

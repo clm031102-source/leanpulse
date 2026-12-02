@@ -19,6 +19,7 @@ import { DiningOutGuideModal } from '@/components/diary/DiningOutGuideModal';
 import { CustomFoodLibraryCard } from '@/components/diary/CustomFoodLibraryCard';
 import { FastingHistoryCard } from '@/components/diary/FastingHistoryCard';
 import { useHealthStore } from '@/store/useHealthStore';
+import { tr } from '@/lib/i18n';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { EXERCISE_PRESETS } from '@/data/exercisePresets';
 import {
@@ -40,6 +41,7 @@ const MEALS: { id: MealType; label: string; tip: string }[] = [
 
 export function DiaryView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const customFoods = useHealthStore((s) => s.customFoods);
@@ -146,19 +148,25 @@ export function DiaryView() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-lg font-bold text-[var(--text-primary)]">饮食与运动日志</h1>
+            <h1 className="text-lg font-bold text-[var(--text-primary)]">
+              {tr(locale, '饮食与运动日志', 'Food & Exercise Diary')}
+            </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              收藏常吃食物实现 1 秒打卡 · 科学 MET 算法避免运动消耗虚高陷阱
+              {tr(
+                locale,
+                '收藏常吃食物实现 1 秒打卡 · 科学 MET 算法避免运动消耗虚高陷阱',
+                '1-tap favorite meals · Science-based MET workout estimator',
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="subtle" onClick={() => setGroceryOpen(true)}>
               <ShoppingBasket className="h-3.5 w-3.5 text-emerald-500" />
-              周采买备餐单
+              {tr(locale, '周采买备餐单', 'Grocery Planner')}
             </Button>
             <Button size="sm" variant="subtle" onClick={() => setDiningGuideOpen(true)}>
               <BookOpenCheck className="h-3.5 w-3.5 text-amber-500" />
-              外食避坑指南
+              {tr(locale, '外食避坑指南', 'Dining-Out Guide')}
             </Button>
           </div>
         </div>

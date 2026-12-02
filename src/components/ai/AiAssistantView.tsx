@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  Copy,
   Droplets,
   ExternalLink,
   Footprints,
@@ -995,6 +996,31 @@ export function AiAssistantView() {
                       }
                     />
                   )}
+
+                  {/* Subtle message meta footer with 1-tap copy for assistant replies */}
+                  {msg.role === 'assistant' && !msg.isError && (
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)]/60 pt-1.5 text-[10px] text-[var(--text-muted)]">
+                      <span className="tabular-nums">
+                        {new Date(msg.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard
+                            ?.writeText(msg.text)
+                            .then(() => showToast('已复制 AI 教练回复'))
+                            .catch(() => showToast('当前环境不支持一键复制'));
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[var(--text-muted)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+                      >
+                        <Copy className="h-3 w-3" />
+                        复制回复
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -1078,6 +1104,34 @@ export function AiAssistantView() {
               )}
             </div>
           )}
+
+          {/* Contextual 1-Tap Coaching Chips (available anytime in conversation) */}
+          <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {[
+              {
+                label: '📊 点评今日饮食',
+                prompt: `结合我今天剩余 ${healthContext.remainingCalories} kcal 预算和还需 ${healthContext.remainingProteinG}g 蛋白，简短点评我今天吃得怎么样，下一餐怎么补最稳？`,
+              },
+              {
+                label: '🍱 推荐高蛋白晚餐',
+                prompt: `给我推荐 3 个约 ${Math.max(300, Math.min(600, healthContext.remainingCalories))} kcal、蛋白 ≥30g 的便利店或中餐外卖晚餐搭配。`,
+              },
+              {
+                label: '💧 涨秤水肿排查',
+                prompt: `如果我连续两天早起称重涨了 0.5kg，请结合我近期趋势帮我判断更像高钠/熬夜水肿还是脂肪反弹，今天该如何稳妥处理？`,
+              },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                disabled={sending}
+                onClick={() => setInputText(chip.prompt)}
+                className="lp-surface-2 shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/45 hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
 
           {/* Action Toolbar + Textarea + Send */}
           <div className="flex flex-col gap-2">

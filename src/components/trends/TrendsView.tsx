@@ -46,6 +46,7 @@ import {
   ZAxis,
 } from 'recharts';
 import { useHealthStore } from '@/store/useHealthStore';
+import { tr } from '@/lib/i18n';
 import {
   calculateBmi,
   calculateDailyTargetPlan,
@@ -65,6 +66,7 @@ const TOOLTIP_STYLE = {
 
 export function TrendsView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
@@ -222,15 +224,19 @@ export function TrendsView() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold text-[var(--text-primary)]">
-            数据可视化与自适应代谢中心
+            {tr(locale, '数据可视化与自适应代谢中心', 'Analytics & Adaptive Metabolism Hub')}
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            以 21 天闭环算法过滤水分噪音，支持随时导出 30 日临床级 PDF 教练报告
+            {tr(
+              locale,
+              '以 21 天闭环算法过滤水分噪音，支持随时导出 30 日临床级 PDF 教练报告',
+              '21-day closed-loop Adaptive TDEE & EMA weight smoothing with printable 30d PDF report',
+            )}
           </p>
         </div>
         <Button size="sm" variant="subtle" onClick={() => setReportOpen(true)}>
           <FileText className="h-3.5 w-3.5 text-emerald-500" />
-          30 日周期报告 (打印 / PDF)
+          {tr(locale, '30 日周期报告 (打印 / PDF)', '30d Coach Report (Print / PDF)')}
         </Button>
       </div>
 

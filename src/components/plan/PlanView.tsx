@@ -38,6 +38,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useHealthStore } from '@/store/useHealthStore';
+import { tr } from '@/lib/i18n';
 import {
   ACTIVITY_MULTIPLIERS,
   calculateDailyTargetPlan,
@@ -85,6 +86,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function PlanView() {
   const profile = useHealthStore((s) => s.profile);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
   const weightLogs = useHealthStore((s) => s.weightLogs);
@@ -250,7 +252,7 @@ export function PlanView() {
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-emerald-500" />
               <h1 className="text-base font-bold text-[var(--text-primary)]">
-                个人身体参数与科学计算引擎
+                {tr(locale, '个人身体参数与科学计算引擎', 'Body Profile & Metabolic Engine')}
               </h1>
             </div>
             <div className="flex items-center gap-2">

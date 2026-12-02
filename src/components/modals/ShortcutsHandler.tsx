@@ -13,6 +13,8 @@ export function ShortcutsHandler() {
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
+  const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
+  const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
 
   const shortcuts = [
@@ -56,6 +58,11 @@ export function ShortcutsHandler() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(!commandPaletteOpen);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -107,8 +114,10 @@ export function ShortcutsHandler() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    commandPaletteOpen,
     isEn,
     setActiveTab,
+    setCommandPaletteOpen,
     setIphoneGuideOpen,
     setLocale,
     setQuickFoodMeal,

@@ -15,6 +15,7 @@ import {
 import { PosterPreviewModal } from '@/components/modals/PosterPreviewModal';
 import { HabitAdherenceCard } from '@/components/habits/HabitAdherenceCard';
 import { useHealthStore } from '@/store/useHealthStore';
+import { tr } from '@/lib/i18n';
 import {
   calculateDailyTargetPlan,
   computeHabitStreakStats,
@@ -30,6 +31,7 @@ const HABIT_COLORS = ['#10b981', '#06b6d4', '#f59e0b', '#8b5cf6', '#ec4899', '#3
 
 export function HabitsView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const profile = useHealthStore((s) => s.profile);
   const habits = useHealthStore((s) => s.habits);
   const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
@@ -294,20 +296,23 @@ export function HabitsView() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>当前连续坚持</span>
+            <span>{tr(locale, '当前连续坚持', 'Current Streak')}</span>
             <Flame className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-            {streak.currentStreak} <span className="text-xs font-normal text-[var(--text-muted)]">天</span>
+            {streak.currentStreak}{' '}
+            <span className="text-xs font-normal text-[var(--text-muted)]">
+              {tr(locale, '天', 'days')}
+            </span>
           </div>
           <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-            历史最佳 {streak.bestStreak} 天
+            {tr(locale, `历史最佳 ${streak.bestStreak} 天`, `Best streak ${streak.bestStreak}d`)}
           </div>
         </Card>
 
         <Card>
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>30 日坚持度</span>
+            <span>{tr(locale, '30 日坚持度', '30d Adherence')}</span>
             <Sparkles className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-extrabold tabular-nums text-emerald-500">
