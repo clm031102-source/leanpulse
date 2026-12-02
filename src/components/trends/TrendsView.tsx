@@ -18,6 +18,7 @@ import {
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
 import { WhatIfSimulatorCard } from '@/components/trends/WhatIfSimulatorCard';
 import { MealRhythmCard } from '@/components/trends/MealRhythmCard';
+import { BodyCompositionCard } from '@/components/trends/BodyCompositionCard';
 import { PrintableReportModal } from '@/components/trends/PrintableReportModal';
 import {
   formatWeight,
@@ -629,6 +630,17 @@ export function TrendsView() {
         foodLogs={foodLogs}
         referenceDateIso={selectedDate}
         onStartLogging={() => setActiveTab('ai')}
+      />
+
+      {/* Row 4.8: 30d Cumulative Deficit & Lean Mass vs Fat Mass Composition */}
+      <BodyCompositionCard
+        profile={profile}
+        weightLogs={weightLogs}
+        foodLogs={foodLogs}
+        exerciseLogs={exerciseLogs}
+        referenceDateIso={selectedDate}
+        weightUnit={weightUnit}
+        onWeighNow={() => setQuickWeighOpen(true)}
       />
 
       {/* Row 5: Body Measurements + Sleep × Weight Fluctuation Correlation */}

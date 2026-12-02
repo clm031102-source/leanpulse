@@ -13,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { PosterPreviewModal } from '@/components/modals/PosterPreviewModal';
+import { HabitAdherenceCard } from '@/components/habits/HabitAdherenceCard';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -683,6 +684,13 @@ export function HabitsView() {
           </div>
         </Card>
       </div>
+
+      {/* 8-Week Habit Adherence Trend & Per-Habit Consistency Leaderboard */}
+      <HabitAdherenceCard
+        habits={habits}
+        habitCheckIns={habitCheckIns}
+        referenceDateIso={todayIso}
+      />
 
       {/* Achievement Wall */}
       <Card>

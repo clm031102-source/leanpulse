@@ -117,3 +117,10 @@
   - Automatically greets fresh personal profiles (`!showDemoBanner`) with 4 live-tracked Day-1 milestones (DeepSeek AI Key setup, 1st meal log, baseline morning weigh-in, 1st glass of water), one-click action buttons, progress bar, and persistent hide control.
 - **Fresh-Profile Empty-State Polish (`src/components/trends/TrendsView.tsx`)**:
   - Added helpful empty-state placeholders for the Macro Donut card and Weight Ledger table when starting a fresh personal profile with zero logs, ensuring zero blank chart voids or NaN metrics across all 6 tabs.
+
+## Iteration 15 (`v1.5.0`) — 30-Day Cumulative Deficit & Lean/Fat Body Composition Dual-Area Chart + 8-Week Habit Adherence Analytics
+- **Cumulative Energy Deficit & Body Composition Engine (`src/lib/bodyComposition.ts`, `src/lib/__tests__/bodyComposition.test.ts`, `src/components/trends/BodyCompositionCard.tsx`)**:
+  - Calculates trailing 30-day cumulative calorie deficit (`kcal → 7700 kcal/kg` theoretical pure fat burn) vs actual EMA weight trend, plus dual-area Lean Mass vs Fat Mass chart respecting `kg / 斤 / lbs` units, Fat-Loss Purity %, and muscle-retention coaching alerts.
+- **8-Week Habit Adherence & Anchor-Habit Leaderboard (`src/lib/habitAnalytics.ts`, `src/lib/__tests__/habitAnalytics.test.ts`, `src/components/habits/HabitAdherenceCard.tsx`)**:
+  - Adds an 8-week Recharts adherence bar chart (with 80% gold target line & 2-week momentum delta) paired with a 30-day per-habit leaderboard and habit-stacking friction advice on `HabitsView`.
+- **iOS Cloud Runner Resilience**: Switched `build-ios-ipa.yml` to `macos-latest` with explicit `timeout-minutes: 30` after `macos-15` hit a 15-minute capacity queue cancellation on `v1.4.0`.
