@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   Bot,
@@ -7,13 +7,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Command,
+  Download,
   Flame,
   LayoutDashboard,
   Moon,
   Plus,
   Scale,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
   Sun,
   Utensils,
@@ -23,6 +23,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 import { formatDisplayDate, toLocalIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { formatWeight } from '@/lib/units';
+import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType; highlight?: boolean }[] = [
@@ -57,6 +58,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
+  const [updateAvailableTag, setUpdateAvailableTag] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      void checkForAppUpdate(APP_VERSION).then((res) => {
+        if (active && res.ok && res.hasUpdate) {
+          setUpdateAvailableTag(res.latestVersion);
+        }
+      });
+    }, 2500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, []);
 
   const todayIso = toLocalIsoDate();
   const isToday = selectedDate === todayIso;
@@ -162,10 +179,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIphoneGuideOpen(true)}
-              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+              className="lp-surface-2 relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
             >
-              <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
-              装到 iPhone
+              <Download className="h-3.5 w-3.5 text-emerald-500" />
+              <span>{updateAvailableTag ? `更新 v${updateAvailableTag}` : `客户端 · v${APP_VERSION}`}</span>
+              {updateAvailableTag && (
+                <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
+              )}
             </button>
             <button
               onClick={() => setCommandPaletteOpen(true)}
@@ -276,6 +296,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px]">
                   Ctrl K
                 </kbd>
+              </button>
+              <button
+                onClick={() => setIphoneGuideOpen(true)}
+                aria-label="检查更新与多端下载"
+                title="检查更新与多端下载"
+                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+              >
+                <Download className="h-4 w-4 text-emerald-500" />
+                {updateAvailableTag && (
+                  <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-amber-400" />
+                )}
               </button>
               <button
                 onClick={toggleTheme}

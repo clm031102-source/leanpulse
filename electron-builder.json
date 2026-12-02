@@ -1,0 +1,28 @@
+{
+  "appId": "io.github.clm031102.leanpulse",
+  "productName": "LeanPulse 轻律",
+  "directories": {
+    "output": "release-win"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "build/icon.ico",
+    "package.json"
+  ],
+  "extraMetadata": {
+    "main": "electron/main.cjs"
+  },
+  "win": {
+    "icon": "build/icon.ico",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "portable": {
+    "artifactName": "LeanPulse-Windows-Portable.exe"
+  }
+}

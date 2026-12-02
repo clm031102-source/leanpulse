@@ -1,0 +1,61 @@
+name: Build Windows Portable EXE (Electron)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Build production web bundle
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build
+
+      - name: Generate Windows multi-size icon.ico
+        run: node scripts/generate-platform-icons.mjs --ico
+
+      - name: Install Electron desktop builder (CI only)
+        run: npm install --save-dev electron@35.2.0 electron-builder@25.1.8
+
+      - name: Package LeanPulse-Windows-Portable.exe
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win portable --x64 --config electron-builder.json
+
+      - name: Verify built EXE
+        shell: pwsh
+        run: |
+          $exe = "release-win/LeanPulse-Windows-Portable.exe"
+          if (-not (Test-Path $exe)) { throw "EXE not found at $exe" }
+          Get-Item $exe | Select-Object Name, Length
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeanPulse-Windows-Portable-EXE
+          path: release-win/LeanPulse-Windows-Portable.exe
+          retention-days: 30
+
+      - name: Attach Windows EXE to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" release-win/LeanPulse-Windows-Portable.exe --clobber

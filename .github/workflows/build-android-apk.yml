@@ -1,0 +1,122 @@
+name: Build Signed Android APK (Capacitor + Gradle)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Build production web bundle for Capacitor
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build
+
+      - name: Install Capacitor Android toolchain
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Generate and sync native Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Android Icons, Permissions & Monotonic VersionCode
+        run: |
+          node scripts/generate-platform-icons.mjs --android
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const [maj, min, pat] = pkg.version.split(".").map((n) => parseInt(n, 10) || 0);
+            const vCode = maj * 10000 + min * 100 + pat;
+
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${vCode}`);
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${pkg.version}"`);
+            fs.writeFileSync(gradlePath, gradle);
+            console.log(`Set Android versionCode=${vCode}, versionName=${pkg.version}`);
+
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let manifest = fs.readFileSync(manifestPath, "utf8");
+            if (!manifest.includes("android.permission.CAMERA")) {
+              manifest = manifest.replace(
+                "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />"
+              );
+            }
+            fs.writeFileSync(manifestPath, manifest);
+          '
+
+      - name: Compile Release Android APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Zipalign and Sign Release APK with Persistent Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          echo "Using Android Build-Tools: $BUILD_TOOLS_DIR"
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$UNSIGNED_APK"
+
+          "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$UNSIGNED_APK" aligned.apk
+
+          printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.p12
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.p12 \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_STORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out LeanPulse-Android.apk \
+            aligned.apk
+
+          rm -f release.p12 aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose LeanPulse-Android.apk
+          ls -lh LeanPulse-Android.apk
+
+      - name: Upload Signed Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeanPulse-Android-APK
+          path: LeanPulse-Android.apk
+          retention-days: 30
+
+      - name: Attach Signed Android APK to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" LeanPulse-Android.apk --clobber

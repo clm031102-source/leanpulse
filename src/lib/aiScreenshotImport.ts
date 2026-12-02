@@ -5,6 +5,8 @@ export interface AiVisionConfig {
   baseUrl: string;
   model: string;
   apiKey: string;
+  /** When true, apiKey is stored ONLY in sessionStorage (wiped on app close) */
+  sessionOnly?: boolean;
 }
 
 export interface AiProviderPreset {
@@ -72,17 +74,34 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
 ];
 
 export const AI_CONFIG_STORAGE_KEY = 'leanpulse-ai-vision-config-v1';
+export const AI_SESSION_KEY_STORAGE_KEY = 'leanpulse-ai-session-key-v1';
+
+export function maskApiKey(key: string): string {
+  const trimmed = key.trim();
+  if (!trimmed) return '未配置';
+  if (trimmed.length <= 8) return '••••••••';
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
+}
 
 export function loadAiConfig(): AiVisionConfig {
+  let sessionKey = '';
+  try {
+    sessionKey = window.sessionStorage.getItem(AI_SESSION_KEY_STORAGE_KEY) || '';
+  } catch {
+    // ignore storage errors
+  }
+
   try {
     const raw = window.localStorage.getItem(AI_CONFIG_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AiVisionConfig>;
+      const sessionOnly = Boolean(parsed.sessionOnly);
       return {
         providerId: parsed.providerId ?? 'deepseek',
         baseUrl: parsed.baseUrl || AI_PROVIDER_PRESETS[0].baseUrl,
         model: parsed.model || AI_PROVIDER_PRESETS[0].model,
-        apiKey: parsed.apiKey || '',
+        apiKey: sessionOnly ? sessionKey : parsed.apiKey || sessionKey || '',
+        sessionOnly,
       };
     }
   } catch {
@@ -92,13 +111,60 @@ export function loadAiConfig(): AiVisionConfig {
     providerId: 'deepseek',
     baseUrl: AI_PROVIDER_PRESETS[0].baseUrl,
     model: AI_PROVIDER_PRESETS[0].model,
-    apiKey: '',
+    apiKey: sessionKey,
+    sessionOnly: false,
   };
 }
 
 export function saveAiConfig(cfg: AiVisionConfig): void {
   try {
-    window.localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+    const sessionOnly = Boolean(cfg.sessionOnly);
+    if (sessionOnly) {
+      // Keep API key strictly in ephemeral sessionStorage; scrub from persistent localStorage
+      if (cfg.apiKey.trim()) {
+        window.sessionStorage.setItem(AI_SESSION_KEY_STORAGE_KEY, cfg.apiKey.trim());
+      } else {
+        window.sessionStorage.removeItem(AI_SESSION_KEY_STORAGE_KEY);
+      }
+      window.localStorage.setItem(
+        AI_CONFIG_STORAGE_KEY,
+        JSON.stringify({
+          providerId: cfg.providerId,
+          baseUrl: cfg.baseUrl,
+          model: cfg.model,
+          apiKey: '',
+          sessionOnly: true,
+        }),
+      );
+    } else {
+      window.sessionStorage.removeItem(AI_SESSION_KEY_STORAGE_KEY);
+      window.localStorage.setItem(
+        AI_CONFIG_STORAGE_KEY,
+        JSON.stringify({
+          providerId: cfg.providerId,
+          baseUrl: cfg.baseUrl,
+          model: cfg.model,
+          apiKey: cfg.apiKey.trim(),
+          sessionOnly: false,
+        }),
+      );
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearStoredApiKey(): void {
+  try {
+    window.sessionStorage.removeItem(AI_SESSION_KEY_STORAGE_KEY);
+    const current = loadAiConfig();
+    window.localStorage.setItem(
+      AI_CONFIG_STORAGE_KEY,
+      JSON.stringify({
+        ...current,
+        apiKey: '',
+      }),
+    );
   } catch {
     // ignore storage errors
   }

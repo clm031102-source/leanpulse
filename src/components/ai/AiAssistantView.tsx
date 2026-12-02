@@ -24,8 +24,10 @@ import {
 } from 'lucide-react';
 import {
   AI_PROVIDER_PRESETS,
+  clearStoredApiKey,
   compressImageToDataUrl,
   loadAiConfig,
+  maskApiKey,
   saveAiConfig,
   type AiScreenshotExtraction,
   type AiVisionConfig,
@@ -820,10 +822,54 @@ export function AiAssistantView() {
               </div>
             )}
 
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/6 px-3 py-2 text-[11px]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.sessionOnly)}
+                  onChange={(e) => {
+                    const next = { ...config, sessionOnly: e.target.checked };
+                    setConfig(next);
+                    saveAiConfig(next);
+                    showToast(
+                      e.target.checked
+                        ? '已开启「关闭即焚」：API Key 仅存于本次会话内存，关闭 App 自动销毁'
+                        : '已切回本机持久存储（仍仅保存在你当前设备，不上传任何云端）',
+                    );
+                  }}
+                  className="accent-emerald-500"
+                />
+                <span>
+                  <strong>仅本次运行记忆（关闭即焚）</strong>
+                  <span className="ml-1 text-[var(--text-muted)]">公共电脑推荐勾选</span>
+                </span>
+              </label>
+
+              {config.apiKey.trim() && (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                    当前：{maskApiKey(config.apiKey)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearStoredApiKey();
+                      setConfig((prev) => ({ ...prev, apiKey: '' }));
+                      setConnStatus(null);
+                      showToast('已从本机彻底销毁 API Key');
+                    }}
+                    className="cursor-pointer rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-medium text-rose-400 transition hover:bg-rose-500/20"
+                  >
+                    销毁本机 Key
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                密钥仅存于本机浏览器，直连模型厂商，零第三方中转。
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                零云端服务器 · 密钥直连官方接口 · 导出 JSON/加密备份时强制剔除 Key，绝不泄露。
               </span>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="subtle" onClick={handleTestConn} disabled={testingConn}>

@@ -98,3 +98,14 @@
 - Upgraded `testAiConnection` in `src/lib/aiCoachChat.ts` to auto-discover the user's live models via `GET /models` and display clickable model chips inside the DeepSeek API setup panel.
 - Added safe zero-dependency **`RichChatText.tsx`** Markdown renderer for AI chat bubbles (bold, inline code formulas, italics, crisp bullets), fixed mobile AI header Bot icon `shrink-0`, widened gram input padding, and added iOS Safari `@media (max-width: 640px)` `16px` input font-size rule to eliminate tap auto-zoom jank.
 - Added unit test for `RichChatText` (35/35 tests passing).
+
+## Iteration 13 (`v1.3.0`) — Local Vault Security, Windows `.exe`, Signed Android `.apk` & In-App Update Checker
+- **Dual-Layer Local Vault & Anti-Leak Security (`src/lib/durableStorage.ts`, `src/main.tsx`, `src/components/plan/PlanView.tsx`, `src/components/ai/AiAssistantView.tsx`)**:
+  - Added automatic `IndexedDB` mirror (`LeanPulseVaultDB`) + `navigator.storage.persist()` + boot-time recovery if `localStorage` is ever purged.
+  - Added standard Web Crypto **AES-256-GCM + PBKDF2-SHA256** encrypted backup export/import (`.enc.json`) for safe cross-device sync across Windows / Android / iPhone, strictly stripping API keys on export.
+  - Added **Session-Only Burn-on-Close (`仅本次运行记忆，关闭即焚`)** mode, masked API Key badge, and one-click **「销毁本机 Key」** wipe button.
+- **In-App Cross-Platform Update Checker (`src/lib/appUpdater.ts`, `src/components/modals/IphoneAppGuideModal.tsx`, `src/components/shell/AppShell.tsx`)**:
+  - Injected `__APP_VERSION__` at build time, built strict SemVer comparator & live GitHub Releases checker with platform detection (`windows-exe`, `android-apk`, `ios-ipa`, `ios-pwa`, `web`), background update notification dot in Sidebar + Mobile Topbar, and 1-click platform-matched update actions + scannable Android APK & iPhone QR codes.
+- **Native Windows `.exe` & Persistent-Key Signed Android `.apk` Pipelines**:
+  - Added hardened Electron wrapper (`electron/main.cjs`, `electron/preload.cjs`, `electron-builder.json`) serving bundled `dist/` over stable `http://127.0.0.1:47921` loopback for persistent `localStorage`/`IndexedDB`, WebCrypto AES-256, and DeepSeek CORS compatibility + `scripts/generate-platform-icons.mjs` (Windows multi-size `.ico` & Android mipmaps).
+  - Added `.github/workflows/build-windows-exe.yml` (`windows-latest` -> `LeanPulse-Windows-Portable.exe`) and `.github/workflows/build-android-apk.yml` (`ubuntu-latest` + Capacitor 7 + Gradle + `zipalign` + persistent PKCS#12 `apksigner` V1/V2/V3 -> `LeanPulse-Android.apk`), auto-attaching `.exe`, `.apk`, and `.ipa` to every GitHub Release.

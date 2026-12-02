@@ -3,7 +3,10 @@ import {
   Calculator,
   Database,
   Download,
+  HardDrive,
+  Lock,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -17,6 +20,13 @@ import {
   buildWeightCsv,
   inspectStorageHealth,
 } from '@/lib/pwaAndStorage';
+import {
+  decryptBackupJson,
+  encryptBackupJson,
+  inspectVaultStatus,
+  isEncryptedBackupJson,
+  type VaultStatus,
+} from '@/lib/durableStorage';
 import {
   Bar,
   BarChart,
@@ -92,7 +102,15 @@ export function PlanView() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [vaultStatus, setVaultStatus] = useState<VaultStatus | null>(null);
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [pendingEncryptedRaw, setPendingEncryptedRaw] = useState<string | null>(null);
+  const [decryptPassphrase, setDecryptPassphrase] = useState('');
   const todayIso = toLocalIsoDate();
+
+  useEffect(() => {
+    void inspectVaultStatus().then(setVaultStatus);
+  }, [foodLogs.length, weightLogs.length]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -146,7 +164,42 @@ export function PlanView() {
 
   const handleExportJson = () => {
     downloadFile(exportJsonBackup(), `leanpulse-backup-${todayIso}.json`, 'application/json');
-    showToast('已导出完整 JSON 备份文件');
+    showToast('已导出 JSON 备份（自动不含 API Key）');
+  };
+
+  const handleExportEncrypted = async () => {
+    if (backupPassphrase.trim().length < 4) {
+      showToast('请先输入至少 4 位加密口令，用于保护跨设备备份文件');
+      return;
+    }
+    try {
+      const encrypted = await encryptBackupJson(exportJsonBackup(), backupPassphrase.trim());
+      downloadFile(
+        encrypted,
+        `leanpulse-vault-${todayIso}.enc.json`,
+        'application/json',
+      );
+      setBackupPassphrase('');
+      showToast('已导出 AES-256 加密备份（不含 API Key，可安全发微信跨端迁移）');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '加密导出失败');
+    }
+  };
+
+  const handleDecryptAndImport = async () => {
+    if (!pendingEncryptedRaw) return;
+    try {
+      const plain = await decryptBackupJson(pendingEncryptedRaw, decryptPassphrase.trim());
+      const res = importJsonBackup(plain);
+      if (!res.ok) {
+        showToast(res.error ?? '解密后校验失败');
+        return;
+      }
+      setPendingEncryptedRaw(null);
+      setDecryptPassphrase('');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '解密失败，请检查口令');
+    }
   };
 
   const handleExportCsv = () => {
@@ -174,7 +227,14 @@ export function PlanView() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const res = importJsonBackup(String(reader.result ?? ''));
+      const rawText = String(reader.result ?? '');
+      if (isEncryptedBackupJson(rawText)) {
+        setPendingEncryptedRaw(rawText);
+        setDecryptPassphrase('');
+        showToast('检测到 AES-256 加密备份，请输入口令解锁导入');
+        return;
+      }
+      const res = importJsonBackup(rawText);
       if (!res.ok) showToast(res.error ?? '导入失败');
     };
     reader.readAsText(file);
@@ -479,22 +539,37 @@ export function PlanView() {
               </h2>
             </div>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              所有健康记录 100% 存储在你的浏览器本地，零云端追踪、零广告，支持随时导出迁移。
+              数据 <strong>100% 存储在你的本机（无云端服务器）</strong>，内置 LocalStorage + IndexedDB 双层防丢镜像；所有备份文件均强制剔除 DeepSeek API Key，杜绝泄露。
             </p>
 
-            {/* Storage Health & Offline PWA Diagnostics */}
-            <div className="lp-surface-2 mt-3.5 rounded-xl p-3 text-xs">
+            {/* Storage Health & Dual-Layer Vault Diagnostics */}
+            <div className="lp-surface-2 mt-3.5 space-y-2.5 rounded-xl p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                  <WifiOff className="h-3.5 w-3.5 text-emerald-500" />
-                  离线 PWA 已就绪
+                  <HardDrive className="h-3.5 w-3.5 text-emerald-500" />
+                  本机双保险存储（非云端）
                 </span>
                 <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
-                  本地占用 <strong className="text-[var(--text-primary)]">{storageHealth.kbUsed} KB</strong> · 共{' '}
+                  本机占用 <strong className="text-[var(--text-primary)]">{storageHealth.kbUsed} KB</strong> · 共{' '}
                   {storageHealth.totalRecords} 条记录
                 </span>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                <Badge tone="emerald">
+                  <ShieldCheck className="mr-0.5 inline h-3 w-3" />
+                  导出强制剔除 API Key
+                </Badge>
+                <Badge tone="cyan">
+                  <WifiOff className="mr-0.5 inline h-3 w-3" />
+                  {vaultStatus?.indexedDbReady ? 'IndexedDB 灾备镜像已开启' : '本机持久存储'}
+                </Badge>
+                {vaultStatus?.persistedByOs && (
+                  <Badge tone="emerald">系统防清理已授权</Badge>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-0.5">
                 {installPrompt && (
                   <Button size="sm" variant="primary" className="flex-1" onClick={handleInstallPwa}>
                     <Smartphone className="h-3.5 w-3.5" />
@@ -508,9 +583,60 @@ export function PlanView() {
                   onClick={() => setIphoneGuideOpen(true)}
                 >
                   <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
-                  安装到苹果 iPhone 指引
+                  多端下载 (.exe/.apk/iOS) &amp; 检查更新
                 </Button>
               </div>
+            </div>
+
+            {/* AES-256 Encrypted Cross-Device Transfer Box */}
+            <div className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/6 p-3 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                <Lock className="h-3.5 w-3.5 text-emerald-500" />
+                AES-256 加密跨设备迁移（电脑 ↔ 安卓 ↔ iPhone）
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                设一个口令把记录加密成密文文件，通过微信/网盘发到另一台手机导入也不怕隐私泄露。
+              </p>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="password"
+                  value={backupPassphrase}
+                  onChange={(e) => setBackupPassphrase(e.target.value)}
+                  placeholder="设置加密口令（至少4位）"
+                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
+                />
+                <Button size="sm" onClick={handleExportEncrypted}>
+                  <Lock className="h-3.5 w-3.5" />
+                  导出加密备份
+                </Button>
+              </div>
+
+              {pendingEncryptedRaw && (
+                <div className="mt-2.5 flex flex-col gap-2 rounded-xl border border-cyan-500/35 bg-cyan-500/10 p-2.5 sm:flex-row">
+                  <input
+                    type="password"
+                    value={decryptPassphrase}
+                    onChange={(e) => setDecryptPassphrase(e.target.value)}
+                    placeholder="输入该加密备份的解锁口令..."
+                    className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                  />
+                  <div className="flex gap-1.5">
+                    <Button size="sm" onClick={handleDecryptAndImport}>
+                      解密恢复
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setPendingEncryptedRaw(null);
+                        setDecryptPassphrase('');
+                      }}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-3.5 space-y-2.5">

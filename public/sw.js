@@ -1,4 +1,4 @@
-const CACHE_NAME = 'leanpulse-pwa-v120';
+const CACHE_NAME = 'leanpulse-pwa-v130';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -1,7 +1,15 @@
 node_modules
 dist
 dist-ssr
+build
+release-win
+downloads
+android
+ios
 *.local
+*.p12
+*.jks
+*.keystore
 .DS_Store
 coverage
 .vite
