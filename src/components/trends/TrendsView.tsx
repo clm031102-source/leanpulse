@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
 import { WhatIfSimulatorCard } from '@/components/trends/WhatIfSimulatorCard';
+import { MealRhythmCard } from '@/components/trends/MealRhythmCard';
 import { PrintableReportModal } from '@/components/trends/PrintableReportModal';
 import {
   formatWeight,
@@ -74,6 +75,7 @@ export function TrendsView() {
   const applyAdaptiveCalibration = useHealthStore((s) => s.applyAdaptiveCalibration);
   const addBodyMeasurement = useHealthStore((s) => s.addBodyMeasurement);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const deleteWeightLog = useHealthStore((s) => s.deleteWeightLog);
   const updateWeightMood = useHealthStore((s) => s.updateWeightMood);
 
@@ -153,7 +155,7 @@ export function TrendsView() {
 
   // Macro energy split over last 14 logged days
   const macroDonutData = useMemo(() => {
-    const activeDays = nutrition14d.filter((d) => d.calories > 200);
+    const activeDays = nutrition14d.filter((d) => d.calories > 0);
     if (activeDays.length === 0) return [];
     const sumP = activeDays.reduce((s, d) => s + d.protein, 0) * 4;
     const sumC = activeDays.reduce((s, d) => s + d.carbs, 0) * 4;
@@ -204,7 +206,7 @@ export function TrendsView() {
   );
 
   const avgStats14d = useMemo(() => {
-    const active = nutrition14d.filter((d) => d.calories > 200);
+    const active = nutrition14d.filter((d) => d.calories > 0);
     const n = Math.max(1, active.length);
     return {
       avgKcal: Math.round(active.reduce((s, d) => s + d.calories, 0) / n),
@@ -571,48 +573,63 @@ export function TrendsView() {
           </p>
 
           <div className="mt-3 grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
-            <div className="h-44 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={macroDonutData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={44}
-                    outerRadius={68}
-                    paddingAngle={4}
-                  >
-                    {macroDonutData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => `${v}%`} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="space-y-2.5">
-              {macroDonutData.map((m) => (
-                <div key={m.name} className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: m.color }}
-                    />
-                    {m.name}
-                  </span>
-                  <strong className="tabular-nums text-[var(--text-primary)]">{m.value}%</strong>
-                </div>
-              ))}
-              <div className="lp-surface-2 mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] text-[var(--text-secondary)]">
-                <span className="whitespace-nowrap">近14天蛋白达标</span>
-                <strong className="whitespace-nowrap tabular-nums text-cyan-500">
-                  {nutrition14d.filter((d) => d.protein >= d.targetProtein * 0.85).length}/14 天
-                </strong>
+            {macroDonutData.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+                <p>记下今天第一餐后，这里将自动呈现蛋白质 / 碳水 / 脂肪供能占比环</p>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={macroDonutData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={44}
+                        outerRadius={68}
+                        paddingAngle={4}
+                      >
+                        {macroDonutData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => `${v}%`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="space-y-2.5">
+                  {macroDonutData.map((m) => (
+                    <div key={m.name} className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: m.color }}
+                        />
+                        {m.name}
+                      </span>
+                      <strong className="tabular-nums text-[var(--text-primary)]">{m.value}%</strong>
+                    </div>
+                  ))}
+                  <div className="lp-surface-2 mt-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+                    <span className="whitespace-nowrap">近14天蛋白达标</span>
+                    <strong className="whitespace-nowrap tabular-nums text-cyan-500">
+                      {nutrition14d.filter((d) => d.protein >= d.targetProtein * 0.85).length}/14 天
+                    </strong>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </Card>
       </div>
+
+      {/* Row 4.5: Meal Energy & Protein Pulse Rhythm (14d) */}
+      <MealRhythmCard
+        foodLogs={foodLogs}
+        referenceDateIso={selectedDate}
+        onStartLogging={() => setActiveTab('ai')}
+      />
 
       {/* Row 5: Body Measurements + Sleep × Weight Fluctuation Correlation */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -811,74 +828,85 @@ export function TrendsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {[...adaptive.weightSeries]
-                .reverse()
-                .slice(0, 14)
-                .map((row) => {
-                  const noise = Number((row.scaleKg - row.trendKg).toFixed(2));
-                  const moodLabel =
-                    row.mood === 'great'
-                      ? '✨ 轻盈'
-                      : row.mood === 'bloated'
-                        ? '💧 微水肿'
-                        : row.mood === 'tired'
-                          ? '😴 睡偏少'
-                          : '😌 平稳';
-                  return (
-                    <tr key={row.entryId} className="hover:bg-slate-500/5">
-                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-primary)]">
-                        {row.date}
-                      </td>
-                      <td className="py-2.5 pr-3 font-semibold tabular-nums text-[var(--text-primary)]">
-                        {formatWeight(row.scaleKg, weightUnit, 1)}
-                      </td>
-                      <td className="py-2.5 pr-3 font-semibold tabular-nums text-cyan-500">
-                        {formatWeight(row.trendKg, weightUnit, 2)}
-                      </td>
-                      <td className="py-2.5 pr-3 tabular-nums">
-                        <span
-                          className={
-                            noise > 0.35
-                              ? 'text-orange-400'
-                              : noise < -0.2
-                                ? 'text-emerald-500'
-                                : 'text-[var(--text-secondary)]'
-                          }
-                        >
-                          {formatWeightDelta(noise, weightUnit, 2)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-secondary)]">
-                        {row.bodyFatPct ? `${row.bodyFatPct.toFixed(1)}%` : '--'}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <button
-                          type="button"
-                          title="点击切换当日体感状态"
-                          onClick={() => {
-                            const curr = row.mood ?? 'calm';
-                            const next =
-                              MOOD_CYCLE[(MOOD_CYCLE.indexOf(curr) + 1) % MOOD_CYCLE.length];
-                            updateWeightMood(row.entryId, next);
-                          }}
-                          className="lp-surface-2 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
-                        >
-                          {moodLabel}
-                        </button>
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => deleteWeightLog(row.entryId)}
-                          aria-label={`删除 ${row.date} 体重记录`}
-                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+              {adaptive.weightSeries.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="py-6 text-center text-xs text-[var(--text-muted)]"
+                  >
+                    暂无称重记录，点击右上角「新增称重」即可开启 EMA 平滑趋势追踪
+                  </td>
+                </tr>
+              ) : (
+                [...adaptive.weightSeries]
+                  .reverse()
+                  .slice(0, 14)
+                  .map((row) => {
+                    const noise = Number((row.scaleKg - row.trendKg).toFixed(2));
+                    const moodLabel =
+                      row.mood === 'great'
+                        ? '✨ 轻盈'
+                        : row.mood === 'bloated'
+                          ? '💧 微水肿'
+                          : row.mood === 'tired'
+                            ? '😴 睡偏少'
+                            : '😌 平稳';
+                    return (
+                      <tr key={row.entryId} className="hover:bg-slate-500/5">
+                        <td className="py-2.5 pr-3 tabular-nums text-[var(--text-primary)]">
+                          {row.date}
+                        </td>
+                        <td className="py-2.5 pr-3 font-semibold tabular-nums text-[var(--text-primary)]">
+                          {formatWeight(row.scaleKg, weightUnit, 1)}
+                        </td>
+                        <td className="py-2.5 pr-3 font-semibold tabular-nums text-cyan-500">
+                          {formatWeight(row.trendKg, weightUnit, 2)}
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums">
+                          <span
+                            className={
+                              noise > 0.35
+                                ? 'text-orange-400'
+                                : noise < -0.2
+                                  ? 'text-emerald-500'
+                                  : 'text-[var(--text-secondary)]'
+                            }
+                          >
+                            {formatWeightDelta(noise, weightUnit, 2)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums text-[var(--text-secondary)]">
+                          {row.bodyFatPct ? `${row.bodyFatPct.toFixed(1)}%` : '--'}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <button
+                            type="button"
+                            title="点击切换当日体感状态"
+                            onClick={() => {
+                              const curr = row.mood ?? 'calm';
+                              const next =
+                                MOOD_CYCLE[(MOOD_CYCLE.indexOf(curr) + 1) % MOOD_CYCLE.length];
+                              updateWeightMood(row.entryId, next);
+                            }}
+                            className="lp-surface-2 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+                          >
+                            {moodLabel}
+                          </button>
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => deleteWeightLog(row.entryId)}
+                            aria-label={`删除 ${row.date} 体重记录`}
+                            className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-orange-500/15 hover:text-orange-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+              )}
             </tbody>
           </table>
         </div>

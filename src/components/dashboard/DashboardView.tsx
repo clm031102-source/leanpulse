@@ -40,6 +40,7 @@ import {
 import { EXERCISE_PRESETS } from '@/data/exercisePresets';
 import type { MealType } from '@/types/health';
 import { Badge, Button, Card, ConcentricRings, ProgressBar } from '@/components/ui/Primitives';
+import { QuickStartChecklistCard } from '@/components/dashboard/QuickStartChecklistCard';
 
 const MEAL_META: { id: MealType; title: string; subtitle: string; iconBg: string }[] = [
   { id: 'breakfast', title: '早餐', subtitle: '稳血糖开启代谢', iconBg: 'bg-amber-500/15 text-amber-500' },
@@ -234,6 +235,9 @@ export function DashboardView() {
 
   return (
     <div className="space-y-5">
+      {/* Day-1 New-User Quick-Start Checklist (personal profiles only) */}
+      <QuickStartChecklistCard />
+
       {/* Row 1: Hero Calorie & Macro Bento + Vitality & Weight Mini Stack */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Hero Nutrition Bento Card */}

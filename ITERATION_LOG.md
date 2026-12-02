@@ -109,3 +109,11 @@
 - **Native Windows `.exe` & Persistent-Key Signed Android `.apk` Pipelines**:
   - Added hardened Electron wrapper (`electron/main.cjs`, `electron/preload.cjs`, `electron-builder.json`) serving bundled `dist/` over stable `http://127.0.0.1:47921` loopback for persistent `localStorage`/`IndexedDB`, WebCrypto AES-256, and DeepSeek CORS compatibility + `scripts/generate-platform-icons.mjs` (Windows multi-size `.ico` & Android mipmaps).
   - Added `.github/workflows/build-windows-exe.yml` (`windows-latest` -> `LeanPulse-Windows-Portable.exe`) and `.github/workflows/build-android-apk.yml` (`ubuntu-latest` + Capacitor 7 + Gradle + `zipalign` + persistent PKCS#12 `apksigner` V1/V2/V3 -> `LeanPulse-Android.apk`), auto-attaching `.exe`, `.apk`, and `.ipa` to every GitHub Release.
+
+## Iteration 14 (`v1.4.0`) — Meal Energy & Protein Pulse Rhythm Chart, Day-1 Quick-Start Checklist & Empty-State Polish
+- **Meal Rhythm & MPS Protein Pulse Engine (`src/lib/mealRhythm.ts`, `src/lib/__tests__/mealRhythm.test.ts`, `src/components/trends/MealRhythmCard.tsx`)**:
+  - Analyzes trailing 14-day Breakfast / Lunch / Dinner / Snack energy distribution, average protein per meal, ≥25g muscle-protein-synthesis (MPS) pulse meal count, and late-night calorie share with proportional ribbon, Recharts dual-axis ComposedChart (average kcal bars + average protein line with 25g reference line), 4 slot cards, and adaptive Chinese coaching verdict.
+- **Day-1 New-User Quick-Start Checklist (`src/components/dashboard/QuickStartChecklistCard.tsx`, `src/components/dashboard/DashboardView.tsx`)**:
+  - Automatically greets fresh personal profiles (`!showDemoBanner`) with 4 live-tracked Day-1 milestones (DeepSeek AI Key setup, 1st meal log, baseline morning weigh-in, 1st glass of water), one-click action buttons, progress bar, and persistent hide control.
+- **Fresh-Profile Empty-State Polish (`src/components/trends/TrendsView.tsx`)**:
+  - Added helpful empty-state placeholders for the Macro Donut card and Weight Ledger table when starting a fresh personal profile with zero logs, ensuring zero blank chart voids or NaN metrics across all 6 tabs.
