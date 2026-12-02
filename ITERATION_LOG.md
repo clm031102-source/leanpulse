@@ -84,3 +84,10 @@
   - Added Capacitor native iOS config (`capacitor.config.ts`) and step-by-step Xcode/TestFlight packaging guide (`docs/IOS_APP_GUIDE.md`).
 - Hardened empty-state cards on Trends charts for fresh 0-day profiles and fixed `BMI` pill wrap in `PrintableReportModal.tsx`.
 - Added unit tests for `aiScreenshotImport.ts` (31/31 tests passing).
+
+## Iteration 11 — `v1.1.0` Dedicated Multi-Photo AI Health Coach Chat Workspace (2026-12-01 20:45–21:00)
+- Built a first-class **AI 减脂智能助手 (`AiAssistantView.tsx` + `src/lib/aiCoachChat.ts`)** promoted to top-level navigation across Desktop Sidebar and 6-tab Mobile Bottom Nav (removing the mobile floating button overlap).
+- Supports attaching **1–9 photos in a single message** via Album multi-select (`multiple`), direct iPhone Camera (`capture="environment"`), Drag & Drop, or `Ctrl+V` paste — each photo is automatically labeled **`图1`..`图9`** and interleaved with `【图1】`..`【图N】` markers in the DeepSeek Vision API payload so complex cross-photo instructions (e.g. `"图1、2是早餐吃两个，午饭是图3、4面饼、图5、6面饼、图7一袋鸡胸肉丸"`) pair front/back labels + kitchen scales with zero ambiguity!
+- Supports full **multi-turn Q&A with live health context** (today's remaining calories/protein, EMA weight, 7d trend, steps, water) + 1-click **API connectivity test (`测试连通性`)**!
+- Embedded **Interactive Editable Action Confirm Cards** right inside AI chat bubbles: edit meal slot, edit grams with live proportional kcal/macro recalculation, toggle **"同时存入我的食物库"** so photographed packaged foods are permanently remembered, and 1-click batch commit into LeanPulse.
+- Added built-in entries for real Chinese fat-loss staples (`全麦中式恰巴塔面包`, `冷卡 0脂荞麦面饼`, `啵啵动力 无淀粉香辣鸡胸肉丸`) + 7-photo interactive demo turn + 3 new Vitest unit tests (34/34 tests passing).

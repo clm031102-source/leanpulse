@@ -27,7 +27,7 @@ export type ExerciseCategory = 'cardio' | 'strength' | 'hiit' | 'walking' | 'spo
 
 export type HabitCategory = 'nutrition' | 'hydration' | 'movement' | 'recovery' | 'mindfulness';
 
-export type AppTab = 'dashboard' | 'diary' | 'trends' | 'habits' | 'plan';
+export type AppTab = 'dashboard' | 'diary' | 'ai' | 'trends' | 'habits' | 'plan';
 
 export interface MacroValues {
   calories: number;

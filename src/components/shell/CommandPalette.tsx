@@ -53,9 +53,16 @@ export function CommandPalette() {
   const actions = useMemo(
     () => [
       {
+        id: 'ai-assistant-tab',
+        label: '打开 · AI 减脂智能助手（多图识图 + 私人问答）',
+        hint: '一次连发 1~9 张图自动标号，也支持随时问减脂与配餐',
+        icon: Camera,
+        run: () => setActiveTab('ai'),
+      },
+      {
         id: 'ai-screenshot',
-        label: 'AI 截图全自动填表 (DeepSeek Vision)',
-        hint: '丢进餐食照、外卖订单、营养表或体脂秤截图一键填入',
+        label: '快速单图弹窗识图 (DeepSeek Vision)',
+        hint: '单张截图快捷入账弹窗',
         icon: Camera,
         run: () => setAiScreenshotOpen(true),
       },

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BarChart3,
+  Bot,
   CalendarDays,
   Camera,
   ChevronLeft,
@@ -24,9 +25,10 @@ import { computeHabitStreakStats } from '@/lib/nutrition';
 import { formatWeight } from '@/lib/units';
 import { cn } from '@/lib/cn';
 
-const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType }[] = [
+const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType; highlight?: boolean }[] = [
   { id: 'dashboard', label: '今日总览', shortLabel: '今日', icon: LayoutDashboard },
   { id: 'diary', label: '饮食运动', shortLabel: '记录', icon: Utensils },
+  { id: 'ai', label: 'AI 助手', shortLabel: 'AI助手', icon: Bot, highlight: true },
   { id: 'trends', label: '趋势分析', shortLabel: '分析', icon: BarChart3 },
   { id: 'habits', label: '坚持打卡', shortLabel: '打卡', icon: Flame },
   { id: 'plan', label: '科学方案', shortLabel: '方案', icon: SlidersHorizontal },
@@ -48,7 +50,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
-  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const profile = useHealthStore((s) => s.profile);
   const habits = useHealthStore((s) => s.habits);
@@ -136,11 +137,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Quick Actions Footer */}
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
           <button
-            onClick={() => setAiScreenshotOpen(true)}
+            onClick={() => setActiveTab('ai')}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 px-3.5 py-2.5 text-sm font-bold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:opacity-95 active:scale-[0.98]"
           >
             <Camera className="h-4 w-4" />
-            AI 截图自动填表
+            多图识图 · AI 助手
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -254,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Right Controls */}
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setAiScreenshotOpen(true)}
+                onClick={() => setActiveTab('ai')}
                 className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95"
               >
                 <Camera className="h-3.5 w-3.5" />
@@ -321,33 +322,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Floating Quick-Action Dock (AI Screenshot + Quick Meal) */}
-      <div className="fixed right-4 bottom-20 z-40 flex items-center gap-2 md:hidden">
-        <button
-          type="button"
-          onClick={() => setAiScreenshotOpen(true)}
-          aria-label="AI 截图自动填表"
-          className="flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-emerald-500 px-3.5 text-xs font-bold text-slate-950 shadow-xl shadow-cyan-500/30 transition active:scale-95"
-        >
-          <Camera className="h-4 w-4" />
-          <span>识图</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setQuickFoodMeal('lunch')}
-          aria-label="快速记一餐"
-          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl shadow-emerald-500/35 transition hover:bg-emerald-400 active:scale-95"
-        >
-          <Plus className="h-6 w-6 stroke-[2.5]" />
-        </button>
-      </div>
-
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation (6 crisp thumb-reachable tabs with highlighted AI Coach) */}
       <nav
         aria-label="移动端导航"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-2 pt-1.5 backdrop-blur-xl md:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-1.5 pt-1.5 backdrop-blur-xl md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -356,12 +336,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 className={cn(
-                  'flex cursor-pointer flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition',
-                  active ? 'text-emerald-500' : 'text-[var(--text-muted)]',
+                  'flex cursor-pointer flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition',
+                  active
+                    ? 'text-emerald-500'
+                    : item.highlight
+                      ? 'text-cyan-500'
+                      : 'text-[var(--text-muted)]',
                 )}
               >
                 <Icon className="h-5 w-5" />
-                <span>{item.shortLabel}</span>
+                <span className="whitespace-nowrap">{item.shortLabel}</span>
               </button>
             );
           })}

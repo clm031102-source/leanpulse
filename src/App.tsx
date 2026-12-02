@@ -15,6 +15,9 @@ import { DashboardView } from '@/components/dashboard/DashboardView';
 const DiaryView = lazy(() =>
   import('@/components/diary/DiaryView').then((m) => ({ default: m.DiaryView })),
 );
+const AiAssistantView = lazy(() =>
+  import('@/components/ai/AiAssistantView').then((m) => ({ default: m.AiAssistantView })),
+);
 const TrendsView = lazy(() =>
   import('@/components/trends/TrendsView').then((m) => ({ default: m.TrendsView })),
 );
@@ -66,6 +69,7 @@ export function App() {
             <Suspense fallback={<ViewFallback />}>
               {activeTab === 'dashboard' && <DashboardView />}
               {activeTab === 'diary' && <DiaryView />}
+              {activeTab === 'ai' && <AiAssistantView />}
               {activeTab === 'trends' && <TrendsView />}
               {activeTab === 'habits' && <HabitsView />}
               {activeTab === 'plan' && <PlanView />}

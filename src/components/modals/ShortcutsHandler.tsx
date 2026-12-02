@@ -5,10 +5,10 @@ import { useHealthStore } from '@/store/useHealthStore';
 
 const SHORTCUTS = [
   { keys: ['Ctrl', 'K'], desc: '打开全局快捷命令面板' },
-  { keys: ['A'], desc: 'AI 截图自动填表 (DeepSeek Vision)' },
+  { keys: ['A'], desc: '切换到 AI 减脂智能助手（多图识图 + 问答）' },
   { keys: ['F'], desc: '快速记一餐（打开食物库 / 一句话速记）' },
   { keys: ['W'], desc: '快速记录晨起体重' },
-  { keys: ['1', '–', '5'], desc: '快速切换 5 个核心页面' },
+  { keys: ['1', '–', '6'], desc: '快速切换 6 个核心页面' },
   { keys: ['T'], desc: '快速切换深色 / 浅色护眼主题' },
   { keys: ['?'], desc: '打开 / 关闭快捷键指南' },
 ];
@@ -18,7 +18,6 @@ export function ShortcutsHandler() {
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
-  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
 
   useEffect(() => {
@@ -40,7 +39,7 @@ export function ShortcutsHandler() {
         setOpen((v) => !v);
       } else if (e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        setAiScreenshotOpen(true);
+        setActiveTab('ai');
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setQuickFoodMeal('lunch');
@@ -55,17 +54,19 @@ export function ShortcutsHandler() {
       } else if (e.key === '2') {
         setActiveTab('diary');
       } else if (e.key === '3') {
-        setActiveTab('trends');
+        setActiveTab('ai');
       } else if (e.key === '4') {
-        setActiveTab('habits');
+        setActiveTab('trends');
       } else if (e.key === '5') {
+        setActiveTab('habits');
+      } else if (e.key === '6') {
         setActiveTab('plan');
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setActiveTab, setAiScreenshotOpen, setQuickFoodMeal, setQuickWeighOpen, toggleTheme]);
+  }, [setActiveTab, setQuickFoodMeal, setQuickWeighOpen, toggleTheme]);
 
   return (
     <Modal
