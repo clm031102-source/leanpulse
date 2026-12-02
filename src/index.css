@@ -45,6 +45,16 @@ body {
     'Microsoft YaHei',
     sans-serif;
   min-height: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
 }
 
 .dark body {

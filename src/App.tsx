@@ -8,6 +8,8 @@ import { QuickWeighModal } from '@/components/modals/QuickWeighModal';
 import { QuickFoodModal } from '@/components/modals/QuickFoodModal';
 import { OnboardingModal } from '@/components/modals/OnboardingModal';
 import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
+import { AiScreenshotModal } from '@/components/modals/AiScreenshotModal';
+import { IphoneAppGuideModal } from '@/components/modals/IphoneAppGuideModal';
 import { DashboardView } from '@/components/dashboard/DashboardView';
 
 const DiaryView = lazy(() =>
@@ -36,6 +38,10 @@ function ViewFallback() {
 export function App() {
   const activeTab = useHealthStore((s) => s.activeTab);
   const theme = useHealthStore((s) => s.preferences.theme);
+  const aiScreenshotOpen = useHealthStore((s) => s.aiScreenshotOpen);
+  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
+  const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
+  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -70,6 +76,14 @@ export function App() {
       <QuickWeighModal />
       <QuickFoodModal />
       <OnboardingModal />
+      <AiScreenshotModal
+        open={aiScreenshotOpen}
+        onClose={() => setAiScreenshotOpen(false)}
+      />
+      <IphoneAppGuideModal
+        open={iphoneGuideOpen}
+        onClose={() => setIphoneGuideOpen(false)}
+      />
       <CommandPalette />
       <ShortcutsHandler />
       <UndoToast />

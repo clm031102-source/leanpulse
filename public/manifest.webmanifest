@@ -1,17 +1,30 @@
 {
   "name": "LeanPulse 轻律 · 科学减脂与健康坚持系统",
   "short_name": "LeanPulse 轻律",
-  "description": "科学减脂与健康坚持可视化系统：自适应TDEE、EMA体重平滑、每周弹性热量池、轻断食节律与习惯热力图。",
+  "description": "科学减脂与健康坚持可视化系统：DeepSeek AI 截图自动填表、自适应TDEE、EMA体重平滑、碳循环、轻断食节律与24周热力森林。",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0f14",
-  "theme_color": "#0b0f14",
+  "orientation": "portrait-primary",
+  "background_color": "#080c12",
+  "theme_color": "#080c12",
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "./favicon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }

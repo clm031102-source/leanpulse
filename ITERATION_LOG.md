@@ -71,3 +71,16 @@
 - Built **30-Day Printable / PDF Health & Fat-Loss Coach Report** (`src/components/trends/PrintableReportModal.tsx` + `@media print` A4 stylesheet) for sharing structured BMR/TDEE math, EMA trend velocity, macro compliance, waist delta, and plateau action plans with a coach or nutritionist.
 - Sealed the mobile sticky bottom edge (`sticky -bottom-4`) in `QuickFoodModal` and `GroceryPlannerModal` so zero scrolled text peeks underneath the action bar.
 - Added unit tests for `units.ts` (28/28 tests passing).
+
+## Iteration 10 — `v1.0.0` DeepSeek Vision Screenshot Auto-Fill + iPhone App Experience (2026-12-01 20:29–20:45)
+- Verified live that `https://api.deepseek.com/v1/chat/completions` allows direct browser CORS (`STATUS 200`, `Access-Control-Allow-Origin`) and supports native multimodal `image_url` Base64 inputs via `deepseek-flash`.
+- Built **DeepSeek Vision AI Screenshot Auto-Fill Engine** (`src/lib/aiScreenshotImport.ts` + `AiScreenshotModal.tsx`):
+  - Drop, paste (`Ctrl+V`), or upload directly from iPhone Photo Library / Camera.
+  - Compresses images client-side (`<=1280px` JPEG) and extracts **Foods, Weight/Body Fat, Measurements, Steps, Exercises, Water, and Sleep** in one structured JSON pass with accidental kJ→kcal & 斤→kg guardrails.
+  - Supports **DeepSeek Official (`deepseek-flash`)**, **智谱 GLM-4V-Flash**, **硅基流动 Qwen2.5-VL**, **阿里云百炼 Qwen-VL**, and custom OpenAI-compatible Vision endpoints; API keys remain 100% local in browser storage.
+  - Includes 3 zero-key interactive demo screenshots so users can test full multi-module auto-fill immediately.
+- Built **iPhone App Native-Grade Experience**:
+  - Generated crisp anti-aliased PNG icons (`public/apple-touch-icon.png` 180×180, `icon-192.png`, `icon-512.png`), iOS `apple-mobile-web-app-capable`, `black-translucent` status bar, Dynamic Island / Home Indicator safe-area insets, mobile dual floating quick dock (`识图` + `+`), and built-in **iPhone Install Guide Modal**.
+  - Added Capacitor native iOS config (`capacitor.config.ts`) and step-by-step Xcode/TestFlight packaging guide (`docs/IOS_APP_GUIDE.md`).
+- Hardened empty-state cards on Trends charts for fresh 0-day profiles and fixed `BMI` pill wrap in `PrintableReportModal.tsx`.
+- Added unit tests for `aiScreenshotImport.ts` (31/31 tests passing).

@@ -87,6 +87,7 @@ export function PlanView() {
   const importJsonBackup = useHealthStore((s) => s.importJsonBackup);
   const loadDemoData = useHealthStore((s) => s.loadDemoData);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
+  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const showToast = useHealthStore((s) => s.showToast);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -493,12 +494,23 @@ export function PlanView() {
                   {storageHealth.totalRecords} 条记录
                 </span>
               </div>
-              {installPrompt && (
-                <Button size="sm" variant="primary" className="mt-2.5 w-full" onClick={handleInstallPwa}>
-                  <Smartphone className="h-3.5 w-3.5" />
-                  一键安装 LeanPulse 到主屏幕 / 桌面
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {installPrompt && (
+                  <Button size="sm" variant="primary" className="flex-1" onClick={handleInstallPwa}>
+                    <Smartphone className="h-3.5 w-3.5" />
+                    一键安装到桌面
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  className="flex-1"
+                  onClick={() => setIphoneGuideOpen(true)}
+                >
+                  <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
+                  安装到苹果 iPhone 指引
                 </Button>
-              )}
+              </div>
             </div>
 
             <div className="mt-3.5 space-y-2.5">

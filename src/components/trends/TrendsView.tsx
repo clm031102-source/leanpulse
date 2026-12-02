@@ -443,57 +443,69 @@ export function TrendsView() {
         </div>
 
         <div className="mt-4 h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={weightChartData} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                domain={['dataMin - 1', 'dataMax + 0.8']}
-                tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                unit="kg"
-              />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <ReferenceLine
-                y={profile.targetWeightKg}
-                stroke="#10b981"
-                strokeDasharray="6 4"
-                label={{
-                  value: `目标 ${profile.targetWeightKg}kg`,
-                  fill: '#10b981',
-                  fontSize: 11,
-                  position: 'insideTopRight',
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="scaleKg"
-                name="实测体重 (kg)"
-                stroke="#94a3b8"
-                strokeWidth={1.5}
-                strokeDasharray="3 3"
-                dot={{ r: 3, fill: '#94a3b8' }}
-                activeDot={{ r: 5 }}
-                animationDuration={320}
-              />
-              <Line
-                type="monotone"
-                dataKey="trendKg"
-                name="EMA 平滑趋势 (kg)"
-                stroke="#06b6d4"
-                strokeWidth={3}
-                dot={false}
-                activeDot={{ r: 6, fill: '#06b6d4' }}
-                animationDuration={320}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          {weightChartData.length < 2 ? (
+            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
+              <Scale className="mb-2 h-7 w-7 text-cyan-500/70" />
+              <p className="font-medium text-[var(--text-primary)]">再记录 1 次晨重即可绘制 EMA 平滑曲线</p>
+              <p className="mt-1">建议每周称重 3–4 次，也可直接用顶部「AI 识图」上传体脂秤截图</p>
+              <Button size="sm" variant="subtle" className="mt-3" onClick={() => setQuickWeighOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                记录今日体重
+              </Button>
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={weightChartData} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  domain={['dataMin - 1', 'dataMax + 0.8']}
+                  tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  unit="kg"
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <ReferenceLine
+                  y={profile.targetWeightKg}
+                  stroke="#10b981"
+                  strokeDasharray="6 4"
+                  label={{
+                    value: `目标 ${profile.targetWeightKg}kg`,
+                    fill: '#10b981',
+                    fontSize: 11,
+                    position: 'insideTopRight',
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="scaleKg"
+                  name="实测体重 (kg)"
+                  stroke="#94a3b8"
+                  strokeWidth={1.5}
+                  strokeDasharray="3 3"
+                  dot={{ r: 3, fill: '#94a3b8' }}
+                  activeDot={{ r: 5 }}
+                  animationDuration={320}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="trendKg"
+                  name="EMA 平滑趋势 (kg)"
+                  stroke="#06b6d4"
+                  strokeWidth={3}
+                  dot={false}
+                  activeDot={{ r: 6, fill: '#06b6d4' }}
+                  animationDuration={320}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </Card>
 
@@ -666,20 +678,26 @@ export function TrendsView() {
           </div>
 
           <div className="mt-2 h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={bodyMeasurements.map((b) => ({ ...b, label: formatMonthDay(b.date) }))}
-                margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="label" tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
-                <YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Line type="monotone" dataKey="waistCm" name="腰围 (cm)" stroke="#10b981" strokeWidth={2.5} animationDuration={300} />
-                <Line type="monotone" dataKey="hipCm" name="臀围 (cm)" stroke="#06b6d4" strokeWidth={2} animationDuration={300} />
-                <Line type="monotone" dataKey="thighCm" name="大腿围 (cm)" stroke="#f59e0b" strokeWidth={2} animationDuration={300} />
-              </LineChart>
-            </ResponsiveContainer>
+            {bodyMeasurements.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <p>暂无围度记录 · 点击右上角「记围度」记录首次腰/臀/大腿围</p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={bodyMeasurements.map((b) => ({ ...b, label: formatMonthDay(b.date) }))}
+                  margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
+                  <YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Line type="monotone" dataKey="waistCm" name="腰围 (cm)" stroke="#10b981" strokeWidth={2.5} animationDuration={300} />
+                  <Line type="monotone" dataKey="hipCm" name="臀围 (cm)" stroke="#06b6d4" strokeWidth={2} animationDuration={300} />
+                  <Line type="monotone" dataKey="thighCm" name="大腿围 (cm)" stroke="#f59e0b" strokeWidth={2} animationDuration={300} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </Card>
 
@@ -704,36 +722,42 @@ export function TrendsView() {
           </div>
 
           <div className="mt-4 h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 12, right: 18, left: -8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis
-                  type="number"
-                  dataKey="sleepHours"
-                  name="睡眠时长"
-                  unit="h"
-                  domain={[5, 9]}
-                  tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                />
-                <YAxis
-                  type="number"
-                  dataKey="nextDayWeightDelta"
-                  name="次日体重变化"
-                  unit="kg"
-                  domain={['dataMin - 0.25', 'dataMax + 0.25']}
-                  tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                />
-                <ZAxis range={[55, 55]} />
-                <ReferenceLine y={0} stroke="var(--border-strong)" strokeDasharray="3 3" />
-                <Tooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(value: number, name: string) =>
-                    name === '睡眠时长' ? `${value} 小时` : `${value > 0 ? '+' : ''}${value} kg`
-                  }
-                />
-                <Scatter name="睡眠与波动" data={sleepCorrData} fill="#818cf8" fillOpacity={0.85} />
-              </ScatterChart>
-            </ResponsiveContainer>
+            {sleepCorrData.length < 2 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <p>连续记录 2 天以上的睡眠与次日晨重后，自动生成睡眠×体重噪音散点图</p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 12, right: 18, left: -8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis
+                    type="number"
+                    dataKey="sleepHours"
+                    name="睡眠时长"
+                    unit="h"
+                    domain={[5, 9]}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="nextDayWeightDelta"
+                    name="次日体重变化"
+                    unit="kg"
+                    domain={['dataMin - 0.25', 'dataMax + 0.25']}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                  />
+                  <ZAxis range={[55, 55]} />
+                  <ReferenceLine y={0} stroke="var(--border-strong)" strokeDasharray="3 3" />
+                  <Tooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    formatter={(value: number, name: string) =>
+                      name === '睡眠时长' ? `${value} 小时` : `${value > 0 ? '+' : ''}${value} kg`
+                    }
+                  />
+                  <Scatter name="睡眠与波动" data={sleepCorrData} fill="#818cf8" fillOpacity={0.85} />
+                </ScatterChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">

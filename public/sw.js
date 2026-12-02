@@ -1,5 +1,12 @@
-const CACHE_NAME = 'leanpulse-pwa-v070';
-const CORE_ASSETS = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
+const CACHE_NAME = 'leanpulse-pwa-v100';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './favicon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './manifest.webmanifest',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

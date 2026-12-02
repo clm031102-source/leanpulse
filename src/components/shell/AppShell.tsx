@@ -2,6 +2,7 @@ import React from 'react';
 import {
   BarChart3,
   CalendarDays,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Command,
@@ -11,6 +12,7 @@ import {
   Plus,
   Scale,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Utensils,
@@ -46,6 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
+  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
+  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const profile = useHealthStore((s) => s.profile);
   const habits = useHealthStore((s) => s.habits);
   const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
@@ -132,19 +136,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Quick Actions Footer */}
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
           <button
-            onClick={() => setQuickFoodMeal('lunch')}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:bg-emerald-400 active:scale-[0.98]"
+            onClick={() => setAiScreenshotOpen(true)}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 px-3.5 py-2.5 text-sm font-bold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:opacity-95 active:scale-[0.98]"
           >
-            <Plus className="h-4 w-4" />
-            快速记一餐
+            <Camera className="h-4 w-4" />
+            AI 截图自动填表
           </button>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setQuickFoodMeal('lunch')}
+              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-emerald-500/40"
+            >
+              <Plus className="h-3.5 w-3.5 text-emerald-500" />
+              记一餐
+            </button>
+            <button
               onClick={() => setQuickWeighOpen(true)}
-              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-emerald-500/40"
+              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40"
             >
               <Scale className="h-3.5 w-3.5 text-cyan-500" />
               记体重
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIphoneGuideOpen(true)}
+              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
+              装到 iPhone
             </button>
             <button
               onClick={() => setCommandPaletteOpen(true)}
@@ -189,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-8">
         {/* Top Bar with Day Navigator */}
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-4 py-3 backdrop-blur-xl md:px-7">
+        <header className="safe-top sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-4 pb-3 backdrop-blur-xl md:px-7">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             {/* Mobile Brand */}
             <div className="flex items-center gap-2 md:hidden">
@@ -234,8 +254,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Right Controls */}
             <div className="flex items-center gap-2">
               <button
+                onClick={() => setAiScreenshotOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                AI 识图
+              </button>
+              <button
                 onClick={() => setQuickWeighOpen(true)}
-                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 md:hidden"
+                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 md:hidden"
               >
                 <Scale className="h-3.5 w-3.5 text-cyan-500" />
                 称重
@@ -294,20 +321,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Floating Quick-Add FAB */}
-      <button
-        type="button"
-        onClick={() => setQuickFoodMeal('lunch')}
-        aria-label="快速记一餐"
-        className="fixed right-4 bottom-20 z-40 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl shadow-emerald-500/35 transition hover:bg-emerald-400 active:scale-95 md:hidden"
-      >
-        <Plus className="h-6 w-6 stroke-[2.5]" />
-      </button>
+      {/* Mobile Floating Quick-Action Dock (AI Screenshot + Quick Meal) */}
+      <div className="fixed right-4 bottom-20 z-40 flex items-center gap-2 md:hidden">
+        <button
+          type="button"
+          onClick={() => setAiScreenshotOpen(true)}
+          aria-label="AI 截图自动填表"
+          className="flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-emerald-500 px-3.5 text-xs font-bold text-slate-950 shadow-xl shadow-cyan-500/30 transition active:scale-95"
+        >
+          <Camera className="h-4 w-4" />
+          <span>识图</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setQuickFoodMeal('lunch')}
+          aria-label="快速记一餐"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-xl shadow-emerald-500/35 transition hover:bg-emerald-400 active:scale-95"
+        >
+          <Plus className="h-6 w-6 stroke-[2.5]" />
+        </button>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="移动端导航"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-2 py-1.5 backdrop-blur-xl md:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-2 pt-1.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {NAV_ITEMS.map((item) => {

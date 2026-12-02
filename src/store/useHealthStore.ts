@@ -34,6 +34,8 @@ interface HealthStore extends HealthDataState {
   quickWeighOpen: boolean;
   quickFoodMeal: MealType | null;
   onboardingOpen: boolean;
+  aiScreenshotOpen: boolean;
+  iphoneGuideOpen: boolean;
 
   // Navigation & UI actions
   setActiveTab: (tab: AppTab) => void;
@@ -48,6 +50,8 @@ interface HealthStore extends HealthDataState {
   setQuickWeighOpen: (open: boolean) => void;
   setQuickFoodMeal: (meal: MealType | null) => void;
   setOnboardingOpen: (open: boolean) => void;
+  setAiScreenshotOpen: (open: boolean) => void;
+  setIphoneGuideOpen: (open: boolean) => void;
   showToast: (message: string, undo?: () => void) => void;
   clearToast: () => void;
 
@@ -114,6 +118,8 @@ export const useHealthStore = create<HealthStore>()(
       quickWeighOpen: false,
       quickFoodMeal: null,
       onboardingOpen: false,
+      aiScreenshotOpen: false,
+      iphoneGuideOpen: false,
 
       setActiveTab: (activeTab) => set({ activeTab }),
       setSelectedDate: (selectedDate) => set({ selectedDate }),
@@ -146,6 +152,8 @@ export const useHealthStore = create<HealthStore>()(
       setQuickWeighOpen: (quickWeighOpen) => set({ quickWeighOpen }),
       setQuickFoodMeal: (quickFoodMeal) => set({ quickFoodMeal }),
       setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
+      setAiScreenshotOpen: (aiScreenshotOpen) => set({ aiScreenshotOpen }),
+      setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
 
       showToast: (message, undo) =>
         set({ toast: { id: uid('toast'), message, undo } }),

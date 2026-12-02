@@ -113,8 +113,13 @@ export function PrintableReportModal({
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="text-[11px] text-slate-500">体型与围度</div>
-              <div className="mt-1 text-lg font-extrabold tabular-nums text-slate-900">
-                BMI {bmi} ({bmiLabel})
+              <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                <span className="whitespace-nowrap text-lg font-extrabold tabular-nums text-slate-900">
+                  BMI {bmi}
+                </span>
+                <span className="whitespace-nowrap rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                  {bmiLabel}
+                </span>
               </div>
               <div className="text-[11px] text-slate-500">
                 {waistCurrentCm

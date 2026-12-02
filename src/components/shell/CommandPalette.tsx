@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Camera,
   Droplets,
   Flame,
   LayoutDashboard,
@@ -9,6 +10,7 @@ import {
   Scale,
   Search,
   SlidersHorizontal,
+  Smartphone,
   Sun,
   Timer,
   Utensils,
@@ -21,6 +23,8 @@ export function CommandPalette() {
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
+  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
+  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const addWater = useHealthStore((s) => s.addWater);
   const selectedDate = useHealthStore((s) => s.selectedDate);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
@@ -48,6 +52,20 @@ export function CommandPalette() {
 
   const actions = useMemo(
     () => [
+      {
+        id: 'ai-screenshot',
+        label: 'AI 截图全自动填表 (DeepSeek Vision)',
+        hint: '丢进餐食照、外卖订单、营养表或体脂秤截图一键填入',
+        icon: Camera,
+        run: () => setAiScreenshotOpen(true),
+      },
+      {
+        id: 'iphone-install',
+        label: '安装到我的苹果 iPhone 手机',
+        hint: '30 秒变身全屏原生桌面 App + Capacitor Xcode 方案',
+        icon: Smartphone,
+        run: () => setIphoneGuideOpen(true),
+      },
       {
         id: 'log-food',
         label: '快速记录一餐饮食',
@@ -124,6 +142,8 @@ export function CommandPalette() {
       addWater,
       selectedDate,
       setActiveTab,
+      setAiScreenshotOpen,
+      setIphoneGuideOpen,
       setQuickFoodMeal,
       setQuickWeighOpen,
       startFasting,

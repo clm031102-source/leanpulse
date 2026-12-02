@@ -5,6 +5,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 
 const SHORTCUTS = [
   { keys: ['Ctrl', 'K'], desc: '打开全局快捷命令面板' },
+  { keys: ['A'], desc: 'AI 截图自动填表 (DeepSeek Vision)' },
   { keys: ['F'], desc: '快速记一餐（打开食物库 / 一句话速记）' },
   { keys: ['W'], desc: '快速记录晨起体重' },
   { keys: ['1', '–', '5'], desc: '快速切换 5 个核心页面' },
@@ -17,6 +18,7 @@ export function ShortcutsHandler() {
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
 
   useEffect(() => {
@@ -36,6 +38,9 @@ export function ShortcutsHandler() {
       if (e.key === '?') {
         e.preventDefault();
         setOpen((v) => !v);
+      } else if (e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setAiScreenshotOpen(true);
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setQuickFoodMeal('lunch');
@@ -60,7 +65,7 @@ export function ShortcutsHandler() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setActiveTab, setQuickFoodMeal, setQuickWeighOpen, toggleTheme]);
+  }, [setActiveTab, setAiScreenshotOpen, setQuickFoodMeal, setQuickWeighOpen, toggleTheme]);
 
   return (
     <Modal
