@@ -495,6 +495,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     preferences: {
       theme: 'dark',
       locale: 'zh',
+      weightUnit: 'kg',
       showDemoBanner: true,
     },
     favoriteFoodIds: [
@@ -542,6 +543,7 @@ export function createFreshHealthState(profileOverrides?: Partial<UserProfile>):
     preferences: {
       theme: 'dark',
       locale: 'zh',
+      weightUnit: 'kg',
       showDemoBanner: false,
     },
     favoriteFoodIds: ['boiled-egg', 'chicken-breast-cooked', 'skim-latte', 'brown-quinoa-rice'],

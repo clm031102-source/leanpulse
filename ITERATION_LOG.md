@@ -65,3 +65,9 @@
 - Built **Chinese Dining-Out Survival Guide ("外食避坑红黑榜 & 点单口令")** (`DiningOutGuideModal.tsx`): covers 8 real Chinese dining scenes (火锅、麻辣烫、咖啡奶茶、快餐、烧烤、便利店、川湘菜、广式茶餐厅) with Green Orders, Red Traps, Ordering Scripts, and 1-click meal estimation logging.
 - Polished `QuickFoodModal` mobile sticky footer to fully opaque surface with top elevation shadow so underlying preview content never bleeds through.
 - Added Vitest tests for `groceryPlanner.ts` (26/26 tests passing).
+
+## Iteration 9 — `v0.9.0` Multi-Unit System (`kg / 斤 / lbs`), Printable PDF Coach Report & Modal Footer Seal (2026-12-01 19:00–19:15)
+- Built canonical-metric **Weight Unit Conversion Engine** (`src/lib/units.ts`) supporting **`kg (公斤)` / `jin (斤)` / `lbs (磅)`** live switching from both the sidebar footer and PlanView, updating Dashboard, Trends KPIs, Weight Ledger, QuickWeighModal inputs/steppers, and Printable Report seamlessly.
+- Built **30-Day Printable / PDF Health & Fat-Loss Coach Report** (`src/components/trends/PrintableReportModal.tsx` + `@media print` A4 stylesheet) for sharing structured BMR/TDEE math, EMA trend velocity, macro compliance, waist delta, and plateau action plans with a coach or nutritionist.
+- Sealed the mobile sticky bottom edge (`sticky -bottom-4`) in `QuickFoodModal` and `GroceryPlannerModal` so zero scrolled text peeks underneath the action bar.
+- Added unit tests for `units.ts` (28/28 tests passing).

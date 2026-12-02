@@ -772,7 +772,7 @@ export function QuickFoodModal() {
               </div>
             </div>
 
-            <div className="sticky bottom-0 z-10 -mx-5 -mb-4 flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 shadow-[0_-8px_20px_-10px_rgba(0,0,0,0.45)]">
+            <div className="sticky -bottom-4 z-10 -mx-5 flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 shadow-[0_-8px_20px_-10px_rgba(0,0,0,0.45)]">
               <Button size="sm" variant="subtle" onClick={() => handleLogLabelResult(false)}>
                 仅记入本餐
               </Button>

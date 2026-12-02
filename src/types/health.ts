@@ -207,6 +207,7 @@ export interface CheckInRecord {
 export interface AppPreferences {
   theme: 'dark' | 'light';
   locale: 'zh' | 'en';
+  weightUnit: 'kg' | 'jin' | 'lbs';
   showDemoBanner: boolean;
 }
 

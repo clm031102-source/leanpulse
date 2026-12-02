@@ -24,6 +24,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { buildRemainingBudgetSuggestions } from '@/lib/smartMealParser';
 import { formatMonthDay } from '@/lib/date';
+import { formatWeightDelta, formatWeightNumber, weightUnitLabel } from '@/lib/units';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   calculateDailyTargetPlan,
@@ -57,6 +58,7 @@ function formatDurationMs(ms: number): string {
 
 export function DashboardView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const weightLogs = useHealthStore((s) => s.weightLogs);
@@ -488,12 +490,12 @@ export function DashboardView() {
                 </div>
                 <div className="mt-1 flex items-baseline gap-2">
                   <span className="text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                    {currentWeightKg.toFixed(1)}
+                    {formatWeightNumber(currentWeightKg, weightUnit, 1)}
                   </span>
-                  <span className="text-xs text-[var(--text-muted)]">kg</span>
+                  <span className="text-xs text-[var(--text-muted)]">{weightUnitLabel(weightUnit)}</span>
                   {latestWeight && (
                     <span className="text-xs tabular-nums text-[var(--text-secondary)]">
-                      实测 {latestWeight.scaleKg.toFixed(1)}
+                      实测 {formatWeightNumber(latestWeight.scaleKg, weightUnit, 1)}
                     </span>
                   )}
                 </div>
@@ -507,7 +509,7 @@ export function DashboardView() {
             <div className="mt-2 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1 font-medium text-emerald-500 tabular-nums">
                 <TrendingDown className="h-3.5 w-3.5" />
-                近7天趋势 {weightDelta7d > 0 ? `+${weightDelta7d}` : weightDelta7d} kg
+                近7天趋势 {formatWeightDelta(weightDelta7d, weightUnit)}
               </span>
               {adaptive.projectedGoalDate && (
                 <button

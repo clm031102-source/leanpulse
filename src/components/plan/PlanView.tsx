@@ -75,6 +75,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function PlanView() {
   const profile = useHealthStore((s) => s.profile);
+  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
+  const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
   const weightLogs = useHealthStore((s) => s.weightLogs);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
@@ -190,7 +192,32 @@ export function PlanView() {
                 个人身体参数与科学计算引擎
               </h1>
             </div>
-            <Badge tone="emerald">实时联动所有图表与预算</Badge>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 rounded-xl bg-slate-500/10 p-1 text-xs">
+                <span className="px-1.5 text-[11px] text-[var(--text-muted)]">体重单位:</span>
+                {(
+                  [
+                    { id: 'kg', label: '公斤 kg' },
+                    { id: 'jin', label: '斤' },
+                    { id: 'lbs', label: '磅 lbs' },
+                  ] as const
+                ).map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setWeightUnit(u.id)}
+                    className={`cursor-pointer whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold transition ${
+                      weightUnit === u.id
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+              <Badge tone="emerald">实时联动</Badge>
+            </div>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

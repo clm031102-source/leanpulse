@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Scale, Sparkles } from 'lucide-react';
 import { Modal, Button } from '@/components/ui/Primitives';
 import { useHealthStore } from '@/store/useHealthStore';
 import { computeWeightTrendSeries } from '@/lib/nutrition';
+import {
+  formatWeight,
+  fromDisplayWeight,
+  toDisplayWeight,
+  weightUnitLabel,
+} from '@/lib/units';
 import type { WeightLogEntry } from '@/types/health';
 
 const MOODS: { id: NonNullable<WeightLogEntry['mood']>; label: string; emoji: string }[] = [
@@ -18,31 +24,44 @@ export function QuickWeighModal() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
   const weightLogs = useHealthStore((s) => s.weightLogs);
   const profile = useHealthStore((s) => s.profile);
+  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const addWeightLog = useHealthStore((s) => s.addWeightLog);
 
   const series = computeWeightTrendSeries(weightLogs);
   const latest = series[series.length - 1];
-  const initialW = latest?.scaleKg ?? profile.startWeightKg;
+  const initialKg = latest?.scaleKg ?? profile.startWeightKg;
 
-  const [weightStr, setWeightStr] = useState(initialW.toFixed(1));
+  const [weightStr, setWeightStr] = useState(toDisplayWeight(initialKg, weightUnit).toFixed(1));
   const [bodyFatStr, setBodyFatStr] = useState(
     profile.bodyFatPct ? profile.bodyFatPct.toFixed(1) : '',
   );
   const [mood, setMood] = useState<NonNullable<WeightLogEntry['mood']>>('calm');
   const [note, setNote] = useState('');
 
-  const parsedWeight = Number(weightStr);
-  const validWeight = Number.isFinite(parsedWeight) && parsedWeight >= 25 && parsedWeight <= 300;
-  const previewTrend =
+  useEffect(() => {
+    if (open) {
+      setWeightStr(toDisplayWeight(initialKg, weightUnit).toFixed(1));
+    }
+  }, [open, weightUnit, initialKg]);
+
+  const parsedDisplay = Number(weightStr);
+  const parsedWeightKg = Number.isFinite(parsedDisplay)
+    ? fromDisplayWeight(parsedDisplay, weightUnit)
+    : NaN;
+  const validWeight =
+    Number.isFinite(parsedWeightKg) && parsedWeightKg >= 25 && parsedWeightKg <= 300;
+  const previewTrendKg =
     validWeight && latest
-      ? Number((latest.trendKg + 0.1 * (parsedWeight - latest.trendKg)).toFixed(2))
+      ? Number((latest.trendKg + 0.1 * (parsedWeightKg - latest.trendKg)).toFixed(2))
       : validWeight
-        ? parsedWeight
+        ? parsedWeightKg
         : null;
 
-  const adjust = (delta: number) => {
-    const base = Number.isFinite(parsedWeight) ? parsedWeight : initialW;
-    setWeightStr(Math.max(30, Math.min(250, base + delta)).toFixed(1));
+  const adjust = (deltaDisplay: number) => {
+    const base = Number.isFinite(parsedDisplay)
+      ? parsedDisplay
+      : toDisplayWeight(initialKg, weightUnit);
+    setWeightStr(Math.max(20, Math.min(600, base + deltaDisplay)).toFixed(1));
   };
 
   const handleSave = () => {
@@ -50,7 +69,7 @@ export function QuickWeighModal() {
     const bf = Number(bodyFatStr);
     addWeightLog({
       date: selectedDate,
-      weightKg: Number(parsedWeight.toFixed(1)),
+      weightKg: Number(parsedWeightKg.toFixed(2)),
       bodyFatPct: Number.isFinite(bf) && bf >= 4 && bf <= 60 ? Number(bf.toFixed(1)) : undefined,
       mood,
       note: note.trim() || undefined,
@@ -90,10 +109,12 @@ export function QuickWeighModal() {
                 step="0.1"
                 value={weightStr}
                 onChange={(e) => setWeightStr(e.target.value)}
-                aria-label="体重（公斤）"
-                className="w-24 bg-transparent text-center text-3xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none"
+                aria-label={`体重（${weightUnitLabel(weightUnit)}）`}
+                className="no-spinner w-24 bg-transparent text-center text-3xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none"
               />
-              <span className="text-sm font-medium text-[var(--text-muted)]">kg</span>
+              <span className="text-sm font-medium text-[var(--text-muted)]">
+                {weightUnitLabel(weightUnit)}
+              </span>
             </div>
             <button
               type="button"
@@ -110,10 +131,11 @@ export function QuickWeighModal() {
               +0.5
             </button>
           </div>
-          {previewTrend !== null && (
+          {previewTrendKg !== null && (
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs text-emerald-600 dark:text-emerald-300">
               <Sparkles className="h-3.5 w-3.5" />
-              记录后平滑趋势体重预计为 <strong className="tabular-nums">{previewTrend.toFixed(2)} kg</strong>
+              记录后平滑趋势体重预计为{' '}
+              <strong className="tabular-nums">{formatWeight(previewTrendKg, weightUnit, 2)}</strong>
             </div>
           )}
         </div>
@@ -140,7 +162,7 @@ export function QuickWeighModal() {
             <div className="lp-surface-2 flex h-[42px] items-center gap-2 rounded-xl px-3.5 text-sm tabular-nums text-[var(--text-secondary)]">
               <Scale className="h-4 w-4 text-cyan-500" />
               {validWeight
-                ? `${(parsedWeight - profile.targetWeightKg).toFixed(1)} kg`
+                ? formatWeight(parsedWeightKg - profile.targetWeightKg, weightUnit, 1)
                 : '--'}
             </div>
           </div>

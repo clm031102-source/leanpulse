@@ -19,6 +19,7 @@ import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { formatDisplayDate, toLocalIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
+import { formatWeight } from '@/lib/units';
 import { cn } from '@/lib/cn';
 
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ElementType }[] = [
@@ -36,6 +37,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
   const shiftSelectedDate = useHealthStore((s) => s.shiftSelectedDate);
   const theme = useHealthStore((s) => s.preferences.theme);
+  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
+  const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
   const showDemoBanner = useHealthStore((s) => s.preferences.showDemoBanner);
   const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
@@ -159,8 +162,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
           </div>
-          <div className="px-1 pt-1 text-[11px] text-[var(--text-muted)]">
-            {profile.name} · 目标 {profile.targetWeightKg.toFixed(1)} kg
+          <div className="flex items-center justify-between px-1 pt-1 text-[11px] text-[var(--text-muted)]">
+            <span>
+              {profile.name} · 目标 {formatWeight(profile.targetWeightKg, weightUnit)}
+            </span>
+            <div className="flex gap-0.5 rounded-md bg-slate-500/10 p-0.5 text-[10px]">
+              {(['kg', 'jin', 'lbs'] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setWeightUnit(u)}
+                  className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold transition ${
+                    weightUnit === u
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {u === 'jin' ? '斤' : u}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </aside>

@@ -42,6 +42,7 @@ interface HealthStore extends HealthDataState {
   setTheme: (theme: AppPreferences['theme']) => void;
   toggleTheme: () => void;
   setLocale: (locale: AppPreferences['locale']) => void;
+  setWeightUnit: (weightUnit: AppPreferences['weightUnit']) => void;
   dismissDemoBanner: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setQuickWeighOpen: (open: boolean) => void;
@@ -130,6 +131,14 @@ export const useHealthStore = create<HealthStore>()(
         })),
       setLocale: (locale) =>
         set((s) => ({ preferences: { ...s.preferences, locale } })),
+      setWeightUnit: (weightUnit) =>
+        set((s) => ({
+          preferences: { ...s.preferences, weightUnit },
+          toast: {
+            id: uid('toast'),
+            message: `已切换体重显示单位为：${weightUnit === 'jin' ? '斤 (500g)' : weightUnit === 'lbs' ? '磅 (lbs)' : '公斤 (kg)'}`,
+          },
+        })),
       dismissDemoBanner: () =>
         set((s) => ({ preferences: { ...s.preferences, showDemoBanner: false } })),
 

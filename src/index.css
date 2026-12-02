@@ -130,3 +130,21 @@ button:focus:not(:focus-visible) {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #leanpulse-print-sheet,
+  #leanpulse-print-sheet * {
+    visibility: visible;
+  }
+  #leanpulse-print-sheet {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

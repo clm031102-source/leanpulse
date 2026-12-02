@@ -4,6 +4,7 @@ import {
   Brain,
   CheckCircle2,
   Compass,
+  FileText,
   History,
   Moon,
   Plus,
@@ -16,6 +17,13 @@ import {
 } from 'lucide-react';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
 import { WhatIfSimulatorCard } from '@/components/trends/WhatIfSimulatorCard';
+import { PrintableReportModal } from '@/components/trends/PrintableReportModal';
+import {
+  formatWeight,
+  formatWeightDelta,
+  formatWeightNumber,
+  weightUnitLabel,
+} from '@/lib/units';
 import type { WeightLogEntry } from '@/types/health';
 import {
   Bar,
@@ -55,6 +63,7 @@ const TOOLTIP_STYLE = {
 
 export function TrendsView() {
   const selectedDate = useHealthStore((s) => s.selectedDate);
+  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const weightLogs = useHealthStore((s) => s.weightLogs);
@@ -70,6 +79,7 @@ export function TrendsView() {
 
   const [rangeDays, setRangeDays] = useState<14 | 30 | 90>(30);
   const [showMeasureForm, setShowMeasureForm] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const latestBm = bodyMeasurements[bodyMeasurements.length - 1];
   const [waist, setWaist] = useState(latestBm?.waistCm ? String(latestBm.waistCm) : '84.0');
   const [hip, setHip] = useState(latestBm?.hipCm ? String(latestBm.hipCm) : '96.0');
@@ -188,8 +198,39 @@ export function TrendsView() {
     setShowMeasureForm(false);
   };
 
+  const currentPlan = useMemo(
+    () => calculateDailyTargetPlan(profile, currentWeight, selectedDate, 0),
+    [profile, currentWeight, selectedDate],
+  );
+
+  const avgStats14d = useMemo(() => {
+    const active = nutrition14d.filter((d) => d.calories > 200);
+    const n = Math.max(1, active.length);
+    return {
+      avgKcal: Math.round(active.reduce((s, d) => s + d.calories, 0) / n),
+      avgProtein: Math.round(active.reduce((s, d) => s + d.protein, 0) / n),
+      proteinHitDays: nutrition14d.filter((d) => d.protein >= d.targetProtein * 0.85).length,
+    };
+  }, [nutrition14d]);
+
   return (
     <div className="space-y-5">
+      {/* Row 0: Analytics Header + PDF Coach Report Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-bold text-[var(--text-primary)]">
+            数据可视化与自适应代谢中心
+          </h1>
+          <p className="text-xs text-[var(--text-secondary)]">
+            以 21 天闭环算法过滤水分噪音，支持随时导出 30 日临床级 PDF 教练报告
+          </p>
+        </div>
+        <Button size="sm" variant="subtle" onClick={() => setReportOpen(true)}>
+          <FileText className="h-3.5 w-3.5 text-emerald-500" />
+          30 日周期报告 (打印 / PDF)
+        </Button>
+      </div>
+
       {/* Row 1: Top KPI Metrics */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
@@ -199,16 +240,20 @@ export function TrendsView() {
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold tabular-nums text-emerald-500">
-              {totalLostKg >= 0 ? `-${totalLostKg.toFixed(1)}` : `+${Math.abs(totalLostKg).toFixed(1)}`}
+              {totalLostKg >= 0
+                ? `-${formatWeightNumber(totalLostKg, weightUnit, 1)}`
+                : `+${formatWeightNumber(Math.abs(totalLostKg), weightUnit, 1)}`}
             </span>
-            <span className="text-xs text-[var(--text-muted)]">kg</span>
+            <span className="text-xs text-[var(--text-muted)]">{weightUnitLabel(weightUnit)}</span>
           </div>
           <div className="mt-2">
             <ProgressBar value={goalProgressPct} max={100} heightClass="h-1.5" />
           </div>
           <div className="mt-1.5 text-[11px] tabular-nums text-[var(--text-muted)]">
-            完成度 {goalProgressPct}% · 距 {profile.targetWeightKg}kg 还差{' '}
-            <span className="whitespace-nowrap">{Math.max(0, currentWeight - profile.targetWeightKg).toFixed(1)}kg</span>
+            完成度 {goalProgressPct}% · 距 {formatWeight(profile.targetWeightKg, weightUnit, 1)} 还差{' '}
+            <span className="whitespace-nowrap">
+              {formatWeight(Math.max(0, currentWeight - profile.targetWeightKg), weightUnit, 1)}
+            </span>
           </div>
         </Card>
 
@@ -761,10 +806,10 @@ export function TrendsView() {
                         {row.date}
                       </td>
                       <td className="py-2.5 pr-3 font-semibold tabular-nums text-[var(--text-primary)]">
-                        {row.scaleKg.toFixed(1)} kg
+                        {formatWeight(row.scaleKg, weightUnit, 1)}
                       </td>
                       <td className="py-2.5 pr-3 font-semibold tabular-nums text-cyan-500">
-                        {row.trendKg.toFixed(2)} kg
+                        {formatWeight(row.trendKg, weightUnit, 2)}
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">
                         <span
@@ -776,7 +821,7 @@ export function TrendsView() {
                                 : 'text-[var(--text-secondary)]'
                           }
                         >
-                          {noise > 0 ? `+${noise.toFixed(2)}` : noise.toFixed(2)} kg
+                          {formatWeightDelta(noise, weightUnit, 2)}
                         </span>
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums text-[var(--text-secondary)]">
@@ -814,6 +859,26 @@ export function TrendsView() {
           </table>
         </div>
       </Card>
+
+      <PrintableReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        profile={profile}
+        weightUnit={weightUnit}
+        dateIso={selectedDate}
+        currentWeightKg={currentWeight}
+        totalLostKg={totalLostKg}
+        bmi={bmi.bmi}
+        bmiLabel={bmi.labelZh}
+        adaptive={adaptive}
+        plan={currentPlan}
+        plateau={plateau}
+        avgKcal14d={avgStats14d.avgKcal}
+        avgProtein14d={avgStats14d.avgProtein}
+        proteinHitDays14d={avgStats14d.proteinHitDays}
+        waistStartCm={bodyMeasurements[0]?.waistCm}
+        waistCurrentCm={latestBm?.waistCm}
+      />
     </div>
   );
 }
