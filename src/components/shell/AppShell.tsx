@@ -316,31 +316,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Day Navigator */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1">
+            <div className="flex max-w-full items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-1 sm:gap-1.5 sm:px-1.5">
               <button
                 onClick={() => shiftSelectedDate(-1)}
                 aria-label={tr(locale, '前一天', 'Previous day')}
-                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+                className="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="flex items-center gap-1.5 px-2 text-xs font-medium text-[var(--text-primary)] sm:text-sm">
-                <CalendarDays className="h-3.5 w-3.5 text-emerald-500" />
-                <span className="tabular-nums">
+              <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium text-[var(--text-primary)] sm:px-2 sm:text-sm">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                <span className="truncate whitespace-nowrap tabular-nums">
                   {formatDisplayDateLocalized(selectedDate, todayIso, locale)}
                 </span>
               </div>
               <button
                 onClick={() => shiftSelectedDate(1)}
                 aria-label={tr(locale, '后一天', 'Next day')}
-                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+                className="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
               {!isToday && (
                 <button
                   onClick={() => setSelectedDate(todayIso)}
-                  className="ml-1 cursor-pointer rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25"
+                  className="ml-0.5 shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25"
                 >
                   {tr(locale, '回今天', 'Today')}
                 </button>
@@ -348,17 +348,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => setActiveTab('ai')}
-                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95"
+                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95 sm:gap-1.5 sm:px-3"
               >
                 <Camera className="h-3.5 w-3.5" />
                 {tr(locale, 'AI 识图', 'AI Scan')}
               </button>
               <button
                 onClick={() => setQuickWeighOpen(true)}
-                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 md:hidden"
+                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 sm:gap-1.5 sm:px-3 md:hidden"
               >
                 <Scale className="h-3.5 w-3.5 text-cyan-500" />
                 {tr(locale, '称重', 'Weigh')}
@@ -375,7 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => setLocale(isEn ? 'zh' : 'en')}
                 aria-label={tr(locale, '切换语言', 'Toggle Language')}
-                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl px-2 py-2 text-[11px] font-bold text-[var(--text-secondary)] md:hidden"
+                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl px-2 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] sm:py-2 md:hidden"
               >
                 {isEn ? '中' : 'EN'}
               </button>
@@ -387,7 +387,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? tr(locale, `云端已同步 v${cloudSyncRev}（点击立即同步）`, `Synced v${cloudSyncRev}`)
                     : tr(locale, '开启云端加密同步', 'Enable Cloud Sync')
                 }
-                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
               >
                 {cloudSyncStatus === 'syncing' ? (
                   <RefreshCw className="h-4 w-4 animate-spin text-emerald-500" />
@@ -402,7 +402,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setIphoneGuideOpen(true)}
                 aria-label={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
                 title={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
-                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
               >
                 <Download className="h-4 w-4 text-emerald-500" />
                 {updateAvailableTag && (
@@ -412,7 +412,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 onClick={toggleTheme}
                 aria-label={tr(locale, '切换主题', 'Toggle theme')}
-                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>

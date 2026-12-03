@@ -18,6 +18,7 @@ import { GroceryPlannerModal } from '@/components/diary/GroceryPlannerModal';
 import { DiningOutGuideModal } from '@/components/diary/DiningOutGuideModal';
 import { CustomFoodLibraryCard } from '@/components/diary/CustomFoodLibraryCard';
 import { FastingHistoryCard } from '@/components/diary/FastingHistoryCard';
+import { WeekAdherenceRibbon } from '@/components/shell/WeekAdherenceRibbon';
 import { useHealthStore } from '@/store/useHealthStore';
 import { tr } from '@/lib/i18n';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
@@ -144,6 +145,9 @@ export function DiaryView() {
 
   return (
     <div className="space-y-5">
+      {/* Interactive 7-Day Adherence & Quick-Jump Calendar Ribbon */}
+      <WeekAdherenceRibbon />
+
       {/* Top Daily Summary Strip */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-4">

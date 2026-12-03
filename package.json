@@ -1,7 +1,7 @@
 {
   "name": "leanpulse",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.5",
   "description": "LeanPulse (轻律) — 科学减脂与健康坚持可视化系统",
   "type": "module",
   "scripts": {

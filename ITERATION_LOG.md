@@ -183,3 +183,13 @@
   - Enter one shared sync passphrase on Windows `.exe`, Android `.apk`, iPhone, Web, or CLI (`scripts/sync-cli.mjs`) to sync across all devices automatically on startup, tab focus, online restore, 45s lightweight `?sinceRev=` polling, and 1.8s debounced writes.
   - Built-in Demo-Data Guard prevents fresh devices (`showDemoBanner: true`) from overwriting or polluting real cloud vaults; deletion tombstones (`deletedIds`) propagate deletions cleanly across devices without zombie reappearance.
 - **Automated Test Suite (`73 / 73` passing across 22 test files)**: Added `src/lib/__tests__/cloudSync.test.ts` covering key derivation, demo-data guard, union merge + tombstones, API-key stripping, and `409 Conflict` auto-merge retry.
+
+## Iteration 23 (`v2.0.5`) — Interactive 7-Day Adherence Quick-Jump Ribbon & Security Hardening Audit
+- **Interactive 7-Day Adherence & Quick-Jump Calendar Ribbon (`src/lib/weekRibbon.ts`, `src/components/shell/WeekAdherenceRibbon.tsx`)**:
+  - Added a compact 7-day rolling calendar ribbon to both `DashboardView` and `DiaryView`, rendering color-coded adherence dots for **Calories (Emerald/Amber)**, **Protein (Cyan/Amber)**, and **Hydration (Sky)** per day, live `X/7` compliance & perfect-day summary pills, 1-click historical day switching, and a 1-tap `回今日 / Today` jump button.
+  - Dynamically shifts its 7-day window whenever browsing historical dates older than 6 days so the active date always stays highlighted and centered.
+- **Security, Privacy & Dependency Hardening Audit (`electron/main.cjs`)**:
+  - Verified zero leaked secrets/API keys/keystores in git history & `0` production dependency vulnerabilities via `npm audit --omit=dev`.
+  - Hardened Electron's local loopback asset server (`electron/main.cjs`) with `try/catch` URI decoding (`400` on malformed paths), strict `DIST_DIR + path.sep` path-traversal containment, `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer` headers, and a `will-navigate` origin guard.
+- **Automated Test Suite (`76 / 76` passing across 23 test files)**: Added `src/lib/__tests__/weekRibbon.test.ts` covering rolling window dot calculations, historical window shifting, and water-only day edge cases.
+- **320px Mobile Topbar Responsive Polish (`src/components/shell/AppShell.tsx`)**: Added `flex-wrap` and tighter small-screen padding on mobile topbar date navigator & 6-button action strip so nothing clips even at `320×568` when viewing past dates.

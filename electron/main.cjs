@@ -40,13 +40,23 @@ const MIME_TYPES = {
 function startLocalAssetServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
-      let relPath = decodeURIComponent(reqUrl.pathname).replace(/^\/+/, '');
-      if (!relPath) relPath = 'index.html';
+      let relPath = 'index.html';
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        relPath = decodeURIComponent(reqUrl.pathname).replace(/^\/+/, '') || 'index.html';
+      } catch {
+        res.writeHead(400, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end('Bad Request');
+        return;
+      }
 
       const resolved = path.resolve(DIST_DIR, relPath);
+      const isInsideDist = resolved === DIST_DIR || resolved.startsWith(DIST_DIR + path.sep);
       const safePath =
-        resolved.startsWith(DIST_DIR) &&
+        isInsideDist &&
         fs.existsSync(resolved) &&
         fs.statSync(resolved).isFile()
           ? resolved
@@ -56,6 +66,9 @@ function startLocalAssetServer() {
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
         'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
       });
       fs.createReadStream(safePath).pipe(res);
     });
@@ -114,6 +127,8 @@ async function createMainWindow() {
     },
   });
 
+  const localOrigin = `http://127.0.0.1:${started.port}`;
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//i.test(url)) {
       void shell.openExternal(url);
@@ -121,7 +136,16 @@ async function createMainWindow() {
     return { action: 'deny' };
   });
 
-  await win.loadURL(`http://127.0.0.1:${started.port}/`);
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (!targetUrl.startsWith(localOrigin)) {
+      event.preventDefault();
+      if (/^https:\/\//i.test(targetUrl)) {
+        void shell.openExternal(targetUrl);
+      }
+    }
+  });
+
+  await win.loadURL(`${localOrigin}/`);
   mainWindow = win;
 }
 
