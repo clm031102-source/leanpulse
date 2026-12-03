@@ -255,9 +255,9 @@ export function PlanView() {
                 {tr(locale, '个人身体参数与科学计算引擎', 'Body Profile & Metabolic Engine')}
               </h1>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 rounded-xl bg-slate-500/10 p-1 text-xs">
-                <span className="px-1.5 text-[11px] text-[var(--text-muted)]">体重单位:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-500/10 p-1 text-xs">
+                <span className="whitespace-nowrap px-1.5 text-[11px] text-[var(--text-muted)]">体重单位:</span>
                 {(
                   [
                     { id: 'kg', label: '公斤 kg' },

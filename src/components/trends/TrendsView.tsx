@@ -309,8 +309,8 @@ export function TrendsView() {
             <span>身体成分概览</span>
             <Scale className="h-4 w-4 text-violet-400" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="whitespace-nowrap text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+          <div className="mt-2 flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+            <span className="whitespace-nowrap text-xl font-extrabold tabular-nums text-[var(--text-primary)] sm:text-2xl">
               BMI {bmi.bmi}
             </span>
             <Badge tone={bmi.bmi < 24 ? 'emerald' : 'amber'}>{bmi.labelZh}</Badge>

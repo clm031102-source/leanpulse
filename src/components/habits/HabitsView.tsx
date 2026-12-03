@@ -328,8 +328,8 @@ export function HabitsView() {
             <span>弹性豁免盾</span>
             <Shield className="h-4 w-4 text-cyan-500" />
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-2xl font-extrabold tabular-nums text-cyan-500">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+            <span className="whitespace-nowrap text-2xl font-extrabold tabular-nums text-cyan-500">
               {streak.availableShields} <span className="text-xs font-normal text-[var(--text-muted)]">枚</span>
             </span>
             {streak.availableShields > 0 && (

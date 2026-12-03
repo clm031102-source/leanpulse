@@ -587,7 +587,7 @@ export function DashboardView() {
       </div>
 
       {/* Row 2: Water Glass + Intermittent Fasting Timer + Steps & Quick Workout */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Water Card with Liquid Fill Visual */}
         <Card className="relative overflow-hidden">
           <div
@@ -921,17 +921,24 @@ export function DashboardView() {
 
           {/* Sleep & Recovery Quick Card */}
           <Card>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Moon className="h-4 w-4 text-indigo-400" />
-                <span className="text-sm font-bold text-[var(--text-primary)]">睡眠与恢复记录</span>
+                <span className="text-sm font-bold text-[var(--text-primary)]">
+                  {tr(locale, '睡眠与恢复记录', 'Sleep & Recovery')}
+                </span>
               </div>
-              <Badge tone="violet">
-                {daySleep ? `${daySleep.hours} 小时` : '未记录'}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                {daySleep?.highSodium && (
+                  <Badge tone="amber">高钠水肿标记</Badge>
+                )}
+                <Badge tone="violet">
+                  {daySleep ? `${daySleep.hours} ${tr(locale, '小时', 'hrs')}` : tr(locale, '未记录', 'Not logged')}
+                </Badge>
+              </div>
             </div>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              睡眠不足 &lt;6.5h 易引起次日储水与饥饿素上升，记录有助于解释体重噪音
+              睡眠不足 &lt;6.5h 或昨夜高钠饮食易导致次日储水，顺手打标可自动喂给平台期水肿诊断
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {[5.5, 6.5, 7.5, 8.0, 8.5].map((hrs) => (
@@ -946,7 +953,7 @@ export function DashboardView() {
                       highSodium: daySleep?.highSodium,
                     })
                   }
-                  className={`flex-1 cursor-pointer rounded-xl py-1.5 text-xs font-semibold tabular-nums transition ${
+                  className={`min-w-[46px] flex-1 cursor-pointer rounded-xl py-1.5 text-xs font-semibold tabular-nums transition ${
                     daySleep?.hours === hrs
                       ? 'bg-indigo-500 text-white'
                       : 'lp-surface-2 text-[var(--text-secondary)] hover:border-indigo-400/50'
@@ -955,6 +962,29 @@ export function DashboardView() {
                   {hrs}h
                 </button>
               ))}
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  upsertSleepLog({
+                    date: selectedDate,
+                    hours: daySleep?.hours ?? 7.5,
+                    quality: daySleep?.quality ?? 4,
+                    highSodium: !daySleep?.highSodium,
+                  })
+                }
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-medium transition ${
+                  daySleep?.highSodium
+                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-500'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:border-amber-500/40'
+                }`}
+              >
+                <span>🍜</span>
+                <span>
+                  {daySleep?.highSodium ? '已标记：昨夜高钠/聚餐（易暂存水分）' : '标记昨夜高钠 / 重口聚餐'}
+                </span>
+              </button>
             </div>
           </Card>
         </div>
@@ -1003,7 +1033,7 @@ export function DashboardView() {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
             {smartMealSuggestions.map((sug) => (
               <div
                 key={sug.id}

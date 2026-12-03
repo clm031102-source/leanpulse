@@ -147,3 +147,14 @@
   - Added 1-tap contextual coaching chips above the chat dock powered by live remaining calories & protein (`点评今日饮食` / `推荐高蛋白晚餐` / `涨秤水肿排查`), plus assistant message timestamps and 1-tap **复制回复** button.
 - **Expanded Bilingual ZH/EN View Headers (`DiaryView`, `TrendsView`, `HabitsView`, `PlanView`)**:
   - Extended `tr(locale, ...)` headings and primary controls across all core views for cohesive ZH/EN switching.
+
+## Iteration 19 (`v1.9.0`) — 1-Tap High-Sodium Sleep Logger, 61 Boundary Unit Tests & 320px/768px Stress-Test Layout Fixes
+- **Sleep & High-Sodium Water-Retention Toggle (`src/components/dashboard/DashboardView.tsx`)**:
+  - Upgraded the Dashboard Sleep & Recovery card with a 1-tap `标记昨夜高钠 / 重口聚餐` water-retention badge toggle directly feeding the `Sleep × Weight` scatter plot and `14d Plateau & Water-Mask` diagnostic engine.
+- **6 Real Responsive Bugs Found & Fixed from 320px (iPhone SE) & 768px (iPad) Full-App Stress Audit**:
+  1. `TrendsView.tsx` (`320px`): Added `flex-wrap` + responsive `text-xl sm:text-2xl` on KPI #4 (`BMI + 超重 badge`) to eliminate right-edge card overflow.
+  2. `AiAssistantView.tsx` (`320px` & `768px`): Added `min-w-0 max-w-full overflow-hidden` on chat bubbles & Action Confirm Card and shifted food-row horizontal breakpoint to `xl:flex-row` so food names never collapse at 768px tablet or clip at 320px mobile.
+  3. `HabitsView.tsx` (`320px`): Added `flex-wrap` + `whitespace-nowrap` on KPI #3 (`弹性豁免盾`) so `3 枚` and `守护昨日` never split awkwardly.
+  4. `PlanView.tsx` (`320px`): Added `flex-wrap` + `whitespace-nowrap` on `体重单位:` pill strip to eliminate vertical character-by-character wrapping.
+  5. `DashboardView.tsx` (`768px`): Promoted the 3-card row (`饮水 / 轻断食 / 步数`) and Smart Meal Recommender grid from `md:grid-cols-3` to `lg:grid-cols-3` so cards have generous breathing room next to the 256px desktop sidebar at 768px.
+- **Expanded Boundary Unit Tests (`61 / 61` passing across 19 files)**: Added extreme calorie safety floor, maintenance/bulk target, empty/single-entry EMA, 0g scaling, and new packaged-food NLP parser tests.

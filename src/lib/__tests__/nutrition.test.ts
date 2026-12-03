@@ -125,4 +125,58 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     );
     expect(streak.currentStreak).toBeGreaterThanOrEqual(14);
   });
+
+  it('enforces safe minimum calorie floors for female (1200) and male (1400) extreme cuts', () => {
+    const demo = createDemoHealthState(today);
+    const femaleExtreme = calculateDailyTargetPlan(
+      { ...demo.profile, gender: 'female', heightCm: 155, weeklyRateKg: -1.0, calorieCyclingEnabled: false },
+      48,
+      today,
+      0,
+    );
+    expect(femaleExtreme.baseCalories).toBeGreaterThanOrEqual(1200);
+    expect(femaleExtreme.targetCalories).toBeGreaterThanOrEqual(1200);
+
+    const maleExtreme = calculateDailyTargetPlan(
+      { ...demo.profile, gender: 'male', heightCm: 162, weeklyRateKg: -1.0, calorieCyclingEnabled: false },
+      56,
+      today,
+      0,
+    );
+    expect(maleExtreme.baseCalories).toBeGreaterThanOrEqual(1400);
+  });
+
+  it('supports maintenance (0 kg/wk) and lean bulk (+0.25 kg/wk) calorie goals cleanly', () => {
+    const demo = createDemoHealthState(today);
+    const maintain = calculateDailyTargetPlan(
+      { ...demo.profile, weeklyRateKg: 0, calorieCyclingEnabled: false, calibratedTdee: 2200 },
+      75,
+      today,
+      0,
+    );
+    expect(maintain.baseCalories).toBe(2200);
+
+    const bulk = calculateDailyTargetPlan(
+      { ...demo.profile, weeklyRateKg: 0.25, calorieCyclingEnabled: false, calibratedTdee: 2200 },
+      75,
+      today,
+      0,
+    );
+    expect(bulk.baseCalories).toBeGreaterThan(2200);
+  });
+
+  it('handles empty and single-entry weight logs safely in EMA trend series', () => {
+    expect(computeWeightTrendSeries([])).toEqual([]);
+    const single = computeWeightTrendSeries([
+      { id: 'w1', date: today, weightKg: 74.2, createdAt: Date.now() },
+    ]);
+    expect(single).toHaveLength(1);
+    expect(single[0].trendKg).toBe(74.2);
+  });
+
+  it('returns zero macros safely when scaling 0 grams', () => {
+    const chicken = BUILTIN_FOODS[0];
+    const zero = scaleFoodMacros(chicken, 0);
+    expect(zero).toEqual({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+  });
 });

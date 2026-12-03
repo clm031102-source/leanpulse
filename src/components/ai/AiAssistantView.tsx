@@ -248,7 +248,7 @@ function ActionConfirmCard({
   };
 
   return (
-    <div className="mt-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/8 p-3.5 text-xs">
+    <div className="mt-3 min-w-0 max-w-full overflow-hidden rounded-2xl border border-emerald-500/35 bg-emerald-500/8 p-2.5 text-xs sm:p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-emerald-500">
           <Sparkles className="h-3.5 w-3.5" />
@@ -273,7 +273,7 @@ function ActionConfirmCard({
             return (
               <div
                 key={idx}
-                className="flex flex-col gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                className="flex min-w-0 flex-col gap-2 rounded-xl bg-[var(--bg-surface)] px-2.5 py-2 sm:px-3 xl:flex-row xl:items-center xl:justify-between"
               >
                 <button
                   type="button"
@@ -936,12 +936,12 @@ export function AiAssistantView() {
                 className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm sm:max-w-[82%] ${
+                  className={`min-w-0 max-w-full overflow-hidden rounded-2xl px-3 py-2.5 text-sm sm:px-4 sm:py-3 sm:max-w-[92%] xl:max-w-[82%] ${
                     msg.role === 'user'
                       ? 'bg-emerald-500/16 text-[var(--text-primary)] border border-emerald-500/30'
                       : msg.isError
                         ? 'border border-orange-500/35 bg-orange-500/10 text-orange-400'
-                        : 'lp-surface-2 text-[var(--text-primary)]'
+                        : 'lp-surface-2 w-full sm:w-auto text-[var(--text-primary)]'
                   }`}
                 >
                   {/* Numbered Image Badges / Thumbnails */}

@@ -32,4 +32,16 @@ describe('smartMealParser (Chinese NLP quick-log & remaining budget recommender)
     expect(heartySugs).toHaveLength(3);
     expect(heartySugs[0].totalProtein).toBeGreaterThanOrEqual(30);
   });
+
+  it('gracefully ignores empty or unrecognized prose without crashing', () => {
+    expect(parseNaturalMealText('', BUILTIN_FOODS)).toEqual([]);
+    expect(parseNaturalMealText('   ', BUILTIN_FOODS)).toEqual([]);
+    expect(parseNaturalMealText('喝了一口西北风', BUILTIN_FOODS)).toEqual([]);
+  });
+
+  it('parses newly added packaged Chinese fitness foods (ciabatta, buckwheat noodles, chicken meatballs)', () => {
+    const parsed = parseNaturalMealText('2个全麦中式恰巴塔面包 + 1袋鸡胸肉丸', BUILTIN_FOODS);
+    expect(parsed.length).toBeGreaterThanOrEqual(2);
+    expect(parsed.every((p) => p.macros.calories > 0 && p.grams > 0)).toBe(true);
+  });
 });
