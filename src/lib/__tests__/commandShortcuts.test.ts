@@ -88,4 +88,24 @@ describe('commandShortcuts engine', () => {
     expect(stats.customizedCount).toBe(1);
     expect(stats.totalAffected).toBe(2);
   });
+
+  it('clamps extreme exercise and food bounds and falls back cleanly on unknown categories', () => {
+    const clampedExercise = sanitizeCustomCommandDraft({
+      kind: 'log-exercise',
+      label: '',
+      hint: '',
+      exerciseName: '高强度燃脂',
+      durationMin: 999,
+      caloriesBurned: -50,
+      exerciseCategory: 'walking',
+    });
+    expect(clampedExercise.durationMin).toBe(360);
+    expect(clampedExercise.caloriesBurned).toBe(1);
+    expect(clampedExercise.exerciseCategory).toBe('walking');
+    expect(clampedExercise.label).toBe('高强度燃脂');
+
+    const emptyConfig = normalizeCommandPaletteConfig(undefined);
+    expect(emptyConfig.customCommands).toEqual([]);
+    expect(countModifiedBuiltins(emptyConfig).totalAffected).toBe(0);
+  });
 });

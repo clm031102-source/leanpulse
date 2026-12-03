@@ -193,3 +193,12 @@
   - Hardened Electron's local loopback asset server (`electron/main.cjs`) with `try/catch` URI decoding (`400` on malformed paths), strict `DIST_DIR + path.sep` path-traversal containment, `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer` headers, and a `will-navigate` origin guard.
 - **Automated Test Suite (`76 / 76` passing across 23 test files)**: Added `src/lib/__tests__/weekRibbon.test.ts` covering rolling window dot calculations, historical window shifting, and water-only day edge cases.
 - **320px Mobile Topbar Responsive Polish (`src/components/shell/AppShell.tsx`)**: Added `flex-wrap` and tighter small-screen padding on mobile topbar date navigator & 6-button action strip so nothing clips even at `320×568` when viewing past dates.
+
+## Iteration 24 (`v2.1.0`) — 48-Hour Grand Finale Release, Day-Step Hotkeys (`[` / `]` / `H`), 80 Unit Tests & Live Production Audit
+- **Keyboard Day Navigation Polish (`src/components/modals/ShortcutsHandler.tsx`)**:
+  - Added `[` (previous day), `]` (next day), and `H` (jump straight back to Today) desktop hotkeys paired cleanly with the 7-Day Adherence Quick-Jump Ribbon, and documented them inside the `?` bilingual Keyboard Shortcuts Guide.
+- **Expanded Automated Test Suite (`80 / 80` passing across 23 test files)**:
+  - Added boundary & integration tests across `weekRibbon.test.ts` (exercise calorie bonus & future-date anchor), `commandShortcuts.test.ts` (extreme duration/burn bounds & null config handling), and `useHealthStore.test.ts` (date shifting, weight unit/theme/locale toggles, high-sodium sleep flags, and streak freeze activation).
+- **Flagship Documentation & 4-Platform Production Verification**:
+  - Refreshed `README.md` to `v2.1.0` covering all 24 iterations, all 4 build pipelines (`Web/PWA`, `Windows Portable .exe`, `Signed Android .apk`, `Native iOS .ipa`), E2EE Multi-Device Cloud Sync, customizable `Ctrl+K` Command Palette CRUD, 7-Day Adherence Ribbon, DeepSeek multi-photo AI coach, and 80 unit tests.
+  - Verified live GitHub Pages production deployment (`https://clm031102-source.github.io/leanpulse/`) across Dark/Light themes, ZH/EN locales, and `1440px / 390px / 320px` viewports with `0` console errors and `0` failed requests.

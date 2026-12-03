@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { Modal } from '@/components/ui/Primitives';
 import { useHealthStore } from '@/store/useHealthStore';
+import { toLocalIsoDate } from '@/lib/date';
 import { isEnglishLocale, tr } from '@/lib/i18n';
 
 export function ShortcutsHandler() {
@@ -10,6 +11,8 @@ export function ShortcutsHandler() {
   const isEn = isEnglishLocale(locale);
   const setLocale = useHealthStore((s) => s.setLocale);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
+  const shiftSelectedDate = useHealthStore((s) => s.shiftSelectedDate);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
@@ -20,7 +23,7 @@ export function ShortcutsHandler() {
   const shortcuts = [
     {
       keys: ['Ctrl', 'K'],
-      desc: tr(locale, '打开全局快捷命令面板', 'Open global command palette'),
+      desc: tr(locale, '打开全局快捷命令面板（支持自定义增删改）', 'Open customizable command palette'),
     },
     {
       keys: ['A'],
@@ -33,6 +36,14 @@ export function ShortcutsHandler() {
     {
       keys: ['W'],
       desc: tr(locale, '快速记录晨起体重', 'Quick log morning weight'),
+    },
+    {
+      keys: ['[', ']'],
+      desc: tr(locale, '切换前一天 / 后一天（配合 7 日打卡条）', 'Step to previous / next day'),
+    },
+    {
+      keys: ['H'],
+      desc: tr(locale, '一键回到今天', 'Jump straight back to Today'),
     },
     {
       keys: ['1', '–', '6'],
@@ -96,6 +107,15 @@ export function ShortcutsHandler() {
       } else if (e.key.toLowerCase() === 'u') {
         e.preventDefault();
         setIphoneGuideOpen(true);
+      } else if (e.key === '[') {
+        e.preventDefault();
+        shiftSelectedDate(-1);
+      } else if (e.key === ']') {
+        e.preventDefault();
+        shiftSelectedDate(1);
+      } else if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setSelectedDate(toLocalIsoDate());
       } else if (e.key === '1') {
         setActiveTab('dashboard');
       } else if (e.key === '2') {
@@ -122,6 +142,8 @@ export function ShortcutsHandler() {
     setLocale,
     setQuickFoodMeal,
     setQuickWeighOpen,
+    setSelectedDate,
+    shiftSelectedDate,
     toggleTheme,
   ]);
 

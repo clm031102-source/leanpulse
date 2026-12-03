@@ -180,4 +180,40 @@ describe('useHealthStore core workflows', () => {
       useHealthStore.getState().commandPaletteConfig?.builtinOverrides['add-water-350']?.waterMl,
     ).toBe(450);
   });
+
+  it('shifts dates cleanly and toggles weight unit, theme, and locale consistently', () => {
+    const store = useHealthStore.getState();
+    store.setSelectedDate('2026-12-03');
+    store.shiftSelectedDate(-2);
+    expect(useHealthStore.getState().selectedDate).toBe('2026-12-01');
+    store.shiftSelectedDate(1);
+    expect(useHealthStore.getState().selectedDate).toBe('2026-12-02');
+
+    store.setWeightUnit('jin');
+    expect(useHealthStore.getState().preferences.weightUnit).toBe('jin');
+
+    const prevTheme = useHealthStore.getState().preferences.theme;
+    store.toggleTheme();
+    expect(useHealthStore.getState().preferences.theme).not.toBe(prevTheme);
+
+    store.setLocale('en');
+    expect(useHealthStore.getState().preferences.locale).toBe('en');
+  });
+
+  it('persists high-sodium sleep flags and toggles streak freeze shields cleanly', () => {
+    const store = useHealthStore.getState();
+    store.upsertSleepLog({
+      date: '2026-12-03',
+      hours: 6.5,
+      quality: 3,
+      highSodium: true,
+      note: '火锅聚餐',
+    });
+    const sleep = useHealthStore.getState().sleepLogs.find((s) => s.date === '2026-12-03');
+    expect(sleep?.highSodium).toBe(true);
+    expect(sleep?.hours).toBe(6.5);
+
+    store.activateStreakFreeze('2026-12-02');
+    expect(useHealthStore.getState().streakFreezeDates).toContain('2026-12-02');
+  });
 });

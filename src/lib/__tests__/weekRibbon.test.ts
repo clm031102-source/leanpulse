@@ -118,4 +118,41 @@ describe('weekRibbon 7-day adherence calendar engine', () => {
     expect(result.onTargetCalorieDays).toBe(0);
     expect(result.waterHitDays).toBe(1);
   });
+
+  it('expands calorie target with exercise burn and anchors future selected dates cleanly', () => {
+    const fresh = createFreshHealthState({ startWeightKg: 75, targetWeightKg: 68 });
+    const baseRes = buildSevenDayAdherenceWindow({
+      todayIso: '2026-12-03',
+      selectedDate: '2026-12-05',
+      profile: fresh.profile,
+      currentWeightKg: 75,
+      foodLogs: [],
+      waterLogs: [],
+      exerciseLogs: [],
+    });
+    expect(baseRes.windowEnd).toBe('2026-12-05');
+    expect(baseRes.days[6].isSelected).toBe(true);
+
+    const exRes = buildSevenDayAdherenceWindow({
+      todayIso: '2026-12-03',
+      selectedDate: '2026-12-03',
+      profile: fresh.profile,
+      currentWeightKg: 75,
+      foodLogs: [],
+      waterLogs: [],
+      exerciseLogs: [
+        {
+          id: 'ex-1',
+          date: '2026-12-03',
+          name: '慢跑 40 分钟',
+          category: 'cardio',
+          durationMin: 40,
+          met: 8,
+          caloriesBurned: 400,
+          timestamp: 100,
+        },
+      ],
+    });
+    expect(exRes.days[6].calorieTarget).toBeGreaterThan(baseRes.days[4].calorieTarget);
+  });
 });
