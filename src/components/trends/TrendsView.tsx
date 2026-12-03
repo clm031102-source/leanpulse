@@ -494,11 +494,15 @@ export function TrendsView() {
                   axisLine={false}
                 />
                 <YAxis
-                  domain={['dataMin - 1', 'dataMax + 0.8']}
+                  domain={[
+                    (dataMin: number) => Math.floor(dataMin - 1),
+                    (dataMax: number) => Math.ceil(dataMax + 1),
+                  ]}
+                  width={54}
+                  tickFormatter={(v: number) => `${Number(v).toFixed(1)}kg`}
                   tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
-                  unit="kg"
                 />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <ReferenceLine
