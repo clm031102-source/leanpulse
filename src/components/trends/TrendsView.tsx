@@ -16,6 +16,8 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
+import { analyzeMealRhythm } from '@/lib/mealRhythm';
+import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { WhatIfSimulatorCard } from '@/components/trends/WhatIfSimulatorCard';
 import { MealRhythmCard } from '@/components/trends/MealRhythmCard';
 import { BodyCompositionCard } from '@/components/trends/BodyCompositionCard';
@@ -106,6 +108,25 @@ export function TrendsView() {
         referenceDateIso: selectedDate,
       }),
     [profile, weightLogs, foodLogs, sleepLogs, selectedDate],
+  );
+
+  const reportMealRhythm = useMemo(
+    () => analyzeMealRhythm(foodLogs, selectedDate, 14),
+    [foodLogs, selectedDate],
+  );
+
+  const reportBodyComp = useMemo(
+    () =>
+      analyzeBodyCompositionAndDeficit({
+        profile,
+        weightLogs,
+        foodLogs,
+        exerciseLogs,
+        referenceDateIso: selectedDate,
+        windowDays: 30,
+        weightUnit,
+      }),
+    [profile, weightLogs, foodLogs, exerciseLogs, selectedDate, weightUnit],
   );
 
   const MOOD_CYCLE: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
@@ -948,6 +969,8 @@ export function TrendsView() {
         proteinHitDays14d={avgStats14d.proteinHitDays}
         waistStartCm={bodyMeasurements[0]?.waistCm}
         waistCurrentCm={latestBm?.waistCm}
+        mealRhythm={reportMealRhythm}
+        bodyComp={reportBodyComp}
       />
     </div>
   );

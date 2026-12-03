@@ -158,3 +158,10 @@
   4. `PlanView.tsx` (`320px`): Added `flex-wrap` + `whitespace-nowrap` on `体重单位:` pill strip to eliminate vertical character-by-character wrapping.
   5. `DashboardView.tsx` (`768px`): Promoted the 3-card row (`饮水 / 轻断食 / 步数`) and Smart Meal Recommender grid from `md:grid-cols-3` to `lg:grid-cols-3` so cards have generous breathing room next to the 256px desktop sidebar at 768px.
 - **Expanded Boundary Unit Tests (`61 / 61` passing across 19 files)**: Added extreme calorie safety floor, maintenance/bulk target, empty/single-entry EMA, 0g scaling, and new packaged-food NLP parser tests.
+
+## Iteration 20 (`v1.9.5`) — Stepping-Stone Fat-Loss Milestones & Enriched 30-Day Clinical PDF Coach Report
+- **Stepping-Stone Fat-Loss Milestones (`src/lib/milestones.ts`, `src/lib/__tests__/milestones.test.ts`, `src/components/dashboard/MilestoneStepperCard.tsx`)**:
+  - Automatically breaks long fat-loss journeys into winnable mini-milestones (every 1–5 kg dynamically scaled to <=6 visual nodes) with live completion checkmarks, countdown to the next mini-checkpoint, estimated days ETA, `kg / 斤 / lbs` multi-unit sync, and bilingual ZH/EN copy right on `DashboardView`.
+- **Enriched 30-Day Clinical PDF Coach Report (`src/components/trends/PrintableReportModal.tsx`, `src/components/trends/TrendsView.tsx`)**:
+  - Added two clinical summary cards inside the `@media print` A4 PDF sheet: **30 日热缺口与保肌体成分** (cumulative kcal deficit, theoretical fat burn, lean/fat mass deltas, quality badge) and **近 14 日三餐节奏与蛋白脉冲** (meal calorie share breakdown, daily ≥25g protein pulse meals, late-night share).
+- **Automated Test Suite (`65 / 65` passing across 20 test files)**.

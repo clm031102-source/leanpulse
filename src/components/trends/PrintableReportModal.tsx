@@ -2,6 +2,8 @@ import { Printer, Sparkles } from 'lucide-react';
 import { Button, Modal } from '@/components/ui/Primitives';
 import type { AdaptiveTdeeReport, DailyTargetPlan } from '@/lib/nutrition';
 import type { PlateauDiagnosis } from '@/lib/plateauEngine';
+import type { MealRhythmAnalysis } from '@/lib/mealRhythm';
+import type { BodyCompositionSummary } from '@/lib/bodyComposition';
 import type { UserProfile } from '@/types/health';
 import { formatWeight, formatWeightDelta, type WeightUnit } from '@/lib/units';
 
@@ -23,6 +25,8 @@ export function PrintableReportModal({
   proteinHitDays14d,
   waistStartCm,
   waistCurrentCm,
+  mealRhythm,
+  bodyComp,
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,6 +45,8 @@ export function PrintableReportModal({
   proteinHitDays14d: number;
   waistStartCm?: number;
   waistCurrentCm?: number;
+  mealRhythm?: MealRhythmAnalysis;
+  bodyComp?: BodyCompositionSummary;
 }) {
   const handlePrint = () => {
     window.print();
@@ -148,6 +154,49 @@ export function PrintableReportModal({
                 {adaptive.projectedGoalDate ? `，按当前趋势预计 ${adaptive.projectedGoalDate} 达标。` : '。'}
               </div>
             </div>
+
+            {(bodyComp || mealRhythm) && (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {bodyComp && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                    <div className="font-bold text-slate-800">30 日热缺口与保肌体成分</div>
+                    <div className="mt-1 space-y-0.5 text-[11px] tabular-nums text-slate-700">
+                      <div>
+                        累计热缺口：
+                        <strong>
+                          {bodyComp.cumulativeDeficitKcal >= 0 ? '-' : '+'}
+                          {Math.abs(bodyComp.cumulativeDeficitKcal).toLocaleString()} kcal
+                        </strong>
+                        （理论纯脂 {formatWeightDelta(-bodyComp.theoreticalFatLossKg, weightUnit, 2)}）
+                      </div>
+                      <div>
+                        瘦体重：{bodyComp.latestLeanKg !== null ? formatWeight(bodyComp.latestLeanKg, weightUnit, 1) : '--'}
+                        {bodyComp.leanDeltaKg !== null ? ` (${formatWeightDelta(bodyComp.leanDeltaKg, weightUnit, 2)})` : ''}
+                        {' · '}脂肪：{bodyComp.latestFatKg !== null ? formatWeight(bodyComp.latestFatKg, weightUnit, 1) : '--'}
+                      </div>
+                      <div className="font-medium text-emerald-700">{bodyComp.qualityBadgeZh}</div>
+                    </div>
+                  </div>
+                )}
+
+                {mealRhythm && mealRhythm.loggedDays > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                    <div className="font-bold text-slate-800">近 14 日三餐节奏与蛋白脉冲</div>
+                    <div className="mt-1 space-y-0.5 text-[11px] tabular-nums text-slate-700">
+                      <div>
+                        餐次占比：
+                        {mealRhythm.slots.map((s) => `${s.labelZh}${s.calorieSharePct}%`).join(' · ')}
+                      </div>
+                      <div>
+                        日均 ≥25g 保肌蛋白餐：<strong>{mealRhythm.avgProteinPulseMeals} 餐</strong> · 晚间占比{' '}
+                        <strong>{mealRhythm.lateLoadPct}%</strong>
+                      </div>
+                      <div className="font-medium text-cyan-700">{mealRhythm.verdictTitle}</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
               <div className="flex items-center gap-1.5 font-bold text-emerald-900">

@@ -42,6 +42,7 @@ import { EXERCISE_PRESETS } from '@/data/exercisePresets';
 import type { MealType } from '@/types/health';
 import { Badge, Button, Card, ConcentricRings, ProgressBar } from '@/components/ui/Primitives';
 import { QuickStartChecklistCard } from '@/components/dashboard/QuickStartChecklistCard';
+import { MilestoneStepperCard } from '@/components/dashboard/MilestoneStepperCard';
 
 const MEAL_META: { id: MealType; title: string; subtitle: string; iconBg: string }[] = [
   { id: 'breakfast', title: '早餐', subtitle: '稳血糖开启代谢', iconBg: 'bg-amber-500/15 text-amber-500' },
@@ -585,6 +586,17 @@ export function DashboardView() {
           </Card>
         </div>
       </div>
+
+      {/* Row 1.5: Stepping-Stone Fat-Loss Milestones */}
+      <MilestoneStepperCard
+        startWeightKg={profile.startWeightKg}
+        currentWeightKg={currentWeightKg}
+        targetWeightKg={profile.targetWeightKg}
+        weeklyRateKg={adaptive.weeklyRateKg ?? profile.weeklyRateKg}
+        weightUnit={weightUnit}
+        locale={locale}
+        onOpenTrends={() => setActiveTab('trends')}
+      />
 
       {/* Row 2: Water Glass + Intermittent Fasting Timer + Steps & Quick Workout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
