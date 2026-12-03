@@ -471,10 +471,13 @@ export function CommandPalette() {
 
   const openEditCustomForm = (cmd: CustomPaletteCommand) => {
     setFormError('');
+    const isAutoHint =
+      cmd.hint === buildAutoHintForCustomCommand(cmd, false) ||
+      cmd.hint === buildAutoHintForCustomCommand(cmd, true);
     setDraft({
       kind: cmd.kind,
       label: cmd.label,
-      hint: cmd.hint,
+      hint: isAutoHint ? '' : cmd.hint,
       tag: cmd.tag ?? '',
       mealType: cmd.mealType ?? 'lunch',
       foodName: cmd.foodName ?? cmd.label,
