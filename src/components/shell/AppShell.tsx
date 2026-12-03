@@ -6,12 +6,14 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Cloud,
   Command,
   Download,
   Flame,
   LayoutDashboard,
   Moon,
   Plus,
+  RefreshCw,
   Scale,
   SlidersHorizontal,
   Sparkles,
@@ -62,6 +64,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
+  const cloudSyncEnabled = useHealthStore((s) => s.cloudSyncEnabled);
+  const cloudSyncStatus = useHealthStore((s) => s.cloudSyncStatus);
+  const cloudSyncRev = useHealthStore((s) => s.cloudSyncRev);
+  const triggerCloudSyncNow = useHealthStore((s) => s.triggerCloudSyncNow);
   const [updateAvailableTag, setUpdateAvailableTag] = useState<string | null>(null);
 
   useEffect(() => {
@@ -190,6 +196,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Scale className="h-3.5 w-3.5 text-cyan-500" />
               {tr(locale, '记体重', 'Weigh In')}
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => (cloudSyncEnabled ? triggerCloudSyncNow() : setActiveTab('plan'))}
+              title={
+                cloudSyncEnabled
+                  ? tr(locale, `点击立即双向同步 (当前 v${cloudSyncRev})`, `Sync now (v${cloudSyncRev})`)
+                  : tr(locale, '配置端到端加密云同步口令', 'Set up E2EE Cloud Sync')
+              }
+              className={cn(
+                'lp-surface-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition',
+                cloudSyncEnabled
+                  ? cloudSyncStatus === 'error'
+                    ? 'border-amber-500/40 text-amber-500'
+                    : 'border-emerald-500/35 text-emerald-600 dark:text-emerald-300'
+                  : 'text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-[var(--text-primary)]',
+              )}
+            >
+              {cloudSyncStatus === 'syncing' ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-500" />
+              ) : (
+                <Cloud className="h-3.5 w-3.5 text-emerald-500" />
+              )}
+              <span>
+                {cloudSyncEnabled
+                  ? cloudSyncStatus === 'syncing'
+                    ? tr(locale, '云端同步中...', 'Syncing...')
+                    : cloudSyncStatus === 'error'
+                      ? tr(locale, '云同步异常 · 点此重试', 'Sync Error · Retry')
+                      : tr(locale, `云端已同步 · v${cloudSyncRev}`, `Cloud Synced · v${cloudSyncRev}`)
+                  : tr(locale, '开启加密云同步', 'Enable Cloud Sync')}
+              </span>
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -341,6 +380,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {isEn ? '中' : 'EN'}
               </button>
               <button
+                onClick={() => (cloudSyncEnabled ? triggerCloudSyncNow() : setActiveTab('plan'))}
+                aria-label={tr(locale, '云端加密同步', 'Cloud Sync')}
+                title={
+                  cloudSyncEnabled
+                    ? tr(locale, `云端已同步 v${cloudSyncRev}（点击立即同步）`, `Synced v${cloudSyncRev}`)
+                    : tr(locale, '开启云端加密同步', 'Enable Cloud Sync')
+                }
+                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] md:hidden"
+              >
+                {cloudSyncStatus === 'syncing' ? (
+                  <RefreshCw className="h-4 w-4 animate-spin text-emerald-500" />
+                ) : (
+                  <Cloud className={cn('h-4 w-4', cloudSyncEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]')} />
+                )}
+                {cloudSyncEnabled && cloudSyncStatus === 'synced' && (
+                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                )}
+              </button>
+              <button
                 onClick={() => setIphoneGuideOpen(true)}
                 aria-label={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
                 title={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
@@ -380,7 +438,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setActiveTab('plan')}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-2.5 py-1 text-xs font-semibold text-cyan-600 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  {tr(locale, '已有口令？云端同步', 'Cloud Sync')}
+                </button>
                 <button
                   onClick={() => setOnboardingOpen(true)}
                   className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"

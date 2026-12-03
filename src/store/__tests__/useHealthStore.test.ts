@@ -90,4 +90,94 @@ describe('useHealthStore core workflows', () => {
     useHealthStore.getState().toast?.undo?.();
     expect(useHealthStore.getState().fastingSessions.length).toBe(before);
   });
+
+  it('supports adding, editing, reordering, deleting custom commands and hiding/restoring built-ins with undo', () => {
+    const store = useHealthStore.getState();
+
+    // Add 2 custom commands
+    const first = store.addCustomCommand({
+      kind: 'add-water',
+      label: '大水壶 +500ml',
+      hint: '',
+      waterMl: 500,
+    });
+    const second = useHealthStore.getState().addCustomCommand({
+      kind: 'log-food',
+      label: '早餐恰巴塔',
+      hint: '',
+      mealType: 'breakfast',
+      foodName: '全麦恰巴塔',
+      grams: 100,
+      calories: 265,
+      protein: 12,
+      carbs: 44.1,
+      fat: 2.9,
+    });
+
+    expect(useHealthStore.getState().commandPaletteConfig?.customCommands.map((c) => c.id)).toEqual([
+      second.id,
+      first.id,
+    ]);
+
+    // Reorder down
+    useHealthStore.getState().moveCustomCommand(second.id, 'down');
+    expect(useHealthStore.getState().commandPaletteConfig?.customCommands.map((c) => c.id)).toEqual([
+      first.id,
+      second.id,
+    ]);
+
+    // Edit custom command
+    useHealthStore.getState().updateCustomCommand(first.id, {
+      kind: 'add-water',
+      label: '超级大水壶 +750ml',
+      hint: '运动后补水',
+      waterMl: 750,
+    });
+    const edited = useHealthStore
+      .getState()
+      .commandPaletteConfig?.customCommands.find((c) => c.id === first.id);
+    expect(edited?.label).toBe('超级大水壶 +750ml');
+    expect(edited?.waterMl).toBe(750);
+
+    // Delete custom command + undo restore
+    useHealthStore.getState().deleteCustomCommand(first.id);
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.customCommands.some((c) => c.id === first.id),
+    ).toBe(false);
+    useHealthStore.getState().toast?.undo?.();
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.customCommands.some((c) => c.id === first.id),
+    ).toBe(true);
+
+    // Edit & hide built-in command + undo + resetAllBuiltinCommands
+    useHealthStore.getState().updateBuiltinCommand('add-water-350', {
+      label: '我的水杯 +450ml',
+      waterMl: 450,
+    });
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.builtinOverrides['add-water-350']?.waterMl,
+    ).toBe(450);
+
+    useHealthStore.getState().updateBuiltinCommand('ai-screenshot', { hidden: true }, '快速单图识图');
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.builtinOverrides['ai-screenshot']?.hidden,
+    ).toBe(true);
+    useHealthStore.getState().toast?.undo?.();
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.builtinOverrides['ai-screenshot'],
+    ).toBeUndefined();
+
+    // Backup roundtrip preserves custom commands & overrides
+    const backup = useHealthStore.getState().exportJsonBackup();
+    useHealthStore.getState().resetAllBuiltinCommands();
+    expect(
+      Object.keys(useHealthStore.getState().commandPaletteConfig?.builtinOverrides ?? {}),
+    ).toHaveLength(0);
+
+    const restored = useHealthStore.getState().importJsonBackup(backup);
+    expect(restored.ok).toBe(true);
+    expect(
+      useHealthStore.getState().commandPaletteConfig?.builtinOverrides['add-water-350']?.waterMl,
+    ).toBe(450);
+  });
 });

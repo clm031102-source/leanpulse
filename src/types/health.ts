@@ -1,3 +1,5 @@
+import type { CommandPaletteConfig } from '@/lib/commandShortcuts';
+
 export type Gender = 'male' | 'female';
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'athlete';
@@ -230,4 +232,9 @@ export interface HealthDataState {
   streakFreezeDates: string[];
   fastingSessions: FastingSession[];
   checkInHistory: CheckInRecord[];
+  commandPaletteConfig?: CommandPaletteConfig;
+  /** Tombstones for deleted record IDs (id -> deletedAt ms) so cross-device sync propagates deletions cleanly */
+  deletedIds?: Record<string, number>;
+  /** Epoch ms of last local data mutation for cross-device merge resolution */
+  updatedAt?: number;
 }

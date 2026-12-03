@@ -53,6 +53,7 @@ import type {
   WeekdayKey,
 } from '@/types/health';
 import { Badge, Button, Card } from '@/components/ui/Primitives';
+import { CloudSyncCard } from '@/components/plan/CloudSyncCard';
 
 const BMR_OPTIONS: { id: BmrAlgorithm; name: string; desc: string }[] = [
   { id: 'mifflin', name: 'Mifflin-St Jeor', desc: '现代临床研究最推荐的通用标准' },
@@ -497,8 +498,10 @@ export function PlanView() {
           </div>
         </Card>
 
-        {/* Right: Fasting Protocol + Data Sovereignty */}
+        {/* Right: Cloud Sync + Fasting Protocol + Data Sovereignty */}
         <div className="flex flex-col gap-5 lg:col-span-5">
+          <CloudSyncCard />
+
           <Card>
             <div className="flex items-center gap-2">
               <Timer className="h-4 w-4 text-amber-500" />

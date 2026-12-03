@@ -16,13 +16,31 @@ import type {
   WeightLogEntry,
 } from '@/types/health';
 import { createDemoHealthState, createFreshHealthState } from '@/data/demoSeed';
+import {
+  EMPTY_COMMAND_PALETTE_CONFIG,
+  normalizeCommandPaletteConfig,
+  sanitizeCustomCommandDraft,
+  type BuiltinCommandOverride,
+  type CustomPaletteCommand,
+  type CustomPaletteCommandDraft,
+} from '@/lib/commandShortcuts';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { getProtocolHours } from '@/lib/nutrition';
+import type { CloudSyncRuntimeStatus } from '@/lib/cloudSync';
 
 export interface ToastNotice {
   id: string;
   message: string;
   undo?: () => void;
+}
+
+export interface CloudSyncMetaPatch {
+  cloudSyncEnabled?: boolean;
+  cloudSyncStatus?: CloudSyncRuntimeStatus;
+  cloudSyncRev?: number;
+  cloudSyncAt?: string | null;
+  cloudSyncBy?: string | null;
+  cloudSyncError?: string | null;
 }
 
 interface HealthStore extends HealthDataState {
@@ -36,6 +54,14 @@ interface HealthStore extends HealthDataState {
   onboardingOpen: boolean;
   aiScreenshotOpen: boolean;
   iphoneGuideOpen: boolean;
+  cloudSyncEnabled: boolean;
+  cloudSyncStatus: CloudSyncRuntimeStatus;
+  cloudSyncRev: number;
+  cloudSyncAt: string | null;
+  cloudSyncBy: string | null;
+  cloudSyncError: string | null;
+  cloudSyncTriggerTick: number;
+  cloudSyncApplyingRemote: boolean;
 
   // Navigation & UI actions
   setActiveTab: (tab: AppTab) => void;
@@ -98,15 +124,46 @@ interface HealthStore extends HealthDataState {
   logCompletedFast: (durationHours: number, targetHours?: number, endAtMs?: number) => void;
   deleteFastingSession: (id: string) => void;
 
-  // Data management
+  // Command palette custom shortcuts & overrides
+  addCustomCommand: (draft: CustomPaletteCommandDraft) => CustomPaletteCommand;
+  updateCustomCommand: (id: string, draft: CustomPaletteCommandDraft) => void;
+  deleteCustomCommand: (id: string) => void;
+  moveCustomCommand: (id: string, direction: 'up' | 'down') => void;
+  updateBuiltinCommand: (
+    id: string,
+    override: BuiltinCommandOverride,
+    defaultLabel?: string,
+  ) => void;
+  resetBuiltinCommand: (id: string) => void;
+  resetAllBuiltinCommands: () => void;
+
+  // Data management & cloud sync
   loadDemoData: () => void;
   resetToFreshProfile: (overrides?: Partial<UserProfile>) => void;
   importJsonBackup: (raw: string) => { ok: boolean; error?: string };
   exportJsonBackup: () => string;
+  getHealthDataSnapshot: () => HealthDataState;
+  setCloudSyncMeta: (patch: CloudSyncMetaPatch) => void;
+  triggerCloudSyncNow: () => void;
+  applyCloudSyncedState: (
+    nextState: HealthDataState,
+    meta: { rev: number; updatedAt: string | null; updatedBy: string | null; silent?: boolean; message?: string },
+  ) => void;
 }
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function withTombstone(prev: Record<string, number> | undefined, id: string): Record<string, number> {
+  return { ...(prev ?? {}), [id]: Date.now() };
+}
+
+function withoutTombstone(prev: Record<string, number> | undefined, id: string): Record<string, number> {
+  if (!prev || !(id in prev)) return prev ?? {};
+  const copy = { ...prev };
+  delete copy[id];
+  return copy;
 }
 
 const initialSeed = createDemoHealthState();
@@ -124,6 +181,16 @@ export const useHealthStore = create<HealthStore>()(
       onboardingOpen: false,
       aiScreenshotOpen: false,
       iphoneGuideOpen: false,
+      cloudSyncEnabled: false,
+      cloudSyncStatus: 'off',
+      cloudSyncRev: 0,
+      cloudSyncAt: null,
+      cloudSyncBy: null,
+      cloudSyncError: null,
+      cloudSyncTriggerTick: 0,
+      cloudSyncApplyingRemote: false,
+      deletedIds: {},
+      updatedAt: 0,
 
       setActiveTab: (activeTab) => set({ activeTab }),
       setSelectedDate: (selectedDate) => set({ selectedDate }),
@@ -164,7 +231,10 @@ export const useHealthStore = create<HealthStore>()(
       clearToast: () => set({ toast: null }),
 
       updateProfile: (patch) =>
-        set((s) => ({ profile: { ...s.profile, ...patch } })),
+        set((s) => ({
+          profile: { ...s.profile, ...patch },
+          updatedAt: Date.now(),
+        })),
 
       applyAdaptiveCalibration: (calibratedTdee, previousTarget, newTarget) =>
         set((s) => ({
@@ -211,12 +281,16 @@ export const useHealthStore = create<HealthStore>()(
         if (!target) return;
         set((s) => ({
           foodLogs: s.foodLogs.filter((f) => f.id !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
           toast: {
             id: uid('toast'),
             message: `已删除「${target.name}」`,
             undo: () =>
               set((curr) => ({
                 foodLogs: [target, ...curr.foodLogs],
+                deletedIds: withoutTombstone(curr.deletedIds, id),
+                updatedAt: Date.now(),
                 toast: null,
               })),
           },
@@ -290,6 +364,8 @@ export const useHealthStore = create<HealthStore>()(
       deleteMealTemplate: (id) =>
         set((s) => ({
           mealTemplates: s.mealTemplates.filter((t) => t.id !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
         })),
 
       toggleFavoriteFood: (foodId) =>
@@ -323,12 +399,16 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           customFoods: s.customFoods.filter((f) => f.id !== id),
           favoriteFoodIds: s.favoriteFoodIds.filter((fid) => fid !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
           toast: {
             id: uid('toast'),
             message: `已移除「${target.name}」`,
             undo: () =>
               set((curr) => ({
                 customFoods: [target, ...curr.customFoods],
+                deletedIds: withoutTombstone(curr.deletedIds, id),
+                updatedAt: Date.now(),
                 toast: null,
               })),
           },
@@ -367,6 +447,8 @@ export const useHealthStore = create<HealthStore>()(
       deleteWeightLog: (id) =>
         set((s) => ({
           weightLogs: s.weightLogs.filter((w) => w.id !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
         })),
 
       addBodyMeasurement: (entry) =>
@@ -399,7 +481,11 @@ export const useHealthStore = create<HealthStore>()(
           const dayItems = s.waterLogs.filter((w) => w.date === date);
           if (dayItems.length === 0) return s;
           const last = dayItems[dayItems.length - 1];
-          return { waterLogs: s.waterLogs.filter((w) => w.id !== last.id) };
+          return {
+            waterLogs: s.waterLogs.filter((w) => w.id !== last.id),
+            deletedIds: withTombstone(s.deletedIds, last.id),
+            updatedAt: Date.now(),
+          };
         }),
 
       addExerciseLog: (entry) => {
@@ -425,6 +511,8 @@ export const useHealthStore = create<HealthStore>()(
       deleteExerciseLog: (id) =>
         set((s) => ({
           exerciseLogs: s.exerciseLogs.filter((e) => e.id !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
         })),
 
       setStepsForDate: (date, steps) =>
@@ -462,6 +550,8 @@ export const useHealthStore = create<HealthStore>()(
       deleteHabit: (habitId) =>
         set((s) => ({
           habits: s.habits.filter((h) => h.id !== habitId),
+          deletedIds: withTombstone(s.deletedIds, habitId),
+          updatedAt: Date.now(),
         })),
 
       activateStreakFreeze: (date) =>
@@ -534,13 +624,219 @@ export const useHealthStore = create<HealthStore>()(
       deleteFastingSession: (id) =>
         set((s) => ({
           fastingSessions: s.fastingSessions.filter((f) => f.id !== id),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
         })),
+
+      addCustomCommand: (draft) => {
+        const isEn = get().preferences.locale === 'en';
+        const clean = sanitizeCustomCommandDraft(draft, isEn);
+        const created: CustomPaletteCommand = {
+          ...clean,
+          id: uid('cmd'),
+          createdAt: Date.now(),
+        };
+        set((s) => {
+          const prevCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          return {
+            commandPaletteConfig: {
+              ...prevCfg,
+              customCommands: [created, ...prevCfg.customCommands],
+            },
+            toast: {
+              id: uid('toast'),
+              message: isEn
+                ? `Added quick command "${created.label}"`
+                : `已新增快捷指令「${created.label}」`,
+            },
+          };
+        });
+        return created;
+      },
+
+      updateCustomCommand: (id, draft) => {
+        const isEn = get().preferences.locale === 'en';
+        const clean = sanitizeCustomCommandDraft(draft, isEn);
+        set((s) => {
+          const prevCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          return {
+            commandPaletteConfig: {
+              ...prevCfg,
+              customCommands: prevCfg.customCommands.map((cmd) =>
+                cmd.id === id ? { ...cmd, ...clean } : cmd,
+              ),
+            },
+            toast: {
+              id: uid('toast'),
+              message: isEn
+                ? `Updated quick command "${clean.label}"`
+                : `已更新快捷指令「${clean.label}」`,
+            },
+          };
+        });
+      },
+
+      deleteCustomCommand: (id) => {
+        const isEn = get().preferences.locale === 'en';
+        const prevCfg = normalizeCommandPaletteConfig(get().commandPaletteConfig);
+        const idx = prevCfg.customCommands.findIndex((cmd) => cmd.id === id);
+        if (idx < 0) return;
+        const removed = prevCfg.customCommands[idx];
+        set((s) => {
+          const currCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          return {
+            commandPaletteConfig: {
+              ...currCfg,
+              customCommands: currCfg.customCommands.filter((cmd) => cmd.id !== id),
+            },
+            toast: {
+              id: uid('toast'),
+              message: isEn
+                ? `Deleted command "${removed.label}"`
+                : `已删除快捷指令「${removed.label}」`,
+              undo: () =>
+                set((curr) => {
+                  const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
+                  if (cfg.customCommands.some((c) => c.id === removed.id)) {
+                    return { toast: null };
+                  }
+                  const restored = [...cfg.customCommands];
+                  restored.splice(Math.min(idx, restored.length), 0, removed);
+                  return {
+                    commandPaletteConfig: { ...cfg, customCommands: restored },
+                    toast: null,
+                  };
+                }),
+            },
+          };
+        });
+      },
+
+      moveCustomCommand: (id, direction) =>
+        set((s) => {
+          const cfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          const list = [...cfg.customCommands];
+          const idx = list.findIndex((c) => c.id === id);
+          if (idx < 0) return s;
+          const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+          if (targetIdx < 0 || targetIdx >= list.length) return s;
+          const [item] = list.splice(idx, 1);
+          list.splice(targetIdx, 0, item);
+          return {
+            commandPaletteConfig: { ...cfg, customCommands: list },
+          };
+        }),
+
+      updateBuiltinCommand: (id, override, defaultLabel) => {
+        const isEn = get().preferences.locale === 'en';
+        const prevCfg = normalizeCommandPaletteConfig(get().commandPaletteConfig);
+        const prevOverride = prevCfg.builtinOverrides[id];
+        const merged: BuiltinCommandOverride = {
+          ...(prevOverride ?? {}),
+          ...override,
+        };
+        if (typeof merged.label === 'string' && !merged.label.trim()) {
+          delete merged.label;
+        }
+        if (typeof merged.hint === 'string' && !merged.hint.trim()) {
+          delete merged.hint;
+        }
+        if (merged.hidden === false) {
+          delete merged.hidden;
+        }
+        set((s) => {
+          const currCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          const nextOverrides = { ...currCfg.builtinOverrides };
+          if (Object.keys(merged).length === 0) {
+            delete nextOverrides[id];
+          } else {
+            nextOverrides[id] = merged;
+          }
+          const displayName = merged.label || defaultLabel || id;
+          return {
+            commandPaletteConfig: normalizeCommandPaletteConfig({
+              ...currCfg,
+              builtinOverrides: nextOverrides,
+            }),
+            toast: override.hidden
+              ? {
+                  id: uid('toast'),
+                  message: isEn
+                    ? `Removed built-in command "${displayName}"`
+                    : `已移除默认指令「${displayName}」`,
+                  undo: () =>
+                    set((curr) => {
+                      const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
+                      const restored = { ...cfg.builtinOverrides };
+                      if (prevOverride) {
+                        restored[id] = prevOverride;
+                      } else {
+                        delete restored[id];
+                      }
+                      return {
+                        commandPaletteConfig: { ...cfg, builtinOverrides: restored },
+                        toast: null,
+                      };
+                    }),
+                }
+              : {
+                  id: uid('toast'),
+                  message: isEn
+                    ? `Saved changes to "${displayName}"`
+                    : `已保存对「${displayName}」的修改`,
+                },
+          };
+        });
+      },
+
+      resetBuiltinCommand: (id) =>
+        set((s) => {
+          const isEn = s.preferences.locale === 'en';
+          const currCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          const nextOverrides = { ...currCfg.builtinOverrides };
+          delete nextOverrides[id];
+          return {
+            commandPaletteConfig: { ...currCfg, builtinOverrides: nextOverrides },
+            toast: {
+              id: uid('toast'),
+              message: isEn ? 'Restored command to default' : '已恢复该指令默认设置',
+            },
+          };
+        }),
+
+      resetAllBuiltinCommands: () => {
+        const isEn = get().preferences.locale === 'en';
+        const prevCfg = normalizeCommandPaletteConfig(get().commandPaletteConfig);
+        const prevOverrides = { ...prevCfg.builtinOverrides };
+        set((s) => {
+          const currCfg = normalizeCommandPaletteConfig(s.commandPaletteConfig);
+          return {
+            commandPaletteConfig: {
+              ...currCfg,
+              builtinOverrides: {},
+            },
+            toast: {
+              id: uid('toast'),
+              message: isEn ? 'Restored all built-in commands' : '已恢复全部默认快捷指令',
+              undo: () =>
+                set((curr) => {
+                  const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
+                  return {
+                    commandPaletteConfig: { ...cfg, builtinOverrides: prevOverrides },
+                    toast: null,
+                  };
+                }),
+            },
+          };
+        });
+      },
 
       loadDemoData: () => {
         const freshDemo = createDemoHealthState(toLocalIsoDate());
         set((s) => ({
           ...freshDemo,
           preferences: { ...freshDemo.preferences, theme: s.preferences.theme },
+          commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           toast: { id: uid('toast'), message: '已载入 84 天完整减脂示范数据' },
         }));
@@ -551,6 +847,7 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           ...fresh,
           preferences: { ...fresh.preferences, theme: s.preferences.theme, showDemoBanner: false },
+          commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           onboardingOpen: false,
           toast: { id: uid('toast'), message: '已开启你的专属减脂档案，祝稳步达成目标！' },
@@ -566,6 +863,9 @@ export const useHealthStore = create<HealthStore>()(
           set((s) => ({
             ...s,
             ...parsed,
+            commandPaletteConfig: parsed.commandPaletteConfig
+              ? normalizeCommandPaletteConfig(parsed.commandPaletteConfig)
+              : normalizeCommandPaletteConfig(s.commandPaletteConfig),
             preferences: {
               ...s.preferences,
               ...(parsed.preferences ?? {}),
@@ -579,9 +879,9 @@ export const useHealthStore = create<HealthStore>()(
         }
       },
 
-      exportJsonBackup: () => {
+      getHealthDataSnapshot: () => {
         const s = get();
-        const payload: HealthDataState = {
+        return {
           version: s.version,
           profile: s.profile,
           preferences: s.preferences,
@@ -600,8 +900,69 @@ export const useHealthStore = create<HealthStore>()(
           streakFreezeDates: s.streakFreezeDates,
           fastingSessions: s.fastingSessions,
           checkInHistory: s.checkInHistory,
+          commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
+          deletedIds: s.deletedIds ?? {},
+          updatedAt: s.updatedAt ?? 0,
         };
-        return JSON.stringify(payload, null, 2);
+      },
+
+      exportJsonBackup: () => {
+        return JSON.stringify(get().getHealthDataSnapshot(), null, 2);
+      },
+
+      setCloudSyncMeta: (patch) => set((s) => ({ ...s, ...patch })),
+
+      triggerCloudSyncNow: () =>
+        set((s) => ({ cloudSyncTriggerTick: s.cloudSyncTriggerTick + 1 })),
+
+      applyCloudSyncedState: (nextState, meta) => {
+        set((s) => ({
+          ...s,
+          version: nextState.version ?? s.version,
+          profile: nextState.profile,
+          preferences: {
+            ...s.preferences,
+            ...(nextState.preferences ?? {}),
+            theme: s.preferences.theme,
+            locale: s.preferences.locale,
+            weightUnit: s.preferences.weightUnit,
+            showDemoBanner: false,
+          },
+          favoriteFoodIds: nextState.favoriteFoodIds ?? s.favoriteFoodIds,
+          customFoods: nextState.customFoods ?? [],
+          mealTemplates: nextState.mealTemplates ?? [],
+          foodLogs: nextState.foodLogs ?? [],
+          weightLogs: nextState.weightLogs ?? [],
+          bodyMeasurements: nextState.bodyMeasurements ?? [],
+          waterLogs: nextState.waterLogs ?? [],
+          exerciseLogs: nextState.exerciseLogs ?? [],
+          sleepLogs: nextState.sleepLogs ?? [],
+          dailySteps: nextState.dailySteps ?? {},
+          habits: nextState.habits ?? s.habits,
+          habitCheckIns: nextState.habitCheckIns ?? {},
+          streakFreezeDates: nextState.streakFreezeDates ?? [],
+          fastingSessions: nextState.fastingSessions ?? [],
+          checkInHistory: nextState.checkInHistory ?? [],
+          commandPaletteConfig: nextState.commandPaletteConfig
+            ? normalizeCommandPaletteConfig(nextState.commandPaletteConfig)
+            : normalizeCommandPaletteConfig(s.commandPaletteConfig),
+          deletedIds: nextState.deletedIds ?? {},
+          updatedAt: nextState.updatedAt ?? Date.now(),
+          cloudSyncRev: meta.rev,
+          cloudSyncAt: meta.updatedAt,
+          cloudSyncBy: meta.updatedBy,
+          cloudSyncStatus: 'synced',
+          cloudSyncError: null,
+          cloudSyncApplyingRemote: true,
+          toast:
+            meta.silent || !meta.message
+              ? s.toast
+              : { id: uid('toast'), message: meta.message },
+        }));
+        // Release remote-apply guard on next microtask so subsequent user edits trigger push
+        queueMicrotask(() => {
+          set({ cloudSyncApplyingRemote: false });
+        });
       },
     }),
     {
@@ -625,6 +986,9 @@ export const useHealthStore = create<HealthStore>()(
         streakFreezeDates: s.streakFreezeDates,
         fastingSessions: s.fastingSessions,
         checkInHistory: s.checkInHistory,
+        commandPaletteConfig: s.commandPaletteConfig ?? EMPTY_COMMAND_PALETTE_CONFIG,
+        deletedIds: s.deletedIds ?? {},
+        updatedAt: s.updatedAt ?? 0,
       }),
     },
   ),

@@ -165,3 +165,21 @@
 - **Enriched 30-Day Clinical PDF Coach Report (`src/components/trends/PrintableReportModal.tsx`, `src/components/trends/TrendsView.tsx`)**:
   - Added two clinical summary cards inside the `@media print` A4 PDF sheet: **30 日热缺口与保肌体成分** (cumulative kcal deficit, theoretical fat burn, lean/fat mass deltas, quality badge) and **近 14 日三餐节奏与蛋白脉冲** (meal calorie share breakdown, daily ≥25g protein pulse meals, late-night share).
 - **Automated Test Suite (`65 / 65` passing across 20 test files)**.
+
+## Iteration 21 (`v1.9.6`) — Customizable `Ctrl+K` Command Palette (Full Add / Edit / Delete / Reorder & Restore Defaults)
+- **Command Shortcuts Engine & Persistent Store CRUD (`src/lib/commandShortcuts.ts`, `src/store/useHealthStore.ts`, `src/types/health.ts`)**:
+  - Added full local-first persistence (`commandPaletteConfig`) mirrored to `IndexedDB` and included in JSON / AES-256-GCM backups, preserved cleanly across demo/fresh resets.
+  - Added 5 practical custom 1-tap command action types: **快捷记饮食** (with optional 1-click fill from personal Custom Food Library), **快捷补水 (ml)**, **快捷加步数**, **快捷记运动**, and **页面/弹窗跳转**, plus searchable custom aliases/tags.
+  - Added full **Edit / Delete / Undo / Reorder** support for both custom commands and built-in commands (including customizable water cup size on the built-in quick-water shortcut + 1-click **恢复默认指令**).
+- **Upgraded `Ctrl+K` Modal UX (`src/components/shell/CommandPalette.tsx`, `src/components/shell/UndoToast.tsx`)**:
+  - Added topbar **`+ 新增`** & **`管理 / 完成`** controls, per-row inline **编辑 (`Pencil`)** and **删除 (`Trash2`)** buttons, full `↑ / ↓ / Enter / ESC` keyboard navigation, fixed duplicate `Ctrl+K` listener conflict, modernized the multi-platform installer command label, and raised `UndoToast` to `z-[70]` so Undo stays clickable above open modals.
+- **Automated Test Suite (`69 / 69` passing across 21 test files)**: Added `src/lib/__tests__/commandShortcuts.test.ts` and store CRUD + Undo + backup roundtrip coverage in `useHealthStore.test.ts`.
+
+## Iteration 22 (`v2.0.0`) — End-to-End Encrypted Multi-Device Cloud Sync (Cloudflare Workers + APAC D1)
+- **Zero-Knowledge E2EE Cloud Sync Backend (`cloud-sync-worker/`)**:
+  - Deployed Cloudflare Worker (`leanpulse-sync`) + Hong Kong APAC D1 database (`leanpulse-cloud-vault`) on custom domain `https://leanpulse.equilibrium1208.com`.
+  - Stores strictly client-encrypted **AES-256-GCM + PBKDF2-SHA256 (150k iterations)** envelopes (`containsApiKey: false`), constant-time SHA-256 auth proof verification (`timingSafeEqual`), ACID optimistic concurrency (`409 Conflict` auto-merge retry), and per-IP failed-attempt rate limiting.
+- **Client Automatic Bidirectional Sync (`src/lib/cloudSync.ts`, `src/components/shell/CloudSyncManager.tsx`, `src/components/plan/CloudSyncCard.tsx`, `src/components/shell/AppShell.tsx`)**:
+  - Enter one shared sync passphrase on Windows `.exe`, Android `.apk`, iPhone, Web, or CLI (`scripts/sync-cli.mjs`) to sync across all devices automatically on startup, tab focus, online restore, 45s lightweight `?sinceRev=` polling, and 1.8s debounced writes.
+  - Built-in Demo-Data Guard prevents fresh devices (`showDemoBanner: true`) from overwriting or polluting real cloud vaults; deletion tombstones (`deletedIds`) propagate deletions cleanly across devices without zombie reappearance.
+- **Automated Test Suite (`73 / 73` passing across 22 test files)**: Added `src/lib/__tests__/cloudSync.test.ts` covering key derivation, demo-data guard, union merge + tombstones, API-key stripping, and `409 Conflict` auto-merge retry.

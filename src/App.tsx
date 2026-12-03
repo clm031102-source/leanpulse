@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { AppShell } from '@/components/shell/AppShell';
+import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
 import { UndoToast } from '@/components/shell/UndoToast';
 import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
 import { DashboardView } from '@/components/dashboard/DashboardView';
@@ -118,6 +119,7 @@ export function App() {
         {commandPaletteOpen && <CommandPalette />}
       </Suspense>
 
+      <CloudSyncManager />
       <ShortcutsHandler />
       <UndoToast />
     </>

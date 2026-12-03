@@ -15,3 +15,7 @@ coverage
 .vite
 playwright-report
 test-results
+cloud-sync-worker/node_modules
+cloud-sync-worker/.cloudflare
+cloud-sync-worker/dist
+.sync-config.json
