@@ -20,7 +20,7 @@ const TABLE: Record<string, [aka: string, units?: string]> = {
   'scallop-clams': ['扇贝,花甲,蛤蜊,花蛤,蛏子,粉丝蒸扇贝,scallops,clams', '个15 只15 份150 盘180'],
   'sliced-beef-sirloin': ['牛排,西冷,菲力,西冷牛排,菲力牛排,煎牛排,steak,sirloin,filet mignon', '块150 片150 份150'],
   'boiled-egg': ['鸡蛋,全蛋,水煮蛋,煮鸡蛋,煮蛋,白煮蛋,茶叶蛋,卤蛋,蛋,溏心蛋,温泉蛋,土鸡蛋,boiled egg,boiled eggs,hard boiled egg,hard boiled eggs,egg,eggs', '个55 只55 颗55 枚55 份110'],
-  'egg-white': ['蛋白,鸡蛋白,蛋清,egg white,egg whites', '个35 份70 颗35'],
+  'egg-white': ['蛋白,鸡蛋白,蛋清,鸡蛋清,egg white,egg whites', '个35 份70 颗35'],
   'greek-yogurt-unsweetened': ['希腊酸奶,无糖酸奶,greek yogurt,plain yogurt', '杯150 盒150 碗200 勺30 份150 罐150'],
   'skim-milk': ['脱脂奶,低脂奶,低脂牛奶,脱脂牛奶,skim milk,low-fat milk,2% milk', '盒250 杯250 瓶250 袋200'],
   'whole-milk': ['牛奶,纯牛奶,鲜奶,鲜牛奶,全脂牛奶,热牛奶,特仑苏,金典,奶,milk', '杯250 盒250 瓶250 袋200 碗300 口25'],

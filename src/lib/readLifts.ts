@@ -31,7 +31,7 @@ const TOKEN = new RegExp(
   ].join('|'),
   'y',
 );
-const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|一组|左右|两边|双手|每边|单边|单只|单手|每只|各|机|做了|练了|热身|的|用|x(?=\s*\d)|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
+const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|一组|左右|两边|双手|每边|单边|单只|单手|单臂|单侧|每侧|每手|每只|自重|徒手|各|机|做了|练了|热身|的|用|x(?=\s*\d)|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
 
 const kilos = (n: number, unit: string | undefined, fallback: LiftUnit) => {
   if (!unit) return fallback === 'lbs' ? n * LB : n;
@@ -210,7 +210,7 @@ export function readLifts(input: string, unit: LiftUnit): { lifts: LiftEntry[]; 
   }
   for (const m of text.matchAll(UNKNOWN)) {
     const at = m.index + m[1].length;
-    const typed = m[2].replace(/(?:左右|两边|双手|每边|单边|各|\s)+$/, '');
+    const typed = m[2].replace(/(?:左右|两边|双手|每边|单边|单臂|单手|单侧|每侧|自重|各|\s)+$/, '');
     const end = at + typed.length;
     const name = typed.replace(/^(?:练了|做了|然后|又|再|今天|昨天)+/, '').trim();
     const inside = found.filter((f) => f.at < end && f.end > at);

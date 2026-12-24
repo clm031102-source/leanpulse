@@ -150,7 +150,7 @@ const ROWS: Row[] = [
   ['spicy-hotpot', '火锅 (含蘸料)', 'Hot Pot with Sauce', 'takeout', 155, 9, 6, 10.6, 1.2, '1顿 (600g)', 600, '火锅,麻辣火锅,牛油火锅,重庆火锅,四川火锅,海底捞,红油火锅,涮锅,hotpot,hot pot,spicy hot pot', '份600 顿600 锅600'],
   ['army-stew', '部队锅', 'Army Stew', 'takeout', 105, 5.5, 10, 4.8, 1, '1份 (600g)', 600, '韩式部队锅,部队火锅,budae jjigae'],
   ['bbq-skewers', '烧烤', 'Barbecue Skewers', 'takeout', 210, 13.5, 8, 13.8, 1, '1顿 (400g)', 400, '烤串,撸串,串烧,大排档,夜市烧烤', '份400 串35'],
-  ['korean-bbq', '烤肉', 'Grilled Meat', 'takeout', 240, 16.5, 4, 17.6, 0.5, '1顿 (350g)', 350, '烤肉自助,自助烤肉,韩式烤肉,日式烤肉,烧肉,korean bbq,bbq', '份350'],
+  ['korean-bbq', '烤肉', 'Grilled Meat', 'takeout', 240, 16.5, 4, 17.6, 0.5, '1顿 (350g)', 350, '烤肉自助,自助烤肉,韩式烤肉,日式烤肉,烧肉,牛舌,烤牛舌,牛小排,梅花肉,猪颈肉,korean bbq,bbq', '份350 片15'],
   ['buffet', '自助餐', 'Buffet Meal', 'takeout', 160, 9, 13, 8, 1.2, '1顿 (800g)', 800, '自助,buffet', '份800'],
   ['lamb-skewer', '羊肉串', 'Lamb Skewer', 'takeout', 215, 20, 3, 13.6, 0.3, '1串 (30g)', 30, '烤羊肉串,红柳羊肉串', '把300 份150'],
   ['beef-skewer', '牛肉串', 'Beef Skewer', 'takeout', 170, 21, 3, 8.2, 0.3, '1串 (30g)', 30, '烤牛肉串,鸡肉串,烤鸡肉串,鸡肉烤串', '把300 份150'],

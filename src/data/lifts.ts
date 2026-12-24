@@ -31,6 +31,7 @@ const ROWS: Row[] = [
   ['lat-pulldown', '高位下拉', 'Lat Pulldown', '背', '下拉,背阔肌下拉,宽握下拉,窄握下拉,对握下拉,pulldown,pulldowns,lat pulldowns'],
   ['straight-arm-pulldown', '直臂下压', 'Straight-Arm Pulldown', '背', '直臂下拉,straight arm pulldown'],
   ['pull-up', '引体向上', 'Pull-Up', '背', '引体,负重引体向上,负重引体,正手引体,反手引体,辅助引体,pull up,pullup,pull-ups,pull ups,pullups,chin up,chin-up,chin ups,chin-ups,chinups', { body: 1 }],
+  ['dead-hang', '悬垂', 'Dead Hang', '背', '单杠悬垂,悬吊,dead hangs', { timed: true }],
   ['back-extension', '山羊挺身', 'Back Extension', '背', '背伸展,罗马椅挺身,back extensions,hyperextension'],
   ['squat', '深蹲', 'Squat', '腿', '杠铃深蹲,史密斯深蹲,高杠深蹲,低杠深蹲,后蹲,squats,squatted,air squat,air squats,back squat,back squats'],
   ['front-squat', '前蹲', 'Front Squat', '腿', '颈前深蹲,front squats'],

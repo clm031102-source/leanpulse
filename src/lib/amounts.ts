@@ -202,6 +202,8 @@ export function findAmounts(text: string): FoundAmount[] {
 
 /** Counting words that mean the same thing when a food lists only one of them */
 const ALIKE = ['个只颗粒枚', '碗份盘盆例客碟', '块片', '根条支', '包袋', '罐听瓶', '盒份', '笼屉', '勺匙'];
+/** One piece out of a dish that is listed by the plate */
+const PIECE: Record<string, number> = { 块: 40, 片: 20, 颗: 15, 粒: 10, 根: 30, 条: 40 };
 /** What a unit weighs when the food itself does not say */
 const COMMON: Record<string, number> = { 勺: 15, 匙: 15, 大勺: 15, 小勺: 5, 把: 30, 口: 15, 碟: 80, 斤: 500, 两: 50 };
 /** One US cup of something solid */
@@ -260,5 +262,6 @@ export function gramsOf(food: FoodItem, amount: Amount): { grams: number; known:
   if (/[碗份盘笼屉盒碟]/.test(unit) && food.defaultServingGrams <= 30) return { grams: n * food.defaultServingGrams * 8, known: false };
   const common = COMMON[unit];
   if (common) return { grams: n * (unit === '口' && food.category === 'drink' ? 25 : common), known: true };
+  if (PIECE[unit] && food.defaultServingGrams >= 150 && /份|盘|碗|盒/.test(food.defaultServingName)) return { grams: n * PIECE[unit] * factor, known: false };
   return { grams: n * food.defaultServingGrams * factor, known: false };
 }
