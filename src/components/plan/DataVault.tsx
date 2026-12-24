@@ -68,8 +68,9 @@ export function DataVault() {
     }
     try {
       const sealed = await encryptBackupJson(exportJsonBackup(), pass.trim());
-      await save(sealed, `leanpulse-vault-${today}.enc.json`, 'application/json', tr(locale, '加密备份已保存。口令要记好，丢了就打不开', 'Encrypted backup saved. Without the passphrase it cannot be opened'));
-      setPass('');
+      const done = tr(locale, '加密备份已保存', 'Encrypted backup saved');
+      const note = tr(locale, '口令要记好，丢了就打不开', 'Without the passphrase it cannot be opened');
+      if (await save(sealed, `leanpulse-vault-${today}.enc.json`, 'application/json', done, note)) setPass('');
     } catch (err) {
       showToast(err instanceof Error ? err.message : tr(locale, '加密没成功', 'Encryption failed'));
     }

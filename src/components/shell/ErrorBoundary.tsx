@@ -45,7 +45,9 @@ export class ErrorBoundary extends React.Component<Props, ErrorBoundaryState> {
       saveNote:
         outcome === 'failed'
           ? say('没存成。先别清除数据，关掉应用再打开试试。', 'Not saved. Do not clear anything yet; close the app and open it again.')
-          : say('存好了，在“方案和数据”里可以恢复它。', 'Saved. You can restore it under Plan & data.'),
+          : outcome === 'shared'
+            ? say('已经交给你选的应用。这个文件在“方案和数据”里可以恢复。', 'Handed to the app you picked. You can restore this file under Plan & data.')
+            : say('存好了，在“方案和数据”里可以恢复它。', 'Saved. You can restore it under Plan & data.'),
     });
   };
 
