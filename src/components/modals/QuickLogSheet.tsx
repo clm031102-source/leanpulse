@@ -140,11 +140,12 @@ export function QuickLogSheet() {
     kcal: manual[i]?.kcal ?? String(item.kcal ?? ''),
     protein: manual[i]?.protein ?? String(item.stated?.protein ?? ''),
   });
-  const totalKcal = shown.reduce(
-    (s, { item, i }) => s + (item.kind === 'food' ? item.macros.calories : item.kind === 'unknown' ? Number(boxes(item, i).kcal) || 0 : 0),
-    0,
-  );
-  const left = data.plan.targetCalories - data.macros.calories - totalKcal;
+  const kcalOf = ({ item, i }: (typeof shown)[number]) =>
+    item.kind === 'food' ? item.macros.calories : item.kind === 'unknown' ? Number(boxes(item, i).kcal) || 0 : 0;
+  // Yesterday's dinner takes nothing from what is left today
+  const kcalHere = shown.filter(({ item }) => item.date === data.date).reduce((s, row) => s + kcalOf(row), 0);
+  const kcalElsewhere = shown.reduce((s, row) => s + kcalOf(row), 0) - kcalHere;
+  const left = data.plan.targetCalories - data.macros.calories - kcalHere;
   const ready = shown.filter(({ item, i }) => item.kind !== 'unknown' || Number(boxes(item, i).kcal) > 0);
   const unresolved = shown.length - ready.length;
 
@@ -416,14 +417,16 @@ export function QuickLogSheet() {
           </ul>
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-sm text-ink-2">
-              {totalKcal > 0 && (
+              {kcalHere + kcalElsewhere > 0 && (
                 <>
-                  <strong className="text-lg font-bold tabular-nums text-ink">{totalKcal}</strong>{' '}
-                  {tr(
-                    locale,
-                    `千卡，记完${left >= 0 ? '还能吃' : '超出'} ${Math.abs(left).toLocaleString()}`,
-                    `kcal, ${Math.abs(left).toLocaleString()} ${left >= 0 ? 'left after this' : 'over after this'}`,
-                  )}
+                  <strong className="text-lg font-bold tabular-nums text-ink">{kcalHere || kcalElsewhere}</strong>{' '}
+                  {kcalHere > 0
+                    ? tr(
+                        locale,
+                        `千卡，记完${left >= 0 ? '还能吃' : '超出'} ${Math.abs(left).toLocaleString()}`,
+                        `kcal, ${Math.abs(left).toLocaleString()} ${left >= 0 ? 'left after this' : 'over after this'}`,
+                      )
+                    : tr(locale, '千卡', 'kcal')}
                 </>
               )}
             </p>

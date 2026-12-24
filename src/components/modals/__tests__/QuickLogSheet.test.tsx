@@ -61,6 +61,17 @@ describe('the log sheet', () => {
     expect(s().exerciseLogs[0]).toMatchObject({ durationMin: 30, caloriesBurned: 300 });
   });
 
+  it('counts what is left of a day only with what was eaten that day', () => {
+    const summary = () => screen.getByRole('button', { name: '记下来' }).parentElement!.querySelector('p')!.textContent;
+    type('昨天一碗牛肉面');
+    expect(summary()).toBe('518 千卡');
+    fireEvent.change(screen.getByLabelText('用一句话记录'), { target: { value: '一碗牛肉面' } });
+    const alone = summary();
+    expect(alone).toMatch(/^518 千卡，记完还能吃/);
+    fireEvent.change(screen.getByLabelText('用一句话记录'), { target: { value: '一碗牛肉面，昨天两个鸡蛋' } });
+    expect(summary()).toBe(alone);
+  });
+
   it('says so when there is nothing to log in a sentence', () => {
     type('今天没运动');
     expect(screen.getByText(/还没看到要记的/)).toBeInTheDocument();
