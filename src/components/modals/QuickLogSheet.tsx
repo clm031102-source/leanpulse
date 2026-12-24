@@ -220,9 +220,11 @@ export function QuickLogSheet() {
         const burned = item.kcal ?? estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes);
         return [
           exerciseLabel(item.preset.name, locale),
-          item.kcal === undefined
-            ? tr(locale, `${item.minutes} 分钟，约 ${burned} 千卡`, `${item.minutes} min, about ${burned} kcal`)
-            : tr(locale, `${item.minutes} 分钟，${burned} 千卡`, `${item.minutes} min, ${burned} kcal`),
+          item.guess
+            ? tr(locale, `${item.minutes} 分钟，按一般活动估 ${burned} 千卡`, `${item.minutes} min, ${burned} kcal as light activity`)
+            : item.kcal === undefined
+              ? tr(locale, `${item.minutes} 分钟，约 ${burned} 千卡`, `${item.minutes} min, about ${burned} kcal`)
+              : tr(locale, `${item.minutes} 分钟，${burned} 千卡`, `${item.minutes} min, ${burned} kcal`),
         ];
       }
     }

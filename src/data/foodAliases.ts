@@ -55,7 +55,7 @@ const TABLE: Record<string, [aka: string, units?: string]> = {
   'subway-turkey-6inch': ['赛百味,潜艇堡,潜艇三明治,subway,sub', '个240 份240 根480'],
   'cantonese-roasted-chicken-rice': ['白切鸡饭,烧鸡饭,海南鸡饭,鸡饭,豉油鸡饭,hainanese chicken rice', '份420 盒420 碗420'],
   'tomato-egg-stirfry': ['番茄炒蛋,西红柿炒蛋,番茄炒鸡蛋,西红柿炒鸡蛋,番茄鸡蛋,西红柿鸡蛋,木须柿子', '份220 盘300 碗250'],
-  'hotpot-beef-clear': ['潮汕火锅,潮汕牛肉火锅,牛肉火锅,清汤火锅,番茄火锅,番茄锅,寿喜锅,涮肉', '份550 顿550 锅550'],
+  'hotpot-beef-clear': ['潮汕火锅,潮汕牛肉火锅,牛肉火锅,清汤火锅,番茄火锅,番茄锅,寿喜锅,寿喜烧,涮肉', '份550 顿550 锅550'],
   'mcd-grilled-chicken-burger': ['板烧鸡腿堡,板烧,麦当劳板烧,grilled chicken sandwich,grilled chicken burger', '个195 份195'],
   'onigiri-tuna': ['饭团,三角饭团,金枪鱼饭团,三文鱼饭团,全家饭团,711饭团,onigiri', '个110 只110'],
   'sushi-salmon-set': ['寿司,三文鱼寿司,寿司拼盘,握寿司,sushi', '个35 贯35 块35 只35 份280 盒280 盘280'],

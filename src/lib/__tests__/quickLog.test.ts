@@ -197,4 +197,27 @@ describe('quick log sentence parser', () => {
     expect(parse('一个苹果')).toMatchObject([{ guess: false, portion: 'said' }]);
     expect(parse('苹果')).toMatchObject([{ guess: false, portion: 'typical' }]);
   });
+
+  it('takes a number after a meal for its calories', () => {
+    const items = parse('早餐320 午餐650 晚餐480');
+    expect(items.map((i) => (i.kind === 'unknown' ? [i.said, i.kcal, i.mealType] : i.kind))).toEqual([
+      ['早餐', 320, 'breakfast'], ['午餐', 650, 'lunch'], ['晚餐', 480, 'dinner'],
+    ]);
+    // Next to a food it is that food's weight
+    expect(foods(parse('午餐 150 米饭'))).toEqual(['white-rice-cooked:150']);
+  });
+
+  it('keeps the label figures of a dish it does not know', () => {
+    expect(parse('佛跳墙 800大卡，蛋白质40克')).toMatchObject([{ kind: 'unknown', said: '佛跳墙', kcal: 800, stated: { protein: 40 } }]);
+    expect(parse('午餐800大卡，蛋白质40g')).toMatchObject([{ kind: 'unknown', said: '午餐', kcal: 800, stated: { protein: 40 } }]);
+  });
+
+  it('counts an activity it does not know as light exercise, and says so', () => {
+    expect(parse('站桩20分钟')).toMatchObject([{ kind: 'exercise', minutes: 20, guess: true, preset: { name: '站桩', met: 4 } }]);
+  });
+
+  it('counts back from now for "半小时前"', () => {
+    expect(parse('半小时前喝了杯美式', 15 * 60)).toMatchObject([{ kind: 'food', minutes: 14 * 60 + 30, mealType: 'snack' }]);
+    expect(parse('练完30分钟后吃了两个鸡蛋', 15 * 60)).toMatchObject([{ kind: 'food', grams: 110 }]);
+  });
 });

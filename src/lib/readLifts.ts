@@ -24,7 +24,7 @@ const TOKEN = new RegExp(
     `(?<w>${NUMBER})\\s*(?<wu>${WEIGHT})(?![a-z])`,
     `(?<so>${COUNT})\\s*sets?\\s*of\\s*(?<ro>${RANGE}|${COUNT})(?:\\s*reps?(?![a-z]))?`,
     `(?<s>${COUNT})\\s*(?:组|sets?(?![a-z]))`,
-    `(?<r>${COUNT})\\s*(?<ru>个|次|下|秒钟?|reps?(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
+    `(?<r>${COUNT})\\s*(?<ru>个|次|下|秒钟?|reps?(?![a-z])|rm(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
     `(?<m>${NUMBER})\\s*(?:分钟|min(?:utes?)?(?![a-z]))`,
     `(?<n>${RANGE})(?![\\d.]|\\s*[a-z一-龥%])`,
     '(?<last>\\d+)$',

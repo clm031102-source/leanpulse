@@ -130,7 +130,7 @@ export const MORE_SPORTS: Sport[] = [
   sport('yoga', '瑜伽', 'Yoga', 'strength', 3, 60, /瑜伽|\b(?:did )?yoga\b/i),
   sport('stretching', '拉伸', 'Stretching', 'strength', 2.3, 15, /拉伸|泡沫轴|\bstretch(?:ing|ed)?\b|\bfoam roll(?:ing|ed)?\b/i),
   sport('dancing', '跳舞', 'Dancing', 'cardio', 5, 45, /跳舞|广场舞|街舞|\bzumba\b|\bdanc(?:e|ed|ing)\b/i),
-  sport('strolling', '散步', 'Stroll', 'walking', 3, 30, /散步|散了?个?步|遛弯|遛狗|\bstroll(?:ed|ing)?\b|\bwalk(?:ed|ing)? (?:the|my) dog\b/i),
+  sport('strolling', '散步 / 慢走', 'Stroll', 'walking', 3, 30, /散步|散了?个?步|遛弯|遛狗|\bstroll(?:ed|ing)?\b|\bwalk(?:ed|ing)? (?:the|my) dog\b/i),
   sport('surfing', '冲浪', 'Surfing', 'sport', 3, 60, /冲浪|\bsurf(?:ed|ing)\b/i),
   sport('paddling', '划艇', 'Paddling', 'sport', 5, 60, /桨板|皮划艇|\bkayak(?:ed|ing)?\b|\bpaddle ?board(?:ed|ing)?\b/i),
   sport('horse-riding', '骑马', 'Horse Riding', 'sport', 5.5, 60, /骑马|马术|\bhorse(?:back)? riding\b/i),
