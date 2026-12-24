@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { tr } from '@/lib/i18n';
 import { simulateWhatIfTrajectory } from '@/lib/labelAndSimulator';
+import { LEAST_PACE_KG } from '@/lib/nutrition';
 import { formatWeight, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
 import { Chart } from '@/components/charts/Chart';
 import { Button, Card } from '@/components/ui/Primitives';
@@ -88,8 +89,8 @@ export function WhatIf({
           ? planned
             ? tr(locale, `照计划是 ${sim.baselineEta}。`, `To plan: ${sim.baselineEta}.`)
             : tr(locale, `照现在是 ${sim.baselineEta}。`, `As things stand: ${sim.baselineEta}.`)
-          : weeklyRateKg > -0.05
-            ? tr(locale, '照现在的样子，体重不会往下走。', 'As things stand, the weight is not coming down.')
+          : weeklyRateKg > -LEAST_PACE_KG
+            ? tr(locale, '照现在的样子，体重基本不往下走。', 'As things stand, the weight is hardly coming down.')
             : tr(locale, '照现在的速度，要两年以上。', 'At the present pace it takes more than two years.')}
       </p>
       <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-12">

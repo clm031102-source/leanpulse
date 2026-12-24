@@ -1,5 +1,5 @@
 import { addDaysIso } from '@/lib/date';
-import { KCAL_PER_KG } from '@/lib/nutrition';
+import { KCAL_PER_KG, LEAST_PACE_KG } from '@/lib/nutrition';
 
 export const KJ_PER_KCAL = 4.184;
 
@@ -175,7 +175,7 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
   /** No date for a weight that is not coming down, nor for one further off than anyone can plan */
   const daysTo = (rate: number): number | null => {
     if (remainingKg <= 0.1) return 0;
-    if (rate > -0.05) return null;
+    if (rate > -LEAST_PACE_KG) return null;
     const days = Math.round((remainingKg / -rate) * 7);
     return days <= MAX_DAYS_AHEAD ? days : null;
   };

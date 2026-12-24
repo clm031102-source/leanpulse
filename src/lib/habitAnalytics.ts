@@ -175,5 +175,6 @@ export function habitTip(
   if (momentumDeltaPct >= 5) {
     return tr(locale, `近两周比之前高了 ${momentumDeltaPct} 个百分点，照这样就好。`, `The last two weeks are up ${momentumDeltaPct} points. Keep it like this.`);
   }
-  return tr(locale, `八周平均做到 ${avg8WeekPct}%，各项都比较均匀。加班聚餐的日子可以用休息券。`, `An eight-week average of ${avg8WeekPct}%, even across the board. Use a rest pass on hard days.`);
+  const n = a.weeklyTrend.length;
+  return tr(locale, `这 ${n} 周平均做到 ${avg8WeekPct}%，各项都比较均匀。加班聚餐的日子可以用休息券。`, `${avg8WeekPct}% on average over ${n} ${n === 1 ? 'week' : 'weeks'}, even across the board. Use a rest pass on hard days.`);
 }

@@ -12,7 +12,7 @@ describe('what if', () => {
   it('does not call a standstill a pace', () => {
     const t = text(75.5, 70, 0);
     expect(t).not.toContain('照现在是');
-    expect(t).toContain('照现在的样子，体重不会往下走');
+    expect(t).toContain('照现在的样子，体重基本不往下走');
   });
   it('is not for someone who is gaining on purpose', () => {
     expect(text(60, 65, 0.2)).toContain('你在增重');

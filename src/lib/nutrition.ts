@@ -351,6 +351,9 @@ export interface AdaptiveTdeeReport {
   } | null;
 }
 
+/** Slower than this, in kg a week, cannot be told from the ups and downs of the scale */
+export const LEAST_PACE_KG = 0.1;
+
 /** Three weeks of scale and food tell the burn to within about this much. A smaller change is noise */
 const WORTH_CHANGING_KCAL = 100;
 
@@ -455,7 +458,7 @@ export function computeAdaptiveTdee(
   if (latestPoint) {
     const remainingKg = profile.targetWeightKg - latestPoint.trendKg;
     const measured = currentWindow.weeklyRateKg;
-    goalDateByPlan = measured === null || !((remainingKg < 0 && measured < -0.05) || (remainingKg > 0 && measured > 0.05));
+    goalDateByPlan = measured === null || !((remainingKg < 0 && measured <= -LEAST_PACE_KG) || (remainingKg > 0 && measured >= LEAST_PACE_KG));
     const effectiveRate = goalDateByPlan ? profile.weeklyRateKg : measured!;
 
     if (Math.abs(remainingKg) <= 0.2) {
@@ -628,11 +631,11 @@ export function computeWeeklyCaloriePool(
     status = 'gentle-rebalance';
     const over = Math.abs(bankedKcal);
     if (openDays > 0) {
-      messageZh = `目前多吃了 ${over} 千卡。后面 ${openDays} 天每天吃到 ${suggestedDailyForRestOfWeek} 千卡左右就能拉平，不用饿一顿来补。`;
-      messageEn = `${over} kcal over so far. About ${suggestedDailyForRestOfWeek} kcal a day for the next ${openDays} days evens it out. No need to skip a meal.`;
+      messageZh = `目前多吃了 ${over.toLocaleString()} 千卡。后面 ${openDays} 天每天吃到 ${suggestedDailyForRestOfWeek.toLocaleString()} 千卡左右就能拉平，不用饿一顿来补。`;
+      messageEn = `${over.toLocaleString()} kcal over so far. About ${suggestedDailyForRestOfWeek.toLocaleString()} kcal a day for the next ${openDays} days evens it out. No need to skip a meal.`;
     } else {
-      messageZh = `这周多吃了 ${over} 千卡，过去就过去了，下周照常吃。`;
-      messageEn = `${over} kcal over this week. Leave it there and eat normally next week.`;
+      messageZh = `这周多吃了 ${over.toLocaleString()} 千卡，过去就过去了，下周照常吃。`;
+      messageEn = `${over.toLocaleString()} kcal over this week. Leave it there and eat normally next week.`;
     }
   }
   if (loggedDays > 0 && unloggedDays > 0) {

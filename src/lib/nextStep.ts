@@ -172,15 +172,15 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
     const days = input.pool.daysRemaining;
     out.push({
       id: 'over',
-      titleZh: `今天多吃了 ${over} 千卡，不用补偿`,
-      titleEn: `${over} kcal over today. Nothing to make up for`,
+      titleZh: `今天多吃了 ${over.toLocaleString()} 千卡，不用补偿`,
+      titleEn: `${over.toLocaleString()} kcal over today. Nothing to make up for`,
       whyZh:
         days > 0 && input.pool.bankedKcal < 0
-          ? `摊到这周剩下的 ${days} 天，每天吃到 ${input.pool.suggestedDailyForRestOfWeek} 千卡左右就平了。`
+          ? `摊到这周剩下的 ${days} 天，每天吃到 ${input.pool.suggestedDailyForRestOfWeek.toLocaleString()} 千卡左右就平了。`
           : '明天照常吃。明早体重涨一点多半是水分。',
       whyEn:
         days > 0 && input.pool.bankedKcal < 0
-          ? `Spread over the ${days} days left this week, about ${input.pool.suggestedDailyForRestOfWeek} kcal a day evens it out.`
+          ? `Spread over the ${days} days left this week, about ${input.pool.suggestedDailyForRestOfWeek.toLocaleString()} kcal a day evens it out.`
           : 'Eat normally tomorrow. A higher number in the morning is mostly water.',
       action: { type: 'walk' },
       priority: 78,

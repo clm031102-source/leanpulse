@@ -37,7 +37,8 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
   const twoWeeks = firstDay <= addDaysIso(date, -13);
   const resting = Math.round(calculateBmr(profile, weightAsOf(series, date, profile.startWeightKg)).bmr);
   // Either a good part was never logged, or they eat far too little. Neither is "照这样吃就行"
-  const tooLittle = finished.length >= 5 && avg < resting;
+  const target = finished.length ? finished.reduce((s, m) => s + m.target, 0) / finished.length : 0;
+  const tooLittle = finished.length >= 5 && avg < resting && avg < target * 0.8;
   const maxMeal = Math.max(1, ...rhythm.slots.map((s) => s.avgCalories));
 
   if (finished.length === 0) {

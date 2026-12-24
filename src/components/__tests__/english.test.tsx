@@ -4,6 +4,7 @@ import { App } from '@/App';
 import type { AppTab } from '@/types/health';
 import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
+import { back, forgetsDinner, gaining, holding, newcomer } from '@/lib/__tests__/fixtures/people';
 
 vi.mock('@/components/shell/CloudSyncManager', () => ({ CloudSyncManager: () => null }));
 
@@ -76,6 +77,24 @@ describe('the whole app in English', () => {
     store().setActiveTab(tab);
     render(<App />);
     expect(await sweep()).toEqual([]);
+  });
+
+  // Their pages say things the sample journey never gets to see
+  it.each([
+    ['holding their weight', holding], ['gaining on purpose', gaining], ['forgetting dinner', forgetsDinner], ['back after a break', back], ['on their third day', newcomer],
+  ] as const)('shows no Chinese to someone %s', async (_, who) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T09:20:00Z') });
+    try {
+      for (const tab of ['dashboard', 'trends', 'habits', 'plan'] as const) {
+        cleanup();
+        const state = who();
+        act(() => useHealthStore.setState({ ...state, preferences: { ...state.preferences, locale: 'en' }, profile: { ...state.profile, name: 'Sam' }, selectedDate: '2026-12-24', activeTab: tab }));
+        render(<App />);
+        expect(await sweep(), tab).toEqual([]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each<[string, () => void]>([

@@ -370,7 +370,7 @@ export function HabitsView() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <PanelTitle zh="八周走势" en="Eight weeks" />
+          <PanelTitle zh="每周走势" en="Week by week" />
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{habitTip(adherence, locale, (h) => habitLabel({ id: h.habitId, name: h.name }, locale, profile))}</p>
           {adherence.avg8WeekPct > 0 && adherence.weeklyTrend.length > 1 && <div className="mt-3">
             <Chart

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HabitsView } from '@/components/habits/HabitsView';
 import { TodayView } from '@/components/today/TodayView';
 import { TrendsView } from '@/components/trends/TrendsView';
+import { createDemoHealthState } from '@/data/demoSeed';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { HealthDataState } from '@/types/health';
 import { back, forgetsDinner, gaining, holding, newcomer, NOW, onlyWeighs, TODAY } from './fixtures/people';
@@ -34,6 +35,11 @@ describe('on the third day', () => {
     expect(text).not.toMatch(/天，[1-9]%/);
     expect(text).toContain('优质蛋白达标2 天，100%');
     expect(text).not.toContain('先把目标减半');
+  });
+  it('does not speak of eight weeks after ten days', () => {
+    const text = read(newcomer(10), 'habits');
+    expect(text).not.toContain('八周');
+    expect(text).toMatch(/这 2 周平均做到 \d+%/);
   });
   it('does not call two days two weeks, nor three days a month', () => {
     expect(read(newcomer(3), 'food')).toContain('2 天里平均每天吃');
@@ -79,7 +85,18 @@ describe('someone who forgets to log dinner', () => {
     const food = read(forgetsDinner(), 'food');
     expect(food).toMatch(/比你躺着不动一天要的 1,\d{3} 千卡还少/);
     expect(food).not.toContain('照这样吃就行');
-    expect(read(forgetsDinner(), 'whatif')).toContain('照现在的样子，体重不会往下走');
+    const whatIf = read(forgetsDinner(), 'whatif');
+    expect(whatIf).toContain('照现在的样子，体重基本不往下走');
+    // 2,000 steps against a standstill is 80 g a week, lost in the noise
+    expect(whatIf).toContain('这样到不了目标');
+  });
+});
+
+describe('someone who eats to the target', () => {
+  it('is not told it is too little, though a cut goes below what a body burns at rest', () => {
+    const food = read({ ...createDemoHealthState(TODAY) }, 'food');
+    expect(food).toContain('两周里平均每天吃 1,601 千卡');
+    expect(food).not.toContain('比你躺着不动');
   });
 });
 
