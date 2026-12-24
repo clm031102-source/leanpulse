@@ -8,7 +8,7 @@
  *   2. env LEANPULSE_SYNC_PASSPHRASE
  *   3. F:/个人/leanpulse-data/.sync-config.json (or --config <path>)
  *
- * Commands:
+ * Commands (Node 24):
  *   node scripts/sync-cli.mjs status
  *   node scripts/sync-cli.mjs pull-to <output.json>
  *   node scripts/sync-cli.mjs push-file <state.json> [--force-replace]
@@ -16,6 +16,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { beijingDateTimeMs, formatBeijingTime, toLocalIsoDate } from '../src/lib/date.ts';
+import { closeFastOnMeal } from '../src/lib/mealFasting.ts';
 
 const DEFAULT_SERVER_URL = 'https://leanpulse.equilibrium1208.com';
 const DEFAULT_CONFIG_PATH = 'F:/个人/leanpulse-data/.sync-config.json';
@@ -250,7 +252,7 @@ function mergeById(existing = [], incoming = [], deletedIds = {}) {
   return Array.from(map.values());
 }
 
-function applyPatchToState(baseState, patch) {
+export function applyPatchToState(baseState, patch) {
   const now = Date.now();
   const deletedIds = { ...(baseState.deletedIds ?? {}), ...(patch.deletedIds ?? {}) };
   const next = {
@@ -283,6 +285,38 @@ function applyPatchToState(baseState, patch) {
     deletedIds,
     updatedAt: now,
   };
+  return next;
+}
+
+// Only add-records reports a new meal. A full snapshot may contain years of old logs.
+export function applyRecordPatch(baseState, patch, reportedAt = Date.now()) {
+  if (!patch.foodLogs?.length) return applyPatchToState(baseState, patch);
+
+  const knownIds = new Set((baseState.foodLogs ?? []).map((food) => food.id));
+  const deletedIds = { ...baseState.deletedIds, ...patch.deletedIds };
+  const newMeals = mergeById([], patch.foodLogs, deletedIds)
+    .filter((food) => !knownIds.has(food.id))
+    .map((food) => {
+      if (typeof food.id !== 'string' || !food.id.trim()) {
+        throw new Error('Each food log needs a stable, non-empty id.');
+      }
+      const timestamp = food.timestamp ?? reportedAt;
+      const time = food.eatenAt ?? timestamp;
+      const day = typeof time === 'number' ? time : timestamp;
+      const date = food.date || (day > 0 && Number.isFinite(day) && toLocalIsoDate(new Date(day)))
+        || toLocalIsoDate(new Date(reportedAt));
+      // v3 stores a Beijing HH:mm separately from the time the record was created.
+      const at = typeof time === 'string' ? beijingDateTimeMs(date, time) : time;
+      const eatenAt = Number.isFinite(at) && at > 0 && at <= reportedAt &&
+        toLocalIsoDate(new Date(at)) === date ? formatBeijingTime(at) : undefined;
+      return { ...food, date, timestamp, eatenAt };
+    });
+
+  const next = applyPatchToState(baseState, { ...patch, foodLogs: newMeals });
+  const timedMeals = newMeals.filter((food) => food.eatenAt !== undefined);
+  if (timedMeals.length) {
+    next.fastingSessions = closeFastOnMeal(baseState.fastingSessions ?? [], timedMeals, reportedAt).sessions;
+  }
   return next;
 }
 
@@ -366,14 +400,16 @@ async function main() {
     const patchPath = args[0];
     if (!patchPath) throw new Error('Usage: sync-cli.mjs add-records <patch.json>');
     const patch = JSON.parse(fs.readFileSync(patchPath, 'utf8'));
+    // Keep one timestamp through the pull and any retry, including at Beijing midnight.
+    const reportedAt = Date.now();
     const pulled = await pullVault(cfg);
     if (!pulled.exists) {
       throw new Error('Cloud vault not initialized yet. Push an initial profile state first.');
     }
-    const merged = applyPatchToState(pulled.state, patch);
+    const merged = applyRecordPatch(pulled.state, patch, reportedAt);
     const pushed = await pushVault(cfg, merged, pulled.rev);
     if (pushed.conflict && pushed.remoteState) {
-      const reMerged = applyPatchToState(pushed.remoteState, patch);
+      const reMerged = applyRecordPatch(pushed.remoteState, patch, reportedAt);
       const retry = await pushVault(cfg, reMerged, pushed.rev);
       if (retry.conflict) throw new Error('Persistent conflict on add-records');
       console.log(JSON.stringify({ ok: true, merged: true, ...retry }, null, 2));
@@ -387,7 +423,9 @@ async function main() {
   process.exit(1);
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}

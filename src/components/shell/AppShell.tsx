@@ -21,8 +21,7 @@ import {
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
-import { diffDaysIso, parseIsoDate } from '@/lib/date';
-import { useFollowMidnight } from '@/lib/useNow';
+import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
@@ -46,7 +45,7 @@ function DayHeading({ today }: { today: string }) {
   const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
   const diff = diffDaysIso(today, selected);
   const d = parseIsoDate(selected);
-  const dateZh = `${d.getMonth() + 1}月${d.getDate()}日`;
+  const dateZh = formatShortDateZh(selected);
   const word =
     diff === 0
       ? tr(locale, '今天', 'Today')
@@ -54,11 +53,11 @@ function DayHeading({ today }: { today: string }) {
         ? tr(locale, '昨天', 'Yesterday')
         : diff === 1
           ? tr(locale, '明天', 'Tomorrow')
-          : tr(locale, dateZh, d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+          : tr(locale, dateZh, d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }));
   const rest =
     Math.abs(diff) <= 1
-      ? tr(locale, `${dateZh} ${WEEK_ZH[d.getDay()]}`, d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
-      : tr(locale, WEEK_ZH[d.getDay()], d.toLocaleDateString('en-US', { weekday: 'long' }));
+      ? tr(locale, `${dateZh} ${WEEK_ZH[d.getUTCDay()]}`, d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }))
+      : tr(locale, WEEK_ZH[d.getUTCDay()], d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }));
 
   return (
     <div className="flex min-w-0 items-center gap-1">
@@ -109,7 +108,7 @@ function useSyncLabel() {
   return { label, enabled, status, run: () => (enabled ? syncNow() : setActiveTab('plan')) };
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, today }: { children: React.ReactNode; today: string }) {
   const activeTab = useHealthStore((s) => s.activeTab);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const theme = useHealthStore((s) => s.preferences.theme);
@@ -132,7 +131,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
   const isEn = isEnglishLocale(locale);
-  const today = useFollowMidnight();
   const sync = useSyncLabel();
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [meOpen, setMeOpen] = useState(false);

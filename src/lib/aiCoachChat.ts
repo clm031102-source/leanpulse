@@ -1,4 +1,5 @@
 import type { MealType } from '@/types/health';
+import { formatBeijingTime, toLocalIsoDate } from '@/lib/date';
 import {
   parseAiExtractionJson,
   type AiScreenshotExtraction,
@@ -18,6 +19,9 @@ export interface AiChatMessage {
   images?: ChatImageAttachment[];
   actions?: AiScreenshotExtraction | null;
   committed?: boolean;
+  recordDate?: string;
+  eatenAt?: string;
+  mealIds?: string[];
   isError?: boolean;
   timestamp: number;
 }
@@ -43,9 +47,9 @@ export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
   return [
     `【用户当前实时档案（${ctx.dateIso}）】`,
     `- 称呼：${ctx.userName} | 当前趋势体重（已去掉水分波动）：${ctx.currentWeightKg.toFixed(1)} kg | 目标体重：${ctx.targetWeightKg.toFixed(1)} kg | 近7日趋势变化：${ctx.weeklyTrendDeltaKg > 0 ? '+' : ''}${ctx.weeklyTrendDeltaKg} kg`,
-    `- 今日热量：已摄入 ${ctx.consumedCalories} / ${ctx.targetCalories} kcal（剩余 ${ctx.remainingCalories} kcal）`,
-    `- 今日蛋白质：已摄入 ${ctx.consumedProteinG} / ${ctx.targetProteinG} g（剩余 ${ctx.remainingProteinG} g）`,
-    `- 今日饮水：${ctx.waterMl} / ${ctx.waterTargetMl} ml | 今日步数：${ctx.steps} 步`,
+    `- 当日热量：已摄入 ${ctx.consumedCalories} / ${ctx.targetCalories} kcal（剩余 ${ctx.remainingCalories} kcal）`,
+    `- 当日蛋白质：已摄入 ${ctx.consumedProteinG} / ${ctx.targetProteinG} g（剩余 ${ctx.remainingProteinG} g）`,
+    `- 当日饮水：${ctx.waterMl} / ${ctx.waterTargetMl} ml | 当日步数：${ctx.steps} 步`,
   ].join('\n');
 }
 
@@ -64,6 +68,11 @@ const COACH_SYSTEM_PROMPT = `你是「LeanPulse 轻律」内置的 AI 科学减�
      - 遇到旋转 90°/180° 或略反光的标签，务必认真读清每 100g 的能量(kJ)、蛋白、脂肪、碳水、膳食纤维与钠！
    - **透明写出算式**：在自然语言回复中，用简洁条目列出每个食品的算式（例如 \`1110 kJ ÷ 4.184 × 97.4g ÷ 100 = 258 kcal\`），让用户一眼放心。
 
+【文字报餐与图片报餐】
+- 用户描述刚吃过、喝过的食物，或直接报出食物和份量时，即便没有图片，也必须按下面的协议列出本条新摄入的食物。份量缺失可用常见一份合理估算，并在回复中注明估算依据。不知道是什么食物时询问，不虚构。
+- 只记录这一条消息明确摄入的内容。禁止重复以前的餐食、把建议、举例、购物、未来计划、没吃的食物或单纯的营养问题写入 foods。白水只填 waterMl。其他健康数据保留确认步骤。
+- 按北京时间和用户说明判断餐次，保留不同的餐次。请简短说明估算结果，实际写入由应用处理，不要声称已经写入或要求用户点击确认。
+- 无法确定食物、份量或照片中实际吃了多少时，在 JSON 顶层标注 "needsFoodReview": true，留给用户核对。
 【结构化自动填表协议】
 - 只要本次对话中识别出需要写入系统的饮食、体重、体脂、围度、步数、运动、饮水或睡眠数据，就在你自然语言回复的**最末尾**追加一个带标记的 JSON 代码块（仅当确实有需要记入的数据时输出；纯聊天问答无需输出该代码块）：
 
@@ -104,7 +113,8 @@ export function parseCoachReplyWithActions(
   defaultMeal: MealType = 'lunch',
 ): { displayText: string; actions: AiScreenshotExtraction | null } {
   const actionFenceRe = /```(?:leanpulse-actions|json)\s*([\s\S]*?)```/i;
-  const match = rawReply.match(actionFenceRe);
+  const match = rawReply.match(actionFenceRe) ??
+    (rawReply.trim().startsWith('{') && rawReply.trim().endsWith('}') ? [rawReply, rawReply] : null);
   if (!match) {
     return { displayText: rawReply.trim(), actions: null };
   }
@@ -125,9 +135,9 @@ export function parseCoachReplyWithActions(
     actions = null;
   }
 
-  const displayText = rawReply.replace(actionFenceRe, '').trim();
+  const displayText = rawReply.replace(match[0], '').trim();
   return {
-    displayText: displayText || actions?.summaryZh || '已完成识别，请核对下方待写入数据。',
+    displayText: displayText || actions?.summaryZh || '未识别出可记录的数据。',
     actions,
   };
 }
@@ -227,8 +237,9 @@ export async function sendAiCoachChatTurn(params: {
   newImages: ChatImageAttachment[];
   healthContext: HealthContextSnapshot;
   defaultMeal?: MealType;
+  sentAt?: number;
 }): Promise<{ displayText: string; actions: AiScreenshotExtraction | null }> {
-  const { config, history, newUserText, newImages, healthContext, defaultMeal = 'lunch' } = params;
+  const { config, history, newUserText, newImages, healthContext, defaultMeal = 'lunch', sentAt = Date.now() } = params;
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
     throw new Error('请先点击右上角「配置 Key」填入你的 DeepSeek（或兼容视觉模型）API Key。');
@@ -239,7 +250,7 @@ export async function sendAiCoachChatTurn(params: {
 
   // Keep last 8 text turns for context efficiency (avoid resending huge base64 images from older turns)
   const priorMessages = history
-    .filter((m) => !m.isError)
+    .filter((m) => !m.isError && !m.id.startsWith('demo-'))
     .slice(-8)
     .map((m) => ({
       role: m.role,
@@ -282,7 +293,7 @@ export async function sendAiCoachChatTurn(params: {
         messages: [
           {
             role: 'system',
-            content: `${COACH_SYSTEM_PROMPT}\n\n${buildHealthContextBlock(healthContext)}`,
+            content: `${COACH_SYSTEM_PROMPT}\n\n北京时间 ${toLocalIsoDate(new Date(sentAt))} ${formatBeijingTime(sentAt)}，未说明餐次时默认 ${defaultMeal}。\n${buildHealthContextBlock(healthContext)}`,
           },
           ...priorMessages,
           {

@@ -36,7 +36,7 @@ function DayWall({ today, currentStreak }: { today: string; currentStreak: numbe
   const frozen = useHealthStore((s) => s.streakFreezeDates);
 
   // Columns are Monday-first weeks, ending with the current one
-  const dow = (parseIsoDate(today).getDay() + 6) % 7;
+  const dow = (parseIsoDate(today).getUTCDay() + 6) % 7;
   const lastSunday = addDaysIso(today, 6 - dow);
   const all = useDayMarks(lastSunday, WEEKS * 7);
   const firstUsed = all.findIndex((d) => d.kcal > 0 || checkIns[d.date]?.length);
@@ -118,7 +118,7 @@ function DayWall({ today, currentStreak }: { today: string; currentStreak: numbe
             const prev = w > 0 ? Number(days[(w - 1) * 7].date.slice(5, 7)) : null;
             return [
               <span key={`m${w}`} className="whitespace-nowrap text-xs text-ink-3">
-                {month !== prev ? tr(locale, `${month}月`, parseIsoDate(col[0].date).toLocaleDateString('en-US', { month: 'short' })) : ''}
+                {month !== prev ? tr(locale, `${month}月`, parseIsoDate(col[0].date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short' })) : ''}
               </span>,
               ...col.map((d) => {
                 if (d.date > today) return <span key={d.date} />;

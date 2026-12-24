@@ -1,4 +1,5 @@
 import React from 'react';
+import { toLocalIsoDate } from '@/lib/date';
 import { Button } from '@/components/ui/Primitives';
 
 interface ErrorBoundaryState {
@@ -32,7 +33,7 @@ export class ErrorBoundary extends React.Component<
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `leanpulse-emergency-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `leanpulse-emergency-backup-${toLocalIsoDate()}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {

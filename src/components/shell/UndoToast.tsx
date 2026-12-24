@@ -6,6 +6,7 @@ export function UndoToast() {
   const toast = useHealthStore((s) => s.toast);
   const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const clearToast = useHealthStore((s) => s.clearToast);
+  const inChat = useHealthStore((s) => s.activeTab === 'ai');
 
   useEffect(() => {
     if (!toast) return;
@@ -16,9 +17,9 @@ export function UndoToast() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-24 z-[70] flex justify-center md:bottom-6"
+      className={`pointer-events-none fixed inset-x-4 z-[70] flex justify-center ${inChat ? 'safe-top top-0' : 'bottom-24 md:bottom-6'}`}
     >
-      {toast && (
+      {toast && !(inChat && toast.mealReceipt) && (
         <div
           key={toast.id}
           className="sheet-up pointer-events-auto flex max-w-lg items-center gap-4 rounded-full bg-ink py-2.5 pl-5 pr-2.5 text-sm text-canvas"

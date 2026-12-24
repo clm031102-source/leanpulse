@@ -6,7 +6,7 @@ import {
   DEFAULT_CLOUD_SYNC_URL,
   loadCloudSyncConfig,
   saveCloudSyncConfig,
-  syncCloudVault,
+  normalizeServerUrl,
   type CloudSyncConfig,
 } from '@/lib/cloudSync';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -19,7 +19,9 @@ function formatSyncTime(iso: string | null, locale: 'zh' | 'en'): string {
   try {
     const dt = new Date(iso);
     if (Number.isNaN(dt.getTime())) return iso;
-    return dt.toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    return dt.toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', {
+      timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
   } catch {
     return iso;
   }
@@ -30,107 +32,64 @@ export function CloudSyncCard() {
   const [cfg, setCfg] = useState<CloudSyncConfig>(() => loadCloudSyncConfig());
   const [showPass, setShowPass] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [healthHint, setHealthHint] = useState<string | null>(null);
 
   const cloudSyncStatus = useHealthStore((s) => s.cloudSyncStatus);
   const cloudSyncAt = useHealthStore((s) => s.cloudSyncAt);
   const cloudSyncBy = useHealthStore((s) => s.cloudSyncBy);
   const cloudSyncError = useHealthStore((s) => s.cloudSyncError);
-  const showDemoBanner = useHealthStore((s) => s.preferences.showDemoBanner);
-  const getHealthDataSnapshot = useHealthStore((s) => s.getHealthDataSnapshot);
-  const applyCloudSyncedState = useHealthStore((s) => s.applyCloudSyncedState);
+  const triggerCloudSyncNow = useHealthStore((s) => s.triggerCloudSyncNow);
   const setCloudSyncMeta = useHealthStore((s) => s.setCloudSyncMeta);
   const showToast = useHealthStore((s) => s.showToast);
 
   const activeAt = cloudSyncAt || cfg.lastSyncedAt;
   const activeBy = cloudSyncBy || cfg.lastSyncedBy;
+  const storageError = tr(locale, '本机未能保存同步配置，请检查存储权限后重试', 'Could not save sync settings. Check storage permissions and try again.');
 
-  const handleConnectAndSync = async () => {
+  const handleConnectAndSync = () => {
     const cleanPass = cfg.passphrase.trim();
     if (cleanPass.length < 4) {
-      showToast('请输入至少 4 位加密口令');
+      showToast(tr(locale, '请输入至少 4 位加密口令', 'Enter a passphrase of at least 4 characters'));
       return;
     }
 
-    setBusy(true);
     setHealthHint(null);
+    const current = loadCloudSyncConfig();
+    const serverUrl = normalizeServerUrl(cfg.serverUrl);
+    const namespace = cfg.namespace.trim() || 'default';
+    const sameVault = current.serverUrl === serverUrl && current.passphrase === cleanPass &&
+      current.namespace === namespace;
     const nextCfg: CloudSyncConfig = {
       ...cfg,
       enabled: true,
       passphrase: cleanPass,
-      serverUrl: cfg.serverUrl.trim() || DEFAULT_CLOUD_SYNC_URL,
-      namespace: cfg.namespace.trim() || 'default',
+      serverUrl,
+      lastSyncedRev: sameVault ? current.lastSyncedRev : 0,
+      lastSyncedAt: sameVault ? current.lastSyncedAt : null,
+      lastSyncedBy: sameVault ? current.lastSyncedBy : null,
+      namespace,
     };
     saveCloudSyncConfig(nextCfg);
-    setCfg(nextCfg);
-    setCloudSyncMeta({
-      cloudSyncEnabled: true,
-      cloudSyncStatus: 'syncing',
-      cloudSyncError: null,
-    });
-
-    try {
-      const outcome = await syncCloudVault({
-        config: nextCfg,
-        localState: getHealthDataSnapshot(),
-        localDirty: !showDemoBanner,
-        mode: 'connect',
-      });
-
-      if (!outcome.ok) {
-        setCloudSyncMeta({
-          cloudSyncEnabled: true,
-          cloudSyncStatus: 'idle',
-          cloudSyncError: outcome.message,
-        });
-        showToast(outcome.message);
-        return;
-      }
-
-      const syncedCfg: CloudSyncConfig = {
-        ...nextCfg,
-        lastSyncedRev: outcome.rev,
-        lastSyncedAt: outcome.updatedAt ?? new Date().toISOString(),
-        lastSyncedBy: outcome.updatedBy ?? nextCfg.deviceName,
-      };
-      saveCloudSyncConfig(syncedCfg);
-      setCfg(syncedCfg);
-
-      if (outcome.nextState) {
-        applyCloudSyncedState(outcome.nextState, {
-          rev: outcome.rev,
-          updatedAt: syncedCfg.lastSyncedAt,
-          updatedBy: syncedCfg.lastSyncedBy,
-          silent: false,
-          message: outcome.message,
-        });
-      } else {
-        setCloudSyncMeta({
-          cloudSyncEnabled: true,
-          cloudSyncStatus: 'synced',
-          cloudSyncRev: outcome.rev,
-          cloudSyncAt: syncedCfg.lastSyncedAt,
-          cloudSyncBy: syncedCfg.lastSyncedBy,
-          cloudSyncError: null,
-        });
-        showToast(outcome.message);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '云端同步失败';
-      setCloudSyncMeta({
-        cloudSyncEnabled: true,
-        cloudSyncStatus: 'error',
-        cloudSyncError: msg,
-      });
-      showToast(`同步失败：${msg}`);
-    } finally {
-      setBusy(false);
+    const persisted = loadCloudSyncConfig();
+    if (!persisted.enabled || persisted.serverUrl !== serverUrl || persisted.passphrase !== cleanPass ||
+        persisted.namespace !== namespace || persisted.rememberPassphrase !== cfg.rememberPassphrase ||
+        (cfg.deviceName.trim() && persisted.deviceName !== cfg.deviceName.trim())) {
+      showToast(storageError);
+      return;
     }
+    setCfg(persisted);
+    if (!sameVault) setCloudSyncMeta({ cloudSyncRev: 0, cloudSyncAt: null, cloudSyncBy: null });
+    // Use the same serialized, edit-aware sync as the header and background jobs.
+    triggerCloudSyncNow();
   };
 
   const handleDisconnect = () => {
-    const cleared = clearCloudSyncPassphrase();
+    clearCloudSyncPassphrase();
+    const cleared = loadCloudSyncConfig();
+    if (cleared.enabled || cleared.passphrase) {
+      showToast(storageError);
+      return;
+    }
     setCfg(cleared);
     setCloudSyncMeta({
       cloudSyncEnabled: false,
@@ -155,7 +114,7 @@ export function CloudSyncCard() {
 
   const isConnected = cfg.enabled && cfg.passphrase.trim().length >= 4;
 
-  const syncing = busy || cloudSyncStatus === 'syncing';
+  const syncing = cloudSyncStatus === 'syncing';
   const weak = cfg.passphrase.length >= 4 && cfg.passphrase.length < 8;
 
   return (
@@ -186,7 +145,7 @@ export function CloudSyncCard() {
             type={showPass ? 'text' : 'password'}
             value={cfg.passphrase}
             onChange={(e) => setCfg((prev) => ({ ...prev, passphrase: e.target.value }))}
-            onKeyDown={(e) => e.key === 'Enter' && !busy && void handleConnectAndSync()}
+            onKeyDown={(e) => e.key === 'Enter' && !syncing && handleConnectAndSync()}
             placeholder={tr(locale, '同步口令', 'Passphrase')}
             aria-label={tr(locale, '同步口令', 'Sync passphrase')}
             className="lp-inline h-full w-full min-w-0 bg-transparent pl-3.5 text-base text-ink outline-none placeholder:text-ink-3"
@@ -195,7 +154,7 @@ export function CloudSyncCard() {
             {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </span>
-        <Button className="h-11" disabled={syncing || cfg.passphrase.trim().length < 4} onClick={() => void handleConnectAndSync()}>
+        <Button className="h-11" disabled={syncing || cfg.passphrase.trim().length < 4} onClick={handleConnectAndSync}>
           {isConnected ? tr(locale, '现在同步', 'Sync now') : tr(locale, '开启同步', 'Turn on')}
         </Button>
       </div>
@@ -203,7 +162,7 @@ export function CloudSyncCard() {
         {weak
           ? tr(locale, '这个口令太短，容易被猜中。用 8 位以上，字母数字混着来，别用生日。', 'Short passphrases are easy to guess. Use 8 or more letters and numbers.')
           : isConnected && activeAt
-            ? tr(locale, `上次同步 ${formatSyncTime(activeAt, locale)}${activeBy ? `，来自${activeBy}` : ''}`, `Last synced ${formatSyncTime(activeAt, locale)}${activeBy ? ` from ${activeBy}` : ''}`)
+            ? tr(locale, `上次同步 ${formatSyncTime(activeAt, locale)}（北京时间）${activeBy ? `，来自${activeBy}` : ''}`, `Last synced ${formatSyncTime(activeAt, locale)} (UTC+8)${activeBy ? ` from ${activeBy}` : ''}`)
             : tr(locale, '口令只有你知道，忘了就解不开云端那份。新设备填上就能取回记录。', 'Only you know it, and it cannot be recovered. Enter it on a new device to get your records.')}
       </p>
 
@@ -214,9 +173,16 @@ export function CloudSyncCard() {
           type="checkbox"
           checked={cfg.rememberPassphrase}
           onChange={(e) => {
-            const updated = { ...cfg, rememberPassphrase: e.target.checked };
-            setCfg(updated);
-            saveCloudSyncConfig(updated);
+            // Pending form edits must not switch vaults or roll back a background sync's revision.
+            const rememberPassphrase = e.target.checked;
+            const current = loadCloudSyncConfig();
+            saveCloudSyncConfig({ ...current, rememberPassphrase });
+            const saved = loadCloudSyncConfig();
+            if (saved.rememberPassphrase !== rememberPassphrase || saved.passphrase !== current.passphrase) {
+              showToast(storageError);
+              return;
+            }
+            setCfg((prev) => ({ ...prev, rememberPassphrase }));
           }}
         />
         {tr(locale, '记住口令，打开就自动同步', 'Remember it and sync on open')}

@@ -1,5 +1,5 @@
 import type { AppPreferences, AppTab } from '@/types/health';
-import { formatDisplayDate } from '@/lib/date';
+import { formatDisplayDate, parseIsoDate } from '@/lib/date';
 
 export type AppLocale = AppPreferences['locale'];
 
@@ -45,9 +45,8 @@ export function formatDisplayDateLocalized(
   if (!isEnglishLocale(locale)) {
     return formatDisplayDate(iso, todayIso);
   }
-  const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  const label = `${EN_MONTHS[dt.getMonth()] ?? 'Jan'} ${dt.getDate()}, ${EN_WEEKDAYS[dt.getDay()] ?? ''}`;
+  const dt = parseIsoDate(iso);
+  const label = `${EN_MONTHS[dt.getUTCMonth()] ?? 'Jan'} ${dt.getUTCDate()}, ${EN_WEEKDAYS[dt.getUTCDay()] ?? ''}`;
   if (iso === todayIso) return `Today ${label}`;
   return label;
 }

@@ -1,5 +1,6 @@
 import type { FoodLogEntry, HealthDataState } from '@/types/health';
 import type { DailyWeightPoint } from '@/lib/nutrition';
+import { parseHhMm } from '@/lib/clock';
 
 export interface StorageHealthReport {
   bytesUsed: number;
@@ -66,7 +67,7 @@ function escapeCsvCell(val: string | number | undefined): string {
 }
 
 export function buildFoodCsv(foodLogs: FoodLogEntry[]): string {
-  const header = '日期,餐次,食物名称,克重,热量kcal,蛋白g,碳水g,脂肪g,纤维g';
+  const header = '日期,餐次,食物名称,克重,热量kcal,蛋白g,碳水g,脂肪g,纤维g,进食时间（北京时间）';
   const rows = foodLogs.map((f) =>
     [
       f.date,
@@ -78,6 +79,7 @@ export function buildFoodCsv(foodLogs: FoodLogEntry[]): string {
       f.carbs,
       f.fat,
       f.fiber,
+      parseHhMm(f.eatenAt) === null ? '' : f.eatenAt,
     ].join(','),
   );
   return `\uFEFF${[header, ...rows].join('\n')}`;

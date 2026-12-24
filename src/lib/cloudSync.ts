@@ -144,22 +144,22 @@ export function saveCloudSyncConfig(cfg: CloudSyncConfig): void {
   };
 
   try {
-    if (clean.rememberPassphrase) {
-      window.sessionStorage.removeItem(CLOUD_SYNC_SESSION_PASS_KEY);
-      window.localStorage.setItem(CLOUD_SYNC_CONFIG_KEY, JSON.stringify(clean));
+    const previousPass = window.sessionStorage.getItem(CLOUD_SYNC_SESSION_PASS_KEY);
+    if (!clean.rememberPassphrase && clean.passphrase) {
+      window.sessionStorage.setItem(CLOUD_SYNC_SESSION_PASS_KEY, clean.passphrase);
     } else {
-      if (clean.passphrase) {
-        window.sessionStorage.setItem(CLOUD_SYNC_SESSION_PASS_KEY, clean.passphrase);
-      } else {
-        window.sessionStorage.removeItem(CLOUD_SYNC_SESSION_PASS_KEY);
-      }
-      window.localStorage.setItem(
-        CLOUD_SYNC_CONFIG_KEY,
-        JSON.stringify({ ...clean, passphrase: '' }),
-      );
+      window.sessionStorage.removeItem(CLOUD_SYNC_SESSION_PASS_KEY);
+    }
+    try {
+      const persisted = clean.rememberPassphrase ? clean : { ...clean, passphrase: '' };
+      window.localStorage.setItem(CLOUD_SYNC_CONFIG_KEY, JSON.stringify(persisted));
+    } catch {
+      // Never pair a new session passphrase with the previous vault's server and revision.
+      if (previousPass === null) window.sessionStorage.removeItem(CLOUD_SYNC_SESSION_PASS_KEY);
+      else window.sessionStorage.setItem(CLOUD_SYNC_SESSION_PASS_KEY, previousPass);
     }
   } catch {
-    // ignore storage quota errors
+    // Restricted storage. The settings page checks the result before starting sync.
   }
 }
 
@@ -170,6 +170,8 @@ export function clearCloudSyncPassphrase(): CloudSyncConfig {
     enabled: false,
     passphrase: '',
     lastSyncedRev: 0,
+    lastSyncedAt: null,
+    lastSyncedBy: null,
   };
   saveCloudSyncConfig(next);
   try {
@@ -413,7 +415,8 @@ export function mergeHealthStates(
     local.fastingSessions ?? [],
     remote.fastingSessions ?? [],
     deletedIds,
-    (f) => f.endAt ?? f.startAt ?? 0,
+    // Undo may re-open a fast. Older clients only have the start/end timestamps.
+    (f) => f.updatedAt ?? f.endAt ?? f.startAt ?? 0,
     prefer,
   ).sort((a, b) => a.startAt - b.startAt);
 

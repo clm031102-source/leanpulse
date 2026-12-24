@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { toHhMm } from '@/lib/clock';
+import { addDaysIso } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { formatWeight } from '@/lib/units';
 import type { DayData } from '@/lib/useDayData';
@@ -121,9 +122,7 @@ export function DayTimeline({
   }, [dial]);
 
   const yesterday = useMemo(() => {
-    const d = new Date(`${data.date}T12:00:00`);
-    d.setDate(d.getDate() - 1);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const iso = addDaysIso(data.date, -1);
     return new Set(foodLogs.filter((f) => f.date === iso).map((f) => f.mealType));
   }, [data.date, foodLogs]);
 

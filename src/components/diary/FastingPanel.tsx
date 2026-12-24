@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, beijingDateTimeMs, formatBeijingTime, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { checkFastWindow } from '@/lib/mealFasting';
+import { useWallClock } from '@/lib/useNow';
 import { deriveOvernightFasts } from '@/lib/dayClock';
 import { tr } from '@/lib/i18n';
 import { getProtocolHours } from '@/lib/nutrition';
@@ -19,8 +21,23 @@ export function FastingPanel() {
   const logCompletedFast = useHealthStore((s) => s.logCompletedFast);
   const deleteFastingSession = useHealthStore((s) => s.deleteFastingSession);
   const [hours, setHours] = useState('14');
+  const selected = useHealthStore((s) => s.selectedDate);
+  const [date, setDate] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
   const goal = getProtocolHours(profile.fastingProtocol, profile.customFastingHours);
-  const today = toLocalIsoDate();
+  const now = useWallClock();
+  const today = toLocalIsoDate(now);
+  const endDay = date ?? selected;
+  const endTime = time ?? formatBeijingTime(now.getTime());
+  const end = beijingDateTimeMs(endDay, endTime);
+  const issue = checkFastWindow(sessions, Number(hours), end, now.getTime());
+  const start = end - Number(hours) * 3_600_000;
+  const startLabel = issue ? '' : `${formatMonthDay(toLocalIsoDate(new Date(start)))} ${formatBeijingTime(start)}`;
+  const warning = issue && {
+    duration: tr(locale, '时长请填 4 到 48 小时', 'Enter 4 to 48 hours'),
+    time: tr(locale, '结束时间不能留空或晚于现在', 'Choose an end time up to now'),
+    overlap: tr(locale, '和已有的计时重叠了', 'Overlaps another fast'),
+  }[issue];
 
   const timed = useMemo(
     () =>
@@ -31,6 +48,7 @@ export function FastingPanel() {
           date: toLocalIsoDate(new Date(s.endAt as number)),
           hours: Number((((s.endAt as number) - s.startAt) / 3_600_000).toFixed(1)),
           end: s.endAt as number,
+          endedByFood: Boolean(s.endedByFoodId),
         }))
         .sort((a, b) => b.end - a.end),
     [sessions],
@@ -87,23 +105,49 @@ export function FastingPanel() {
       </Card>
       <Card className="lg:col-span-4">
         <PanelTitle zh="手动补一次" en="Add one by hand" />
-        <p className="mt-1.5 text-sm text-ink-2">{tr(locale, '没记饮食的那天，可以直接填小时数，算到现在为止。', 'For a day without food logs. Counts back from now.')}</p>
+        <p className="mt-1.5 text-sm text-ink-2">{tr(locale, '选结束时间，再填这次空腹多久。', 'Choose when the fast ended and how long it lasted.')}</p>
         <form
-          className="mt-4 flex items-center gap-2"
+          className="mt-4 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            logCompletedFast(Number(hours) || goal, goal);
+            if (!issue) logCompletedFast(Number(hours), goal, end);
           }}
         >
-          <input type="number" min={4} max={48} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} aria-label={tr(locale, '断食小时数', 'Hours fasted')} className="lp-field no-spinner h-10 w-20 rounded-xl px-3 text-center text-base font-semibold" />
-          <span className="text-sm text-ink-2">{tr(locale, '小时', 'hours')}</span>
-          <Button type="submit" variant="subtle" className="ml-auto">{tr(locale, '补上', 'Add')}</Button>
+          <fieldset className="min-w-0">
+            <legend className="mb-1.5 text-xs font-semibold text-ink-2">{tr(locale, '结束于（北京时间）', 'Ended at (UTC+8)')}</legend>
+            <div className="grid grid-cols-[1.25fr_1fr] gap-2">
+              <input type="date" required max={today} value={endDay} onChange={(e) => setDate(e.target.value)}
+                aria-label={tr(locale, '断食结束日期', 'Fast end date')} className="lp-field h-10 w-full min-w-0 rounded-xl px-1.5 text-base" />
+              <input type="time" required max={endDay === today ? formatBeijingTime(now.getTime()) : undefined}
+                value={endTime} onChange={(e) => setTime(e.target.value)}
+                aria-label={tr(locale, '断食结束时间', 'Fast end time')} className="lp-field h-10 w-full min-w-0 rounded-xl px-1.5 text-base" />
+            </div>
+          </fieldset>
+          <div className="flex gap-2">
+            {[14, 16, 18].map((h) => (
+              <Button key={h} size="sm" className="grow" aria-pressed={Number(hours) === h}
+                variant={Number(hours) === h ? 'secondary' : 'subtle'} onClick={() => setHours(String(h))}>
+                {tr(locale, `${h} 小时`, `${h} h`)}
+              </Button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="number" required min={4} max={48} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} aria-label={tr(locale, '断食小时数', 'Hours fasted')} className="lp-field no-spinner h-10 w-20 rounded-xl px-3 text-center text-base font-semibold" />
+            <span className="text-sm text-ink-2">{tr(locale, '小时', 'hours')}</span>
+            <Button type="submit" variant="primary" disabled={!!issue} className="ml-auto">{tr(locale, '补上', 'Add')}</Button>
+          </div>
+          <p className="text-xs text-ink-2" role="status">
+            {warning || tr(locale, `从 ${startLabel} 开始`, `Started ${startLabel}`)}
+          </p>
         </form>
         {timed.length > 0 && (
           <ul className="mt-5 divide-y divide-line border-t border-line">
             {timed.slice(0, 6).map((t) => (
               <li key={t.id} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-ink-2">{t.date.slice(5)}</span>
+                <span className="text-ink-2">
+                  {t.date.slice(5)} {formatBeijingTime(t.end)}
+                  {t.endedByFood && <small className="block">{tr(locale, '进食结束', 'Ended by meal')}</small>}
+                </span>
                 <span className="font-semibold text-ink">{tr(locale, `${t.hours} 小时`, `${t.hours} h`)}</span>
                 <button type="button" onClick={() => deleteFastingSession(t.id)} aria-label={tr(locale, `删除 ${t.date} 的断食`, `Delete fast on ${t.date}`)} className="cursor-pointer rounded-full p-1.5 text-ink-3 hover:bg-chili/14 hover:text-chili-t">
                   <Trash2 className="h-4 w-4" />

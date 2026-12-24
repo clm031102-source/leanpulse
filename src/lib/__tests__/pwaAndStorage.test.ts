@@ -20,9 +20,12 @@ describe('pwaAndStorage helpers', () => {
         fat: 3.2,
         fiber: 0,
         timestamp: 1,
+        eatenAt: '13:25',
       },
     ]);
     expect(foodCsv.startsWith('\uFEFF日期,餐次')).toBe(true);
+    expect(foodCsv).toContain('进食时间（北京时间）');
+    expect(foodCsv.endsWith(',13:25')).toBe(true);
     expect(foodCsv).toContain('"鸡胸肉, ""少油版"""');
 
     const series = computeWeightTrendSeries(demo.weightLogs.slice(0, 5));

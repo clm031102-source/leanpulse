@@ -156,6 +156,18 @@ describe('cloudSync E2EE & multi-device merge', () => {
     expect(merged.dailySteps['2026-12-02']).toBe(7200);
   });
 
+  it('merges a reopened fast by its edit time while respecting legacy completion times', () => {
+    const base = createFreshHealthState();
+    const fast = { id: 'fast-1', startAt: 1000, targetHours: 16 };
+    const reopened = { ...fast, endAt: null, updatedAt: 3000 };
+    const old = { ...base, fastingSessions: [{ ...fast, endAt: 2000 }] };
+    const corrected = { ...base, fastingSessions: [reopened] };
+    expect(mergeHealthStates(corrected, old).fastingSessions).toEqual([reopened]);
+    expect(mergeHealthStates(old, corrected).fastingSessions).toEqual([reopened]);
+    const completed = { ...base, fastingSessions: [{ ...fast, endAt: 4000 }] };
+    expect(mergeHealthStates(corrected, completed).fastingSessions).toEqual(completed.fastingSessions);
+  });
+
   it('encrypts end-to-end, strips API keys, and resolves 409 conflicts via merge-retry', async () => {
     const store = new Map<string, { rev: number; updatedAt: string; updatedBy: string; envelope: unknown }>();
     let lastUploadedBody = '';

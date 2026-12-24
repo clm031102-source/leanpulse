@@ -22,23 +22,40 @@ export const WEEKDAY_LABELS_EN: Record<WeekdayKey, string> = {
   sun: 'Sun',
 };
 
-/** Returns local YYYY-MM-DD without UTC off-by-one drift */
-export function toLocalIsoDate(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+// One UTC+8 calendar for the UI and CLI. Stored timestamps remain absolute.
+export const BEIJING_OFFSET_MS = 8 * 3_600_000;
+
+function beijingWallTime(ms: number): string {
+  const shifted = new Date(ms + BEIJING_OFFSET_MS);
+  return Number.isFinite(shifted.getTime()) ? shifted.toISOString() : '';
 }
 
+/** App-local YYYY-MM-DD is always the Beijing calendar date. */
+export function toLocalIsoDate(date: Date = new Date()): string {
+  return beijingWallTime(date.getTime()).slice(0, 10);
+}
+
+export function formatBeijingTime(ms: number): string {
+  return beijingWallTime(ms).slice(11, 16) || '--:--';
+}
+
+/** Reject invalid dates and times that Date.parse would otherwise normalize. */
+export function beijingDateTimeMs(iso: string, time: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !/^\d{2}:\d{2}$/.test(time)) return NaN;
+  const local = `${iso}T${time}`;
+  const ms = Date.parse(`${local}:00Z`) - BEIJING_OFFSET_MS;
+  return beijingWallTime(ms).slice(0, 16) === local ? ms : NaN;
+}
+
+/** Calendar-only dates are carried at UTC midnight. Use UTC accessors for arithmetic. */
 export function parseIsoDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
+  return new Date(`${iso}T00:00:00Z`);
 }
 
 export function addDaysIso(iso: string, deltaDays: number): string {
   const dt = parseIsoDate(iso);
-  dt.setDate(dt.getDate() + deltaDays);
-  return toLocalIsoDate(dt);
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : '';
 }
 
 export function diffDaysIso(fromIso: string, toIso: string): number {
@@ -48,13 +65,13 @@ export function diffDaysIso(fromIso: string, toIso: string): number {
 }
 
 export function getWeekdayKey(iso: string): WeekdayKey {
-  const day = parseIsoDate(iso).getDay(); // 0=Sun, 1=Mon...
+  const day = parseIsoDate(iso).getUTCDay(); // 0=Sun, 1=Mon...
   return day === 0 ? 'sun' : WEEKDAY_KEYS[day - 1];
 }
 
 /** Monday of the week containing iso */
 export function getWeekStartIso(iso: string): string {
-  const day = parseIsoDate(iso).getDay();
+  const day = parseIsoDate(iso).getUTCDay();
   const offsetToMon = day === 0 ? -6 : 1 - day;
   return addDaysIso(iso, offsetToMon);
 }

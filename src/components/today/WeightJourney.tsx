@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { diffDaysIso } from '@/lib/date';
+import { diffDaysIso, parseIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { buildWeightMilestonePlan } from '@/lib/milestones';
 import { formatWeight, formatWeightNumber, weightUnitLabel } from '@/lib/units';
@@ -71,7 +71,7 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
     ? tr(
         locale,
         `${Number(goalDate.slice(0, 4))} 年 ${Number(goalDate.slice(5, 7))} 月${Number(goalDate.slice(8)) <= 10 ? '上旬' : Number(goalDate.slice(8)) <= 20 ? '中旬' : '下旬'}`,
-        new Date(`${goalDate}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        parseIsoDate(goalDate).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }),
       )
     : null;
 

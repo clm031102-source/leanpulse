@@ -21,7 +21,6 @@ import {
   type AiVisionConfig,
 } from '@/lib/aiScreenshotImport';
 import {
-  sendAiCoachChatTurn,
   SEVEN_PHOTO_DEMO_REPLY,
   testAiConnection,
   type AiChatMessage,
@@ -35,39 +34,60 @@ import {
 } from '@/lib/nutrition';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
+import { formatBeijingTime } from '@/lib/date';
+import { foodLabel, servingText } from '@/lib/foodNames';
+import { MEAL_LABEL } from '@/lib/mealLabels';
 import { useHealthStore } from '@/store/useHealthStore';
+import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
 import type { MealType } from '@/types/health';
 import { Button, Card } from '@/components/ui/Primitives';
 import { RichChatText } from '@/components/ai/RichChatText';
-
-const CHAT_STORAGE_KEY = 'leanpulse-ai-chat-history-v1';
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function loadChatHistory(): AiChatMessage[] {
-  try {
-    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as AiChatMessage[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+function MealReceipt({ ids }: { ids: string[] }) {
+  const locale = useLocale();
+  const logs = useHealthStore((s) => s.foodLogs);
+  const sessions = useHealthStore((s) => s.fastingSessions);
+  const undo = useHealthStore((s) => s.undoFoodBatch);
+  const rows = logs.filter((f) => ids.includes(f.id));
+  if (!rows.length) {
+    return <p className="mt-2 text-xs text-ink-3">{tr(locale, '这餐已撤销或移除', 'Meal removed')}</p>;
   }
-}
-
-function saveChatHistory(messages: AiChatMessage[]): void {
-  try {
-    // Store text + structured actions cleanly (strip bulky raw base64 from older persisted turns to keep storage light)
-    const compact = messages.slice(-24).map((m) => ({
-      ...m,
-      images: m.images?.map((img) => ({ ...img, dataUrl: '' })),
-    }));
-    window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(compact));
-  } catch {
-    // Ignore storage quota errors
-  }
+  const ended = sessions.find((s) => s.endedByFoodId && ids.includes(s.endedByFoodId));
+  const total = sumMacros(rows);
+  return (
+    <section aria-label={tr(locale, '入账明细', 'Logged foods')} className="mt-3 space-y-2 text-xs tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="inline-flex items-center gap-1 text-leaf-t">
+          <Check className="h-4 w-4" /> {tr(locale, '已经记上了', 'Logged')}
+        </strong>
+        <span className="text-ink-2">{rows[0].date}</span>
+      </div>
+      <div className="space-y-2 border-y border-line py-2">
+        {rows.map((f) => (
+          <div key={f.id} className="flex items-center justify-between gap-3">
+            <span className="min-w-0 break-words">
+              {f.eatenAt} {MEAL_LABEL[f.mealType][locale]} · {foodLabel(f, locale, true)}
+              <span className="ml-1.5 text-ink-2">{servingText(f, locale)}</span>
+            </span>
+            <span className="shrink-0">{f.calories} kcal</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{total.calories} kcal · {tr(locale, '蛋白质', 'Protein')} {total.protein} g</strong>
+        <Button size="sm" variant="subtle" onClick={() => undo(rows.map((f) => f.id))}>
+          {tr(locale, '撤销这餐', 'Undo meal')}
+        </Button>
+      </div>
+      {ended?.endAt && (
+        <p className="text-leaf-t">{tr(locale, '断食结束于', 'Fast ended at')} {formatBeijingTime(ended.endAt)}</p>
+      )}
+    </section>
+  );
 }
 
 function ActionConfirmCard({
@@ -75,15 +95,18 @@ function ActionConfirmCard({
   initialActions,
   committed,
   selectedDate,
+  eatenAt,
   onCommitted,
 }: {
   messageId: string;
   initialActions: AiScreenshotExtraction;
   committed?: boolean;
   selectedDate: string;
-  onCommitted: (msgId: string) => void;
+  eatenAt?: string;
+  onCommitted: (msgId: string, selected: AiScreenshotExtraction | null, ids?: string[]) => void;
 }) {
   const commit = useHealthStore((s) => s.commitQuickLog);
+  const addFoodBatch = useHealthStore((s) => s.addFoodBatch);
   const customFoods = useHealthStore((s) => s.customFoods);
   const addCustomFood = useHealthStore((s) => s.addCustomFood);
   const updateCustomFood = useHealthStore((s) => s.updateCustomFood);
@@ -94,6 +117,7 @@ function ActionConfirmCard({
   );
   const [saveToCatalog, setSaveToCatalog] = useState(true);
   const [includeWeight, setIncludeWeight] = useState(Boolean(initialActions.weight));
+  const [includeMeasurements, setIncludeMeasurements] = useState(Boolean(initialActions.measurements));
   const [includeSteps, setIncludeSteps] = useState(Boolean(initialActions.steps));
   const [includeEx, setIncludeEx] = useState(initialActions.exercises.length > 0);
   const [includeWater, setIncludeWater] = useState(Boolean(initialActions.waterMl));
@@ -136,7 +160,7 @@ function ActionConfirmCard({
     (includeEx ? draft.exercises.length : 0) +
     (includeWater && draft.waterMl ? 1 : 0) +
     (includeSleep && draft.sleep ? 1 : 0) +
-    (draft.measurements ? 1 : 0);
+    (includeMeasurements && draft.measurements ? 1 : 0);
 
   const totalKcal = checkedFoodIdx.reduce((s, idx) => s + (draft.foods[idx]?.calories ?? 0), 0);
   const totalProtein = checkedFoodIdx.reduce((s, idx) => s + (draft.foods[idx]?.protein ?? 0), 0);
@@ -166,17 +190,19 @@ function ActionConfirmCard({
         else addCustomFood(food);
       }
     }
-    // One batch, so one undo takes back everything the card added
+    const foods = picked.map((f) => ({ ...f, date: selectedDate, eatenAt }));
+    if (foods.length === totalSelected) {
+      onCommitted(messageId, null, addFoodBatch(foods));
+      return;
+    }
+    // Keep a single v3 undo for cards that also include health metrics.
     commit({
-      foods: picked.map((f) => ({
-        date: selectedDate, mealType: f.mealType, name: f.name, grams: f.grams, servingLabel: f.servingLabel,
-        calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber,
-      })),
+      foods,
       weight:
         includeWeight && draft.weight
           ? { date: selectedDate, weightKg: draft.weight.weightKg, bodyFatPct: draft.weight.bodyFatPct, mood: draft.weight.mood ?? 'calm', note: draft.weight.note }
           : undefined,
-      measurement: draft.measurements ? { date: selectedDate, ...draft.measurements } : undefined,
+      measurement: includeMeasurements && draft.measurements ? { date: selectedDate, ...draft.measurements } : undefined,
       steps: includeSteps && draft.steps ? { date: selectedDate, steps: draft.steps } : undefined,
       exercises: includeEx
         ? draft.exercises.map((ex) => ({ date: selectedDate, name: ex.name, category: ex.category, durationMin: ex.durationMin, met: 5, caloriesBurned: ex.caloriesBurned }))
@@ -187,19 +213,30 @@ function ActionConfirmCard({
           ? { date: selectedDate, hours: draft.sleep.hours, quality: draft.sleep.quality, highSodium: draft.sleep.highSodium }
           : undefined,
     });
-    onCommitted(messageId);
+    onCommitted(messageId, {
+      ...draft, foods: picked,
+      weight: includeWeight ? draft.weight : null,
+      measurements: includeMeasurements ? draft.measurements : null,
+      steps: includeSteps ? draft.steps : null,
+      exercises: includeEx ? draft.exercises : [],
+      waterMl: includeWater ? draft.waterMl : null,
+      sleep: includeSleep ? draft.sleep : null,
+    });
   };
 
   return (
     <div className="mt-4 min-w-0 max-w-full text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-ink">{committed ? '已经记上了' : `要记的 ${totalSelected} 样`}</span>
+        <span className="font-semibold text-ink">{committed ? '已经记上了' : `要记的 ${totalSelected} 样`} · {selectedDate} {draft.foods.length > 0 && eatenAt}</span>
         {totalKcal > 0 && (
           <span className="text-ink-2">{`${totalKcal.toLocaleString()} 千卡，蛋白质 ${totalProtein.toFixed(0)} 克`}</span>
         )}
       </div>
 
       {/* Foods editable list */}
+      {!committed && draft.needsFoodReview && draft.foods.length > 0 && (
+        <p className="mt-2 text-xs text-brine-t">食物明细或份量不确定，请核对后再记。</p>
+      )}
       {draft.foods.length > 0 && (
         <div className="mt-2 divide-y divide-line border-y border-line">
           {draft.foods.map((f, idx) => {
@@ -267,8 +304,17 @@ function ActionConfirmCard({
       )}
 
       {/* Other health metrics */}
-      {(draft.weight || draft.steps || draft.exercises.length > 0 || draft.waterMl || draft.sleep) && (
+      {(draft.weight || draft.measurements || draft.steps || draft.exercises.length > 0 || draft.waterMl || draft.sleep) && (
         <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {draft.measurements && (
+            <label className="flex cursor-pointer items-center gap-2.5 py-1.5">
+              <input type="checkbox" disabled={committed} checked={includeMeasurements}
+                onChange={(e) => setIncludeMeasurements(e.target.checked)} />
+              <span>{Object.entries({ 腰围: draft.measurements.waistCm, 臀围: draft.measurements.hipCm,
+                胸围: draft.measurements.chestCm, 大腿围: draft.measurements.thighCm })
+                .filter(([, cm]) => cm !== undefined).map(([label, cm]) => `${label} ${cm} cm`).join(' / ')}</span>
+            </label>
+          )}
           {draft.weight && (
             <label className="flex cursor-pointer items-center gap-2.5 py-1.5">
               <input
@@ -383,28 +429,25 @@ export function AiAssistantView() {
     models?: string[];
   } | null>(null);
 
-  const [messages, setMessages] = useState<AiChatMessage[]>(() => loadChatHistory());
+  const { messages, sending, setMessages } = useCoachChat();
   const [inputText, setInputText] = useState('');
   const [pendingImages, setPendingImages] = useState<ChatImageAttachment[]>([]);
-  const [sending, setSending] = useState(false);
+  const inputRevision = useRef(0);
 
   const albumInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    saveChatHistory(messages);
-  }, [messages]);
-
   // Follow new messages inside the chat only. scrollIntoView also moved the whole page,
   // so opening this tab used to hide its own header.
-  const seenCount = useRef(messages.length);
+  const seenMessage = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (messages.length === seenCount.current && !sending) return;
-    seenCount.current = messages.length;
+    const latest = messages.at(-1)?.id;
+    if (latest === seenMessage.current) return;
+    seenMessage.current = latest;
     const box = bottomRef.current?.parentElement;
     box?.scrollTo?.({ top: box.scrollHeight, behavior: 'smooth' });
-  }, [messages.length, sending]);
+  }, [messages]);
 
   // A question handed over from the log sheet
   const aiDraft = useHealthStore((s) => s.aiDraft);
@@ -515,57 +558,28 @@ export function AiAssistantView() {
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? inputText).trim();
     if (!text && pendingImages.length === 0) return;
-    if (sending) return;
+    if (useCoachChat.getState().sending) return;
 
     const currentImgs = [...pendingImages];
     const userMsg: AiChatMessage = {
       id: uid('msg-u'),
       role: 'user',
-      text: text || `请识别这 ${currentImgs.length} 张图并帮我自动填入数据`,
+      text,
       images: currentImgs.length > 0 ? currentImgs : undefined,
       timestamp: Date.now(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const sentRevision = inputRevision.current;
     setInputText('');
     setPendingImages([]);
-    setSending(true);
-
-    try {
-      const { displayText, actions } = await sendAiCoachChatTurn({
-        config,
-        history: messages,
-        newUserText: userMsg.text,
-        newImages: currentImgs,
-        healthContext,
-      });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: uid('msg-a'),
-          role: 'assistant',
-          text: displayText,
-          actions,
-          timestamp: Date.now(),
-        },
-      ]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '请求失败，请检查配置';
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: uid('msg-e'),
-          role: 'assistant',
-          text: msg,
-          isError: true,
-          timestamp: Date.now(),
-        },
-      ]);
-      if (msg.includes('API Key')) {
-        setShowConfig(true);
+    await answerCoachMessage(userMsg, config, healthContext, overrideText !== undefined);
+    const last = useCoachChat.getState().messages.at(-1);
+    if (last?.isError) {
+      if (sentRevision === inputRevision.current) {
+        setInputText((draft) => draft || text);
+        setPendingImages((files) => files.length ? files : currentImgs);
       }
-    } finally {
-      setSending(false);
+      if (last.text.includes('API Key')) setShowConfig(true);
     }
   };
 
@@ -586,6 +600,7 @@ export function AiAssistantView() {
       role: 'assistant',
       text: SEVEN_PHOTO_DEMO_REPLY.displayText,
       actions: SEVEN_PHOTO_DEMO_REPLY.actions,
+      recordDate: selectedDate,
       timestamp: Date.now() + 1,
     };
     setMessages((prev) => [...prev, uMsg, aMsg]);
@@ -602,8 +617,8 @@ export function AiAssistantView() {
           <p className="mt-1.5 max-w-[60ch] text-sm leading-relaxed text-ink-2">
             {tr(
               locale,
-              `包装背面、电子秤、外卖都行，一次最多 9 张，再说一句吃了多少。${healthContext.remainingCalories >= 0 ? `你今天还能吃 ${healthContext.remainingCalories.toLocaleString()} 千卡` : `你今天已经多吃了 ${Math.abs(healthContext.remainingCalories).toLocaleString()} 千卡`}，蛋白质${healthContext.remainingProteinG > 0 ? `还差 ${healthContext.remainingProteinG} 克` : '已经吃够'}，我会按这个来回答。`,
-              `Labels, kitchen scales or takeaway: up to 9 photos, then say how much you had. It knows you have ${healthContext.remainingCalories.toLocaleString()} kcal left today.`,
+              `说清吃了什么，常见食物直接记。只发照片会先请你核对，一次最多 9 张。${healthContext.remainingCalories >= 0 ? `当天还剩 ${healthContext.remainingCalories.toLocaleString()} 千卡` : `当天超出 ${Math.abs(healthContext.remainingCalories).toLocaleString()} 千卡`}，蛋白质${healthContext.remainingProteinG > 0 ? `还差 ${healthContext.remainingProteinG} 克` : '已经吃够'}。`,
+              `Tell me what you ate to log common foods directly. Photos alone need review, up to 9 at a time. ${healthContext.remainingCalories.toLocaleString()} kcal left for this day.`,
             )}
           </p>
         </div>
@@ -790,8 +805,9 @@ export function AiAssistantView() {
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <p className="max-w-md text-sm leading-relaxed text-ink-2">
-                可以这样说：
-                <span className="text-ink">“图 1、2 的面包早餐吃了两个，午饭是图 3 的面饼一个，加图 4 一袋鸡胸肉丸。”</span>
+                {tr(locale, '试试说', 'Try saying ')}
+                <span className="text-ink">{tr(locale, '“我刚吃了两个鸡蛋，喝了 250ml 牛奶”', '“110g egg, 250ml milk”')}</span>
+                {tr(locale, '，记错可整餐撤销。', '. You can undo the entire meal.')}
               </p>
 
               {/* Quick Starter Chips */}
@@ -872,16 +888,22 @@ export function AiAssistantView() {
                     </div>
                   )}
 
+                  {msg.mealIds?.length ? <MealReceipt ids={msg.mealIds} /> : null}
+
                   {/* Interactive Action Confirmation Card */}
                   {msg.role === 'assistant' && msg.actions && (
                     <ActionConfirmCard
+                      key={msg.committed ? 'saved' : 'draft'}
                       messageId={msg.id}
                       initialActions={msg.actions}
                       committed={msg.committed}
-                      selectedDate={selectedDate}
-                      onCommitted={(id) =>
+                      selectedDate={msg.recordDate ?? selectedDate}
+                      eatenAt={msg.eatenAt}
+                      onCommitted={(id, actions, ids) =>
                         setMessages((prev) =>
-                          prev.map((m) => (m.id === id ? { ...m, committed: true } : m)),
+                          prev.map((m) => m.id === id ? {
+                            ...m, committed: true, mealIds: ids ?? m.mealIds, actions,
+                          } : m),
                         )
                       }
                     />
@@ -891,10 +913,7 @@ export function AiAssistantView() {
                   {msg.role === 'assistant' && !msg.isError && (
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-line/60 pt-1.5 text-xs text-ink-3">
                       <span className="tabular-nums">
-                        {new Date(msg.timestamp).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                        {formatBeijingTime(msg.timestamp)}
                       </span>
                       <button
                         type="button"
@@ -920,7 +939,7 @@ export function AiAssistantView() {
             <div className="flex items-start">
               <div className="lp-surface-2 inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-xs text-ink-2">
                 <Loader2 className="h-4 w-4 animate-spin text-yolk-t" />
-                正在看图，算热量
+                {tr(locale, '正在处理', 'Working…')}
               </div>
             </div>
           )}
@@ -1056,13 +1075,14 @@ export function AiAssistantView() {
                 rows={2}
                 value={inputText}
                 onPaste={(e) => void handlePaste(e)}
-                onChange={(e) => setInputText(e.target.value)}
+                onChange={(e) => { inputRevision.current++; setInputText(e.target.value); }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     void handleSend();
                   }
                 }}
+                aria-label="报餐或提问"
                 placeholder="吃了什么，或者想问什么"
                 className="lp-surface-2 flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
               />

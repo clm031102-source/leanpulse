@@ -197,6 +197,9 @@ export interface FastingSession {
   startAt: number;
   targetHours: number;
   endAt: number | null;
+  /** Only auto-closed sessions can be reopened by undoing a meal. */
+  endedByFoodId?: string;
+  updatedAt?: number;
 }
 
 export interface CheckInRecord {

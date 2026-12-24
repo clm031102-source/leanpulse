@@ -220,6 +220,7 @@ export interface AiScreenshotExtraction {
     | 'mixed';
   summaryZh: string;
   foods: ExtractedFoodDraft[];
+  needsFoodReview?: boolean;
   weight: ExtractedWeightDraft | null;
   measurements: ExtractedMeasurementDraft | null;
   steps: number | null;
@@ -268,7 +269,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
   const foods: ExtractedFoodDraft[] = rawFoods
     .map((item) => {
       const f = (item ?? {}) as Record<string, unknown>;
-      const name = String(f.name ?? '').trim();
+      const name = typeof f.name === 'string' ? f.name.trim() : '';
       if (!name) return null;
       const mealRaw = String(f.mealType ?? defaultMeal) as MealType;
       const mealType: MealType = VALID_MEALS.has(mealRaw) ? mealRaw : defaultMeal;
@@ -278,7 +279,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
       const protein = Number(clamp(num(f.protein, 0), 0, 300).toFixed(1));
       const carbs = Number(clamp(num(f.carbs, 0), 0, 500).toFixed(1));
       const fat = Number(clamp(num(f.fat, 0), 0, 250).toFixed(1));
-      const fiber = Number(clamp(num(f.fiber, 1), 0, 80).toFixed(1));
+      const fiber = Number(clamp(num(f.fiber, 0), 0, 80).toFixed(1));
       const macroKcal = Math.round(protein * 4 + carbs * 4 + fat * 9);
       if (calories === 0 && macroKcal > 0) {
         calories = macroKcal;
@@ -333,6 +334,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
         chestCm: chestCm >= 50 && chestCm <= 180 ? Number(chestCm.toFixed(1)) : undefined,
         thighCm: thighCm >= 30 && thighCm <= 110 ? Number(thighCm.toFixed(1)) : undefined,
       };
+      if (!Object.values(measurements).some((value) => value !== undefined)) measurements = null;
     }
   }
 
@@ -385,7 +387,13 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
 
   return {
     detectedScene: validScenes.has(sceneRaw) ? sceneRaw : 'mixed',
-    summaryZh: String(obj.summaryZh ?? '已完成截图结构化解析，请核对后一键填入。').trim(),
+    summaryZh: String(obj.summaryZh ?? '识别完成。').trim(),
+    needsFoodReview: obj.needsFoodReview === true || foods.length !== rawFoods.length || rawFoods.some((item) => {
+      const grams = num(item?.grams);
+      const calories = num(item?.calories);
+      return grams < 5 || grams > 3000 || calories <= 0 || calories > 5000 ||
+        (item?.mealType != null && !VALID_MEALS.has(item.mealType));
+    }),
     foods,
     weight,
     measurements,

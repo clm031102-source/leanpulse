@@ -107,7 +107,7 @@ describe('day dial', () => {
   });
 
   it('shows the sample profile at late afternoon when opened early', () => {
-    const early = new Date(2026, 11, 24, 3, 20);
+    const early = new Date('2026-12-24T03:20:00+08:00');
     expect(minutesOfDay(getNow(true, early))).toBe(17 * 60 + 20);
     expect(getNow(false, early)).toBe(early);
   });

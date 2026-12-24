@@ -3,6 +3,35 @@ import { analyzeFastingHistory } from '@/lib/fastingAnalytics';
 import type { FastingSession } from '@/types/health';
 
 describe('analyzeFastingHistory', () => {
+  it('checks actual elapsed time even if rounding would appear to hit the goal', () => {
+    const now = Date.parse('2026-12-31T16:05:00Z');
+    const res = analyzeFastingHistory([
+      { id: 'short', startAt: now - 16 * 3_600_000 + 1, endAt: now, targetHours: 16 },
+      { id: 'exact', startAt: now - 40 * 3_600_000, endAt: now - 24 * 3_600_000, targetHours: 16 },
+    ], now);
+    expect(res.goalHitRatePct).toBe(50);
+    expect(res.recentSessions[0]).toMatchObject({
+      endDateLabel: '01/01 00:05',
+      durationLabel: '15h 59m',
+      hitTarget: false,
+    });
+    expect(res.recentSessions[1].hitTarget).toBe(true);
+  });
+
+  it('counts today and 13 previous Beijing calendar days, excluding future and invalid sessions', () => {
+    const now = Date.parse('2027-01-14T12:00:00+08:00');
+    const first = Date.parse('2027-01-01T00:00:00+08:00');
+    const res = analyzeFastingHistory([
+      { id: 'first', startAt: first - 3_600_000, endAt: first, targetHours: 16 },
+      { id: 'older', startAt: first - 7_200_000, endAt: first - 1, targetHours: 16 },
+      { id: 'future', startAt: now - 3_600_000, endAt: now + 1, targetHours: 16 },
+      { id: 'invalid', startAt: now, endAt: now, targetHours: 16 },
+    ], now);
+    expect(res.completedTotal).toBe(2);
+    expect(res.completed14d).toBe(1);
+    expect(res.recentSessions[0].id).toBe('first');
+  });
+
   it('returns zeroed metrics cleanly when no completed fasts exist', () => {
     const res = analyzeFastingHistory([
       { id: 'active-1', startAt: Date.now() - 3_600_000, targetHours: 16, endAt: null },

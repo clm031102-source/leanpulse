@@ -1,17 +1,16 @@
-import { toLocalIsoDate } from '@/lib/date';
+import { BEIJING_OFFSET_MS, parseIsoDate, toLocalIsoDate } from './date.ts';
 
 /** The sample profile is always shown at late afternoon, so its day never looks empty. */
 export const DEMO_CLOCK_MINUTES = 17 * 60 + 20;
 
 export function minutesOfDay(d: Date): number {
-  return d.getHours() * 60 + d.getMinutes();
+  const shifted = new Date(d.getTime() + BEIJING_OFFSET_MS);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }
 
 export function getNow(isDemo: boolean, real: Date = new Date()): Date {
   if (!isDemo || minutesOfDay(real) >= DEMO_CLOCK_MINUTES) return real;
-  const d = new Date(real);
-  d.setHours(Math.floor(DEMO_CLOCK_MINUTES / 60), DEMO_CLOCK_MINUTES % 60, 0, 0);
-  return d;
+  return new Date(dateAtMinutes(toLocalIsoDate(real), DEMO_CLOCK_MINUTES));
 }
 
 export function toHhMm(minutes: number): string {
@@ -27,10 +26,9 @@ export function parseHhMm(value: string | undefined): number | null {
   return h < 24 && m < 60 ? h * 60 + m : null;
 }
 
-/** Epoch ms of a local date at a given minute of the day */
+/** Epoch ms at a given minute of a Beijing calendar day. */
 export function dateAtMinutes(dateIso: string, minutes: number): number {
-  const [y, mo, d] = dateIso.split('-').map(Number);
-  return new Date(y, mo - 1, d, Math.floor(minutes / 60), minutes % 60, 0, 0).getTime();
+  return parseIsoDate(dateIso).getTime() - BEIJING_OFFSET_MS + Math.trunc(minutes) * 60_000;
 }
 
 export function isSameLocalDate(ms: number, dateIso: string): boolean {

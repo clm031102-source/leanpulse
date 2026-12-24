@@ -73,21 +73,19 @@ function startLocalAssetServer() {
       fs.createReadStream(safePath).pipe(res);
     });
 
-    server.on('error', (err) => {
-      if (err && err.code === 'EADDRINUSE') {
-        // Fallback to any free loopback port if 47921 is occupied
-        server.listen(0, '127.0.0.1', () => {
-          const addr = server.address();
-          resolve({ server, port: typeof addr === 'object' && addr ? addr.port : PREFERRED_PORT });
-        });
-      } else {
-        reject(err);
-      }
+    // Both listen attempts share one listener. Resolving with the requested
+    // port after EADDRINUSE would open the other process's UI.
+    server.once('listening', () => {
+      const address = server.address();
+      if (address && typeof address === 'object') resolve({ server, port: address.port });
+      else reject(new Error('Unable to determine LeanPulse server address'));
     });
-
-    server.listen(PREFERRED_PORT, '127.0.0.1', () => {
-      resolve({ server, port: PREFERRED_PORT });
+    server.once('error', (err) => {
+      if (err.code !== 'EADDRINUSE') return reject(err);
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1');
     });
+    server.listen(PREFERRED_PORT, '127.0.0.1');
   });
 }
 
@@ -128,6 +126,10 @@ async function createMainWindow() {
   });
 
   const localOrigin = `http://127.0.0.1:${started.port}`;
+  win.on('page-title-updated', (event) => event.preventDefault());
+  if (started.port !== PREFERRED_PORT) {
+    win.setTitle(`LeanPulse 轻律 v${pkgVersion} · 临时端口（原档案需释放 ${PREFERRED_PORT} 端口后重开）`);
+  }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//i.test(url)) {
@@ -137,7 +139,7 @@ async function createMainWindow() {
   });
 
   win.webContents.on('will-navigate', (event, targetUrl) => {
-    if (!targetUrl.startsWith(localOrigin)) {
+    if (!targetUrl.startsWith(localOrigin + '/')) {
       event.preventDefault();
       if (/^https:\/\//i.test(targetUrl)) {
         void shell.openExternal(targetUrl);
@@ -162,7 +164,7 @@ app.on('second-instance', () => {
   }
 });
 
-app.whenReady().then(() => {
+if (gotLock) app.whenReady().then(() => {
   void createMainWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

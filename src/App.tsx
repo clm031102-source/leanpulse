@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useHealthStore } from '@/store/useHealthStore';
+import { useFollowMidnight } from '@/lib/useNow';
 import { AppShell } from '@/components/shell/AppShell';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
 import { UndoToast } from '@/components/shell/UndoToast';
@@ -50,6 +51,8 @@ function ViewFallback() {
 }
 
 export function App() {
+  // Refresh every route and open modal at midnight, even when browsing an older date.
+  const today = useFollowMidnight();
   const activeTab = useHealthStore((s) => s.activeTab);
   const theme = useHealthStore((s) => s.preferences.theme);
   const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
@@ -70,7 +73,7 @@ export function App() {
 
   return (
     <>
-      <AppShell>
+      <AppShell today={today}>
         <Suspense fallback={<ViewFallback />}>
           <div key={activeTab} className="fade-in">
             {activeTab === 'dashboard' && <TodayView />}

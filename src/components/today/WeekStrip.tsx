@@ -43,7 +43,7 @@ export function WeekStrip({ today }: { today: string }) {
           >
             <MiniDial meals={d.meals} fill={d.kcal / Math.max(1, d.target)} over={over} className="h-12 w-12 sm:h-16 sm:w-16" />
             <span className={cn('mt-0.5 text-xs tabular-nums', on ? 'font-semibold text-ink' : 'text-ink-3')}>
-              {d.date === today ? tr(locale, '今天', 'Today') : `${tr(locale, ZH[dt.getDay()], EN[dt.getDay()])} ${dt.getDate()}`}
+              {d.date === today ? tr(locale, '今天', 'Today') : `${tr(locale, ZH[dt.getUTCDay()], EN[dt.getUTCDay()])} ${dt.getUTCDate()}`}
             </span>
           </button>
         );

@@ -6,8 +6,8 @@ import type {
   WaterLogEntry,
   WeightLogEntry,
 } from '@/types/health';
-import { addDaysIso } from '@/lib/date';
-import { dateAtMinutes, isSameLocalDate, minutesOfDay, parseHhMm } from '@/lib/clock';
+import { addDaysIso, formatBeijingTime } from './date.ts';
+import { dateAtMinutes, isSameLocalDate, minutesOfDay, parseHhMm } from './clock.ts';
 
 /**
  * Turns a day's records into positions on a 24-hour dial.
@@ -32,6 +32,16 @@ const MEAL_WINDOW: Record<MealType, [number, number]> = {
 
 /** Below this a drink such as black coffee does not break a fast */
 export const FAST_BREAKING_KCAL = 25;
+
+/** v2.2 used epoch milliseconds. Keep the diary date even for older backfills. */
+export function normalizeMealTimes(foods: FoodLogEntry[]): FoodLogEntry[] {
+  if (!foods.some((f) => typeof f.eatenAt === 'number')) return foods;
+  return foods.map((f) => {
+    const time: unknown = f.eatenAt;
+    if (typeof time !== 'number') return f;
+    return { ...f, eatenAt: time > 0 && Number.isFinite(new Date(time).getTime()) ? formatBeijingTime(time) : undefined };
+  });
+}
 
 export interface EatenTime {
   minutes: number;

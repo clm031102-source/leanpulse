@@ -8,7 +8,6 @@ import type {
   BodyMeasurementEntry,
   ExerciseLogEntry,
   FoodItem,
-  FastingSession,
   FoodLogEntry,
   HabitDefinition,
   HealthDataState,
@@ -29,8 +28,9 @@ import {
   type CustomPaletteCommandDraft,
 } from '@/lib/commandShortcuts';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
-import { dateAtMinutes, getNow, toHhMm } from '@/lib/clock';
-import { defaultEatenAt, FAST_BREAKING_KCAL, foodMinutes } from '@/lib/dayClock';
+import { getNow, toHhMm } from '@/lib/clock';
+import { defaultEatenAt, normalizeMealTimes } from '@/lib/dayClock';
+import { checkFastWindow, closeFastOnMeal, nextFastUpdate, reconcileRemovedMeals } from '@/lib/mealFasting';
 import { scaleEntryToGrams } from '@/lib/foodEntry';
 import { formatWeight } from '@/lib/units';
 import { getProtocolHours } from '@/lib/nutrition';
@@ -40,6 +40,7 @@ export interface ToastNotice {
   id: string;
   message: string;
   undo?: () => void;
+  mealReceipt?: boolean;
 }
 
 export interface CloudSyncMetaPatch {
@@ -116,8 +117,10 @@ interface HealthStore extends HealthDataState {
 
   // Food & meal templates
   addFoodLog: (entry: NewFoodLog) => void;
+  addFoodBatch: (foods: NewFoodLog[]) => string[];
+  undoFoodBatch: (ids: string[]) => void;
   /** Save several records from one sentence, with a single undo */
-  commitQuickLog: (batch: QuickLogBatch) => number;
+  commitQuickLog: (batch: QuickLogBatch, source?: 'chat') => number;
   setFoodTime: (ids: string[], minutes: number) => void;
   setFoodGrams: (id: string, grams: number) => void;
   deleteFoodLog: (id: string) => void;
@@ -231,25 +234,12 @@ function tombstones(prev: Record<string, number> | undefined, ids: Iterable<stri
   return next;
 }
 
-/**
- * Eating ends a running fast. Returns the sessions to store and, if one was closed, how
- * long it lasted.
- */
-function closeFastOnMeal(
-  sessions: FastingSession[],
-  foods: FoodLogEntry[],
-): { sessions: FastingSession[]; closedHours: number | null } {
-  const active = sessions.find((s) => s.endAt === null);
-  if (!active) return { sessions, closedHours: null };
-  const mealTimes = foods
-    .filter((f) => f.calories >= FAST_BREAKING_KCAL && f.date === toLocalIsoDate())
-    .map((f) => dateAtMinutes(f.date, foodMinutes(f).minutes))
-    .filter((ms) => ms > active.startAt + 30 * 60_000 && ms <= Date.now() + 60_000);
-  if (mealTimes.length === 0) return { sessions, closedHours: null };
-  const endAt = Math.min(...mealTimes);
+function withoutFoods(state: HealthDataState, ids: Set<string>) {
+  const foodLogs = state.foodLogs.filter((f) => !ids.has(f.id));
   return {
-    sessions: sessions.map((s) => (s.id === active.id ? { ...s, endAt } : s)),
-    closedHours: (endAt - active.startAt) / 3_600_000,
+    foodLogs,
+    fastingSessions: reconcileRemovedMeals(state.fastingSessions, foodLogs, ids),
+    deletedIds: tombstones(state.deletedIds, ids),
   };
 }
 
@@ -405,7 +395,19 @@ export const useHealthStore = create<HealthStore>()(
         get().commitQuickLog({ foods: [entry] });
       },
 
-      commitQuickLog: (batch) => {
+      addFoodBatch: (foods) => {
+        const count = get().commitQuickLog({ foods }, 'chat');
+        return get().foodLogs.slice(0, count).map((food) => food.id);
+      },
+
+      undoFoodBatch: (ids) => set((s) => {
+        const wanted = new Set(ids);
+        const existing = new Set(s.foodLogs.filter((food) => wanted.has(food.id)).map((food) => food.id));
+        if (existing.size === 0) return s;
+        return { ...withoutFoods(s, existing), toast: null };
+      }),
+
+      commitQuickLog: (batch, source) => {
         const before = get();
         const isEn = before.preferences.locale === 'en';
         const now = getNow(before.preferences.showDemoBanner);
@@ -494,7 +496,7 @@ export const useHealthStore = create<HealthStore>()(
               else steps[batch.steps.date] = prevSteps;
             }
             return {
-              foodLogs: curr.foodLogs.filter((f) => !ids.has(f.id)),
+              ...withoutFoods(curr, ids),
               waterLogs: curr.waterLogs.filter((w) => !ids.has(w.id)),
               exerciseLogs: curr.exerciseLogs.filter((e) => !ids.has(e.id)),
               weightLogs: curr.weightLogs.filter((w) => !ids.has(w.id)),
@@ -511,15 +513,6 @@ export const useHealthStore = create<HealthStore>()(
                   }
                 : {}),
               ...(batch.steps ? { dailySteps: steps } : {}),
-              ...(fast.closedHours !== null
-                ? {
-                    fastingSessions: curr.fastingSessions.map(
-                      (f) => before.fastingSessions.find((o) => o.id === f.id && o.endAt === null) ?? f,
-                    ),
-                  }
-                : {}),
-              // Without this, a device that already synced the record would bring it back
-              deletedIds: tombstones(curr.deletedIds, ids),
               toast: null,
             };
           });
@@ -545,7 +538,7 @@ export const useHealthStore = create<HealthStore>()(
             ? { dailySteps: { ...s.dailySteps, [batch.steps.date]: Math.max(0, Math.round(batch.steps.steps)) } }
             : {}),
           ...(fast.closedHours !== null ? { fastingSessions: fast.sessions } : {}),
-          toast: { id: uid('toast'), message, undo },
+          toast: { id: uid('toast'), message, undo, mealReceipt: source === 'chat' },
         }));
         return count;
       },
@@ -564,22 +557,32 @@ export const useHealthStore = create<HealthStore>()(
         })),
 
       deleteFoodLog: (id) => {
-        const target = get().foodLogs.find((f) => f.id === id);
+        const before = get();
+        const target = before.foodLogs.find((f) => f.id === id);
         if (!target) return;
-        set((s) => ({
-          foodLogs: s.foodLogs.filter((f) => f.id !== id),
-          deletedIds: withTombstone(s.deletedIds, id),
+        const removed = withoutFoods(before, new Set([id]));
+        const affected = before.fastingSessions.find((s) => s.endedByFoodId === id);
+        const after = removed.fastingSessions.find((s) => s.id === affected?.id);
+        set({
+          ...removed,
           updatedAt: Date.now(),
           toast: {
             id: uid('toast'),
             message: say(`删掉了${foodLabel(target, 'zh', true)}`, `Removed ${foodLabel(target, 'en')}`),
             undo: () =>
-              set((curr) => ({
-                foodLogs: [revive(target, 'fl'), ...curr.foodLogs],
-                toast: null,
-              })),
+              set((curr) => {
+                const restored = revive(target, 'fl');
+                return {
+                  foodLogs: [restored, ...curr.foodLogs],
+                  fastingSessions: curr.fastingSessions.map((s) =>
+                    affected && s.id === affected.id && s.updatedAt === after?.updatedAt && s.endAt === after?.endAt
+                      ? { ...affected, endedByFoodId: restored.id, updatedAt: nextFastUpdate(s, Date.now()) }
+                      : s),
+                  toast: null,
+                };
+              }),
           },
-        }));
+        });
       },
 
       copyMealFromYesterday: (targetDate, mealType) => {
@@ -751,7 +754,7 @@ export const useHealthStore = create<HealthStore>()(
           const targetHours =
             customHours ?? getProtocolHours(s.profile.fastingProtocol, s.profile.customFastingHours);
           const closed = s.fastingSessions.map((fs) =>
-            fs.endAt === null ? { ...fs, endAt: Date.now() } : fs,
+            fs.endAt === null ? { ...fs, endAt: Date.now(), updatedAt: nextFastUpdate(fs, Date.now()) } : fs,
           );
           return {
             fastingSessions: [
@@ -765,7 +768,7 @@ export const useHealthStore = create<HealthStore>()(
       stopFasting: () =>
         set((s) => ({
           fastingSessions: s.fastingSessions.map((fs) =>
-            fs.endAt === null ? { ...fs, endAt: Date.now() } : fs,
+            fs.endAt === null ? { ...fs, endAt: Date.now(), updatedAt: nextFastUpdate(fs, Date.now()) } : fs,
           ),
           toast: { id: uid('toast'), message: say('断食结束了', 'Fast ended') },
         })),
@@ -773,15 +776,24 @@ export const useHealthStore = create<HealthStore>()(
       adjustFastingStart: (hoursAgo) =>
         set((s) => ({
           fastingSessions: s.fastingSessions.map((fs) =>
-            fs.endAt === null ? { ...fs, startAt: Date.now() - hoursAgo * 3_600_000 } : fs,
+            fs.endAt === null ? { ...fs, startAt: Date.now() - hoursAgo * 3_600_000, updatedAt: nextFastUpdate(fs, Date.now()) } : fs,
           ),
         })),
 
       logCompletedFast: (durationHours, targetHours, endAtMs) => {
-        const clampedHours = Math.max(4, Math.min(48, Number(durationHours) || 16));
         const endAt = endAtMs ?? Date.now();
-        const startAt = Math.round(endAt - clampedHours * 3_600_000);
         const s = get();
+        const error = checkFastWindow(s.fastingSessions, durationHours, endAt, Date.now());
+        if (error) {
+          const message = {
+            duration: say('请输入 4 至 48 小时', 'Enter 4 to 48 hours'),
+            time: say('请选择已过去的结束时间', 'Use a past end time'),
+            overlap: say('与已有断食计时重叠', 'Overlaps another fast'),
+          };
+          s.showToast(message[error]);
+          return;
+        }
+        const startAt = Math.round(endAt - durationHours * 3_600_000);
         const resolvedTarget =
           targetHours ?? getProtocolHours(s.profile.fastingProtocol, s.profile.customFastingHours);
         const created = {
@@ -794,7 +806,7 @@ export const useHealthStore = create<HealthStore>()(
           fastingSessions: [...curr.fastingSessions, created],
           toast: {
             id: uid('toast'),
-            message: say(`补上了 ${clampedHours.toFixed(1)} 小时`, `Added ${clampedHours.toFixed(1)} h`),
+            message: say(`补上了 ${durationHours.toFixed(1)} 小时`, `Added ${durationHours.toFixed(1)} h`),
             undo: () =>
               set((prev) => ({
                 fastingSessions: prev.fastingSessions.filter((f) => f.id !== created.id),
@@ -1052,6 +1064,7 @@ export const useHealthStore = create<HealthStore>()(
             (clean as Record<string, unknown>)[key] = value;
           }
           clean.profile = { ...seed.profile, ...parsed.profile };
+          clean.foodLogs = normalizeMealTimes(parsed.foodLogs);
           set((s) => ({
             ...s,
             ...clean,
@@ -1124,7 +1137,7 @@ export const useHealthStore = create<HealthStore>()(
           favoriteFoodIds: nextState.favoriteFoodIds ?? s.favoriteFoodIds,
           customFoods: nextState.customFoods ?? [],
           mealTemplates: nextState.mealTemplates ?? [],
-          foodLogs: nextState.foodLogs ?? [],
+          foodLogs: normalizeMealTimes(nextState.foodLogs ?? []),
           weightLogs: nextState.weightLogs ?? [],
           bodyMeasurements: nextState.bodyMeasurements ?? [],
           waterLogs: nextState.waterLogs ?? [],
@@ -1161,6 +1174,10 @@ export const useHealthStore = create<HealthStore>()(
     },
     {
       name: 'leanpulse-health-os-v2',
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<HealthDataState> | undefined;
+        return { ...current, ...saved, foodLogs: normalizeMealTimes(saved?.foodLogs ?? current.foodLogs) };
+      },
       partialize: (s) => ({
         version: s.version,
         profile: s.profile,

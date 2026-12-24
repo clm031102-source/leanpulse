@@ -1,24 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getNow } from '@/lib/clock';
-import { toLocalIsoDate } from '@/lib/date';
+import { BEIJING_OFFSET_MS, toLocalIsoDate } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 
-/** The current moment, refreshed every half minute and whenever the app is reopened */
-export function useNow(): Date {
-  const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+/** Align ticks to Beijing wall time, including after sleep or back/forward navigation. */
+function useClock(periodMs: number): Date {
   const [real, setReal] = useState(() => new Date());
   useEffect(() => {
-    const tick = () => setReal(new Date());
-    const id = window.setInterval(tick, 30_000);
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setReal(now);
+      const elapsed = (now.getTime() + BEIJING_OFFSET_MS) % periodMs;
+      timer = window.setTimeout(tick, periodMs - elapsed);
+    };
+    tick();
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);
+    window.addEventListener('pageshow', tick);
     return () => {
-      window.clearInterval(id);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', tick);
       window.removeEventListener('focus', tick);
+      window.removeEventListener('pageshow', tick);
     };
-  }, []);
-  return getNow(isDemo, real);
+  }, [periodMs]);
+  return real;
+}
+
+export function useNow(): Date {
+  const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+  return getNow(isDemo, useClock(30_000));
+}
+
+/** Manual entry must use the real clock even while the demo dial shows a later hour. */
+export function useWallClock(): Date {
+  return useClock(60_000);
 }
 
 /**
@@ -26,14 +44,13 @@ export function useNow(): Date {
  * opened and new meals were filed under yesterday.
  */
 export function useFollowMidnight(): string {
-  const now = useNow();
-  const today = toLocalIsoDate(now);
-  const [seen, setSeen] = useState(today);
+  const today = toLocalIsoDate(useClock(86_400_000));
+  const seen = useRef(today);
   const rollToToday = useHealthStore((s) => s.rollToToday);
   useEffect(() => {
-    if (today === seen) return;
-    rollToToday(seen, today);
-    setSeen(today);
-  }, [today, seen, rollToToday]);
+    if (today === seen.current) return;
+    rollToToday(seen.current, today);
+    seen.current = today;
+  }, [today, rollToToday]);
   return today;
 }
