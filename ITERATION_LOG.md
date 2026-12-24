@@ -260,6 +260,21 @@
 - Dinners that were not logged are not calories saved.
 - Small charts side by side share a scale, so a small dip is not drawn as a cliff.
 
+**The day a goal is reached**
+- The today page offers to hold the weight, with the daily amount worked out from what the body really burns. One tap, with undo, or pick another goal. The plan used to go on losing without a word. The trend page says the same.
+- People who gain on purpose get the same stops on the way, and a number that is set heavier as they go. Badges go the way they want, never past their own goal, and stay once reached.
+- Losing while underweight for one's height (BMI under 18.5) is met with a request to stop, before anything else. The goal field says where underweight begins, in setup and later on.
+
+**Any hour, any week, any year**
+- An evening with nothing logged: breakfast and lunch count as eaten, not as 1,500 kcal for dinner, and can be added with one tap. People who never have them are left alone.
+- After midnight it says good night instead of what is left to eat.
+- Water is only mentioned to people who log it, and a weigh-in is asked for as often as the app says is enough.
+- Streaks go on past 365 days. The longest run, badges and rest passes no longer expire after 120 days, and a broken streak is not called day one.
+- Coming back to the sample on another day finds it full. As soon as anything in it is theirs, it stays word for word.
+- The headline over the weight chart follows the range that is picked, and charts over more than ten months show the year.
+- A browser that lets pages save nothing is told apart from a device that is full.
+- Posters carry no zeros.
+
 **New**
 - Strength sets by sentence or by form, one session a day, and a card that tells whether strength holds while the weight comes down.
 - Any past entry can be edited as a whole, with undo.
@@ -278,4 +293,4 @@
 - A 3.0 page that is open while 3.1 goes live may need one refresh.
 - Opens on iPhones before iOS 16.4 as well: no regular-expression lookbehind in the source, and a test keeps it that way.
 
-**Tests**: 988, up from 258. All of them pass in Beijing, UTC and Pacific time.
+**Tests**: 1,057, up from 258. All of them pass in Beijing, UTC and Pacific time.
