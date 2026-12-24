@@ -36,6 +36,10 @@ export function useNextSteps(data: DayData) {
   }, [adaptive, profile, foodLogs, exerciseLogs, sleepLogs, data.date, data.today]);
   const active = sessions.find((s) => s.endAt === null) ?? null;
   const nowMs = data.now.getTime();
+  const lastFoodDate = useMemo(
+    () => foodLogs.reduce<string | null>((max, f) => (f.date < data.today && (max === null || f.date > max) ? f.date : max), null),
+    [foodLogs, data.today],
+  );
   const lastWeigh = data.series[data.series.length - 1]?.date ?? null;
 
   const list = getNextSteps({
@@ -52,6 +56,8 @@ export function useNextSteps(data: DayData) {
     stepTarget: profile.stepTarget,
     weighedToday: lastWeigh === data.date,
     daysSinceWeighIn: lastWeigh ? diffDaysIso(lastWeigh, data.today) : null,
+    lastFoodDate,
+    daysSinceFood: lastFoodDate ? diffDaysIso(lastFoodDate, data.today) : null,
     fast: active ? { hours: (nowMs - active.startAt) / 3_600_000, targetHours: active.targetHours } : null,
     pool,
     checkIn: hold ? null : adaptive.weeklyCheckIn,

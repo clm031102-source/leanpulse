@@ -62,8 +62,11 @@ describe('insights read the same in both languages', () => {
       body(losing, every(20, (i) => eat(i + 1, 'lunch', 2300, 90))),
       body(losing, every(20, (i) => eat(i + 1, 'lunch', 1200, 90))),
       body(every(30, (i) => weigh(i, 74 + i * 0.1)), every(20, (i) => eat(i + 1, 'lunch', 2500, 90))),
+      body(every(30, (i) => weigh(i, 77 - i * 0.05)), every(20, (i) => eat(i + 1, 'lunch', 3300, 90))),
+      body(every(30, (i) => weigh(i, 75)), every(8, (i) => eat(i + 1, 'lunch', 2100, 90))),
     ];
-    expect(new Set(cases.map((c) => c.alignmentNoteZh.slice(0, 4))).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(cases.map((c) => c.alignmentNoteZh.replace(/[\d.]+/g, '#'))).size).toBeGreaterThanOrEqual(5);
+    expect(cases[4].alignmentNoteZh).toContain('重了');
     for (const c of cases) expectSame(c.alignmentNoteZh, c.alignmentNoteEn);
   });
 
@@ -109,10 +112,12 @@ describe('insights read the same in both languages', () => {
       analyzeHabitAdherence(habits, checks(() => ids.slice(0, 3)), TODAY),
       analyzeHabitAdherence(habits, checks((i) => (i < 14 || i > 27 ? ids : ids.slice(0, 5))), TODAY),
       analyzeHabitAdherence(habits, checks(() => ids), TODAY),
+      analyzeHabitAdherence(habits, checks((i) => (i > 20 ? ids : [])), TODAY),
+      analyzeHabitAdherence(habits, checks((i) => (i < 3 ? ids : [])), TODAY),
     ];
     const name = (locale: 'zh' | 'en') => (h: { habitId: string }) => `${locale === 'en' ? 'Habit' : '习惯'} ${ids.indexOf(h.habitId)}`;
     const said = cases.map((c) => habitTip(c, 'zh', name('zh')));
-    expect(new Set(said).size).toBe(4);
+    expect(new Set(said).size).toBe(6);
     expect(said[1]).toContain('习惯 ');
     cases.forEach((c, i) => expectSame(said[i], habitTip(c, 'en', name('en'))));
   });

@@ -287,6 +287,29 @@ export function computeWeightTrendSeries(entries: WeightLogEntry[]): DailyWeight
   }));
 }
 
+export interface RecentChange {
+  deltaKg: number;
+  /** Days between the two ends, fewer than asked for when the records are younger */
+  span: number;
+  from: string;
+  to: string;
+}
+
+/**
+ * How the trend moved over the last `days` days. Null when that cannot be said: a single
+ * reading, a few days called a month, or a last reading from before a break.
+ */
+export function recentChange(series: DailyWeightPoint[], endIso: string, days: number): RecentChange | null {
+  const upTo = series.filter((p) => p.date <= endIso);
+  const last = upTo[upTo.length - 1];
+  if (!last || upTo.length < 3 || diffDaysIso(last.date, endIso) > 7) return null;
+  const from = addDaysIso(last.date, -days);
+  const base = [...upTo].reverse().find((p) => p.date <= from) ?? upTo[0];
+  const span = diffDaysIso(base.date, last.date);
+  if (span < 5) return null;
+  return { deltaKg: Number((last.trendKg - base.trendKg).toFixed(2)), span, from: base.date, to: last.date };
+}
+
 /** Trend change over the last `days` calendar days (not the last `days` readings) */
 export function trendDeltaOverDays(series: DailyWeightPoint[], endIso: string, days: number): number {
   const upTo = series.filter((p) => p.date <= endIso);
@@ -316,7 +339,7 @@ export interface AdaptiveTdeeReport {
   goalDateByPlan: boolean;
   weeksToGoal: number | null;
   weightSeries: DailyWeightPoint[];
-  /** Set when the figure is below what the body burns at rest, so it cannot be right */
+  /** Set when the figure is no more than the body burns at rest, so it cannot be right */
   tooLow: { observed: number; resting: number } | null;
   weeklyCheckIn: {
     eligible: boolean;
@@ -384,10 +407,11 @@ export function computeAdaptiveTdee(
         ? diffDaysIso(windowWeights[0].date, windowWeights[windowWeights.length - 1].date)
         : 0;
 
-    const ready =
-      loggedFoodDays >= REQUIRED_FOOD_DAYS &&
-      windowWeights.length >= REQUIRED_WEIGH_INS &&
-      spanDays >= REQUIRED_SPAN_DAYS;
+    const weighed = windowWeights.length >= REQUIRED_WEIGH_INS && spanDays >= REQUIRED_SPAN_DAYS;
+    const trendDelta = weighed ? windowWeights[windowWeights.length - 1].trendKg - windowWeights[0].trendKg : 0;
+    // The pace needs only the scale; what was burned needs the food as well
+    const weeklyRateKg = weighed ? Number(((trendDelta / spanDays) * 7).toFixed(2)) : null;
+    const ready = weighed && loggedFoodDays >= REQUIRED_FOOD_DAYS;
 
     if (!ready) {
       return {
@@ -397,14 +421,10 @@ export function computeAdaptiveTdee(
         spanDays,
         avgIntake: loggedFoodDays > 0 ? Math.round(totalCalories / loggedFoodDays) : null,
         observedTdee: null,
-        weeklyRateKg: null,
+        weeklyRateKg,
       };
     }
 
-    const firstW = windowWeights[0].trendKg;
-    const lastW = windowWeights[windowWeights.length - 1].trendKg;
-    const trendDelta = lastW - firstW;
-    const weeklyRateKg = Number(((trendDelta / spanDays) * 7).toFixed(2));
     const avgIntake = totalCalories / loggedFoodDays;
     const rawObserved = avgIntake - (trendDelta / spanDays) * KCAL_PER_KG;
     const observedTdee = Math.round(Math.min(5500, Math.max(1100, rawObserved)));
@@ -422,9 +442,9 @@ export function computeAdaptiveTdee(
 
   const currentWindow = evaluateWindow(referenceDateIso);
 
-  // Less than lying still takes: the food that is missing was eaten, just not logged
+  // Hardly more than lying still takes. Nobody on their feet burns that little: the rest was eaten, just not logged
   const resting = Math.round(calculateBmr(profile, refWeight).bmr);
-  const tooLow = currentWindow.observedTdee !== null && currentWindow.observedTdee < resting
+  const tooLow = currentWindow.observedTdee !== null && currentWindow.observedTdee < resting * 1.1
     ? { observed: currentWindow.observedTdee, resting }
     : null;
 
@@ -510,6 +530,8 @@ export interface WeeklyCaloriePool {
   suggestedDailyForRestOfWeek: number;
   /** Finished days this week with nothing logged. They count as neutral, never as savings. */
   unloggedDays: number;
+  /** Finished days with no dinner and little else. Food that was not logged is not food that was saved */
+  partialDays: number;
   /** Budget minus intake over finished, logged days (plus any overshoot so far today) */
   bankedKcal: number;
   status: 'on-track' | 'flex-buffer' | 'gentle-rebalance';
@@ -537,11 +559,16 @@ export function computeWeeklyCaloriePool(
   const minFloor = profile.gender === 'male' ? 1400 : 1200;
   // Days before someone started are not days they forgot
   const firstDay = foodLogs.reduce((min, f) => (f.date < min ? f.date : min), '9999');
+  // Someone who never eats dinner is not forgetting it
+  const monthAgo = addDaysIso(selectedDateIso, -28);
+  const month = foodLogs.filter((f) => f.date > monthAgo && f.date <= selectedDateIso);
+  const hasDinners = new Set(month.filter((f) => f.mealType === 'dinner').map((f) => f.date)).size >= new Set(month.map((f) => f.date)).size * 0.25;
   let loggedDays = 0;
   let weeklyBudgetTotal = 0;
   let weeklyConsumedTotal = 0;
   let daysElapsed = 0;
   let unloggedDays = 0;
+  let partialDays = 0;
   let bankedKcal = 0;
   let openBudget = 0;
   let openDays = 0;
@@ -558,7 +585,11 @@ export function computeWeeklyCaloriePool(
 
     const finished = d <= selectedDateIso && d < todayIso;
     if (finished) {
-      if (consumed > 0) {
+      const partial = hasDinners && consumed > 0 && consumed < target * 0.85 && !foodLogs.some((f) => f.date === d && f.mealType === 'dinner');
+      if (partial) {
+        partialDays++;
+        weeklyConsumedTotal += target;
+      } else if (consumed > 0) {
         weeklyConsumedTotal += consumed;
         bankedKcal += target - consumed;
       } else {
@@ -591,8 +622,8 @@ export function computeWeeklyCaloriePool(
     messageEn = 'Log a day and this shows how much slack the week has.';
   } else if (bankedKcal > 150) {
     status = 'flex-buffer';
-    messageZh = `前几天省下 ${bankedKcal} 千卡，周末聚餐可以从这里出。`;
-    messageEn = `${bankedKcal} kcal saved on earlier days. Spend it on a dinner out if you like.`;
+    messageZh = `前几天省下 ${bankedKcal.toLocaleString()} 千卡，周末聚餐可以从这里出。`;
+    messageEn = `${bankedKcal.toLocaleString()} kcal saved on earlier days. Spend it on a dinner out if you like.`;
   } else if (bankedKcal < -250) {
     status = 'gentle-rebalance';
     const over = Math.abs(bankedKcal);
@@ -608,6 +639,10 @@ export function computeWeeklyCaloriePool(
     messageZh += `有 ${unloggedDays} 天没记，按正常吃算。`;
     messageEn += ` ${unloggedDays} unlogged ${unloggedDays === 1 ? 'day is' : 'days are'} counted as on budget.`;
   }
+  if (partialDays > 0) {
+    messageZh += `有 ${partialDays} 天像是没记全，按正常吃算。`;
+    messageEn += ` ${partialDays} ${partialDays === 1 ? 'day looks' : 'days look'} half logged and ${partialDays === 1 ? 'is' : 'are'} counted as on budget.`;
+  }
 
   return {
     loggedDays,
@@ -619,6 +654,7 @@ export function computeWeeklyCaloriePool(
     daysRemaining: openDays,
     suggestedDailyForRestOfWeek,
     unloggedDays,
+    partialDays,
     bankedKcal,
     status,
     messageZh,

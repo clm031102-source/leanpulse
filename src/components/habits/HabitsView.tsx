@@ -6,7 +6,7 @@ import { Trash2 } from 'lucide-react';
 import { addDaysIso, parseIsoDate, toLocalIsoDate } from '@/lib/date';
 import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
-import { computeHabitStreakStats, trendDeltaOverDays } from '@/lib/nutrition';
+import { computeHabitStreakStats, recentChange } from '@/lib/nutrition';
 import { formatWeight, formatWeightDelta } from '@/lib/units';
 import { TARGET_ROOM, weightAsOf, type DayMark } from '@/lib/dayMarks';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
@@ -263,12 +263,18 @@ export function HabitsView() {
     () => computeHabitStreakStats(habits, habitCheckIns, foodLogs, waterLogs, freezeDates, today),
     [habits, habitCheckIns, foodLogs, waterLogs, freezeDates, today],
   );
-  const adherence = useMemo(() => analyzeHabitAdherence(habits, habitCheckIns, today), [habits, habitCheckIns, today]);
+  // The first thing they logged, whatever it was
+  const since = useMemo(
+    () => foodLogs.reduce((min, f) => (f.date < min ? f.date : min), Object.keys(habitCheckIns).filter((d) => habitCheckIns[d].length > 0).sort()[0] ?? today),
+    [foodLogs, habitCheckIns, today],
+  );
+  const adherence = useMemo(() => analyzeHabitAdherence(habits, habitCheckIns, today, 8, since), [habits, habitCheckIns, today, since]);
   const weightKg = weightAsOf(series, today, profile.startWeightKg);
   const week = useDayMarks(addDaysIso(today, -1), 7).filter((d) => d.kcal > 0);
   const weekAvg = week.length ? Math.round(week.reduce((s, d) => s + d.kcal, 0) / week.length) : 0;
   const weekProtein = week.length ? Math.round(week.reduce((s, d) => s + d.proteinG, 0) / week.length) : 0;
-  const weekDelta = trendDeltaOverDays(series, today, 7);
+  const weekChange = recentChange(series, today, 7);
+  const weekDelta = weekChange ? formatWeightDelta(weekChange.deltaKg, unit, 1) : null;
   const workouts = exerciseLogs.filter((e) => e.date > addDaysIso(today, -7) && e.date <= today).length;
   const yesterday = addDaysIso(today, -1);
 
@@ -296,8 +302,8 @@ export function HabitsView() {
     const text = [
       tr(locale, `轻律周报 ${today}`, `LeanPulse week, ${today}`),
       tr(locale, `连续记录 ${streak.currentStreak} 天`, `${streak.currentStreak} days in a row`),
-      tr(locale, `7 天体重趋势 ${formatWeightDelta(weekDelta, unit, 1)}`, `7-day weight trend ${formatWeightDelta(weekDelta, unit, 1)}`),
-      tr(locale, `平均每天 ${weekAvg} 千卡，蛋白质 ${weekProtein} 克`, `${weekAvg} kcal and ${weekProtein} g of protein a day`),
+      ...(weekDelta ? [tr(locale, `7 天体重趋势 ${weekDelta}`, `7-day weight trend ${weekDelta}`)] : []),
+      ...(week.length ? [tr(locale, `平均每天 ${weekAvg.toLocaleString()} 千卡，蛋白质 ${weekProtein} 克`, `${weekAvg.toLocaleString()} kcal and ${weekProtein} g of protein a day`)] : []),
       tr(locale, `运动 ${workouts} 次`, `${workouts} workouts`),
     ].join('\n');
     try {
@@ -324,7 +330,7 @@ export function HabitsView() {
           <PanelTitle zh="这一周" en="This week" />
           <dl className="mt-2 divide-y divide-line-2">
             {[
-              { k: tr(locale, '体重趋势', 'Weight trend'), v: formatWeightDelta(weekDelta, unit, 1) },
+              { k: tr(locale, '体重趋势', 'Weight trend'), v: weekDelta ?? '–' },
               { k: tr(locale, '平均每天吃', 'Average intake'), v: week.length ? tr(locale, `${weekAvg.toLocaleString()} 千卡`, `${weekAvg.toLocaleString()} kcal`) : '–' },
               { k: tr(locale, '平均蛋白质', 'Average protein'), v: week.length ? tr(locale, `${weekProtein} 克`, `${weekProtein} g`) : '–' },
               { k: tr(locale, '运动', 'Workouts'), v: tr(locale, `${workouts} 次`, `${workouts}`) },
@@ -366,7 +372,7 @@ export function HabitsView() {
         <Card className="lg:col-span-7">
           <PanelTitle zh="八周走势" en="Eight weeks" />
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{habitTip(adherence, locale, (h) => habitLabel({ id: h.habitId, name: h.name }, locale, profile))}</p>
-          {adherence.avg8WeekPct > 0 && <div className="mt-3">
+          {adherence.avg8WeekPct > 0 && adherence.weeklyTrend.length > 1 && <div className="mt-3">
             <Chart
               label={tr(locale, '每周习惯完成率', 'Weekly habit completion')}
               height={210}
@@ -380,7 +386,11 @@ export function HabitsView() {
         </Card>
         <Card className="lg:col-span-5">
           <PanelTitle zh="哪个最稳" en="Steadiest habits" />
-          <p className="mt-1.5 text-sm text-ink-2">{tr(locale, '近 30 天，按每周目标算', 'Last 30 days against the weekly goal')}</p>
+          <p className="mt-1.5 text-sm text-ink-2">
+            {adherence.daysSeen >= 29
+              ? tr(locale, '近 30 天，按每周目标算', 'Last 30 days against the weekly goal')
+              : tr(locale, '从开始那天算起，按每周目标算', 'Since your first day, against the weekly goal')}
+          </p>
           <ul className="mt-4 space-y-3.5">
             {adherence.rankings.map((h) => (
               <li key={h.habitId}>

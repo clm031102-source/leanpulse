@@ -8,7 +8,7 @@ import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
-import { calculateBmi, calculateDailyTargetPlan, trendDeltaOverDays, type AdaptiveTdeeReport } from '@/lib/nutrition';
+import { calculateBmi, calculateDailyTargetPlan, recentChange, type AdaptiveTdeeReport } from '@/lib/nutrition';
 import type { Pace } from '@/lib/pace';
 import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
@@ -42,6 +42,7 @@ export function Report({
   const series = useWeightSeries();
   const from = addDaysIso(date, -29);
   const points = useMemo(() => series.filter((p) => p.date >= from && p.date <= date), [series, from, date]);
+  const month = recentChange(series, date, 30);
   const plan = calculateDailyTargetPlan(profile, weightKg, date, 0);
   const rhythm = useMemo(() => analyzeMealRhythm(foodLogs, lastFull, 30), [foodLogs, lastFull]);
   const body = useMemo(
@@ -75,7 +76,7 @@ export function Report({
       title: tr(locale, '体重', 'Weight'),
       rows: [
         [tr(locale, '现在', 'Now'), formatWeight(weightKg, unit, 1)],
-        [tr(locale, '30 天变化', '30-day change'), points.length > 1 ? formatWeightDelta(trendDeltaOverDays(series, date, 30), unit, 1) : tr(locale, '数据不够', 'Not enough data')],
+        [month && month.span < 30 ? tr(locale, `${month.span} 天变化`, `${month.span}-day change`) : tr(locale, '30 天变化', '30-day change'), month ? formatWeightDelta(month.deltaKg, unit, 1) : tr(locale, '数据不够', 'Not enough data')],
         [tr(locale, '从开始到现在', 'Since the start'), formatWeightDelta(weightKg - profile.startWeightKg, unit, 1)],
         [tr(locale, '目标', 'Goal'), formatWeight(profile.targetWeightKg, unit, 1)],
         [adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal date to plan') : tr(locale, '大概到目标的日子', 'Likely goal date'), adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet')],
@@ -96,8 +97,8 @@ export function Report({
       rows: [
         ['BMI', `${bmi.bmi}${tr(locale, `，${bmi.labelZh}`, '')}`],
         [tr(locale, '腰围', 'Waist'), waist?.waistCm ? `${waist.waistCm} cm${waistBefore && waistBefore !== waist ? tr(locale, `，30 天 ${(waist.waistCm - waistBefore.waistCm!).toFixed(1)}`, `, ${(waist.waistCm - waistBefore.waistCm!).toFixed(1)} in 30 d`) : ''}` : tr(locale, '没量', 'Not measured')],
-        [tr(locale, '脂肪', 'Fat mass'), body.latestFatKg !== null ? `${formatWeight(body.latestFatKg, unit, 1)}${body.fatDeltaKg !== null ? tr(locale, `，30 天 ${formatWeightDelta(body.fatDeltaKg, unit, 1)}`, `, ${formatWeightDelta(body.fatDeltaKg, unit, 1)}`) : ''}` : tr(locale, '没量', 'Not measured')],
-        [tr(locale, '瘦体重', 'Lean mass'), body.latestLeanKg !== null ? `${formatWeight(body.latestLeanKg, unit, 1)}${body.leanDeltaKg !== null ? tr(locale, `，30 天 ${formatWeightDelta(body.leanDeltaKg, unit, 1)}`, `, ${formatWeightDelta(body.leanDeltaKg, unit, 1)}`) : ''}` : tr(locale, '没量', 'Not measured')],
+        [tr(locale, '脂肪', 'Fat mass'), body.latestFatKg !== null ? `${formatWeight(body.latestFatKg, unit, 1)}${body.fatDeltaKg !== null ? tr(locale, `，${body.days} 天 ${formatWeightDelta(body.fatDeltaKg, unit, 1)}`, `, ${formatWeightDelta(body.fatDeltaKg, unit, 1)}`) : ''}` : tr(locale, '没量', 'Not measured')],
+        [tr(locale, '瘦体重', 'Lean mass'), body.latestLeanKg !== null ? `${formatWeight(body.latestLeanKg, unit, 1)}${body.leanDeltaKg !== null ? tr(locale, `，${body.days} 天 ${formatWeightDelta(body.leanDeltaKg, unit, 1)}`, `, ${formatWeightDelta(body.leanDeltaKg, unit, 1)}`) : ''}` : tr(locale, '没量', 'Not measured')],
         [tr(locale, '运动', 'Exercise'), tr(locale, `${workouts.length} 次，共 ${workouts.reduce((s, e) => s + e.durationMin, 0)} 分钟`, `${workouts.length} times, ${workouts.reduce((s, e) => s + e.durationMin, 0)} min`)],
       ],
     },

@@ -31,7 +31,8 @@ export function formatWeightNumber(kg: number, unit: WeightUnit, decimals = 1): 
 }
 
 export function formatWeightDelta(deltaKg: number, unit: WeightUnit, decimals = 2): string {
-  const val = toDisplayWeight(deltaKg, unit);
-  const sign = val > 0 ? '+' : '';
-  return `${sign}${val.toFixed(decimals)} ${weightUnitLabel(unit)}`;
+  const text = Math.abs(toDisplayWeight(deltaKg, unit)).toFixed(decimals);
+  // -0.02 shown to one decimal is nothing, not minus nothing
+  const sign = Number(text) === 0 ? '' : deltaKg > 0 ? '+' : '-';
+  return `${sign}${text} ${weightUnitLabel(unit)}`;
 }

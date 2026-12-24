@@ -73,6 +73,7 @@ export function TrendsView() {
             weightKg={weightKg}
             targetKg={profile.targetWeightKg}
             weeklyRateKg={adaptive.weeklyRateKg ?? profile.weeklyRateKg}
+            planned={adaptive.weeklyRateKg === null}
             date={date}
             unit={unit}
           />

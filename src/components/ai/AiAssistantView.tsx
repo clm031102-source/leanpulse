@@ -30,7 +30,7 @@ import {
   calculateDailyTargetPlan,
   computeWeightTrendSeries,
   sumMacros,
-  trendDeltaOverDays,
+  recentChange,
 } from '@/lib/nutrition';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
@@ -467,7 +467,7 @@ export function AiAssistantView() {
   const healthContext = useMemo(() => {
     const series = computeWeightTrendSeries(weightLogs);
     const currentWeightKg = series[series.length - 1]?.trendKg ?? profile.startWeightKg;
-    const weeklyTrendDeltaKg = trendDeltaOverDays(series, selectedDate, 7);
+    const weeklyTrendDeltaKg = recentChange(series, selectedDate, 7)?.deltaKg ?? null;
     const dayFoods = foodLogs.filter((f) => f.date === selectedDate);
     const macros = sumMacros(dayFoods);
     const exBurn = exerciseLogs
@@ -493,6 +493,7 @@ export function AiAssistantView() {
       waterTargetMl: profile.waterTargetMl,
       steps: dailySteps[selectedDate] ?? 0,
       weeklyTrendDeltaKg,
+      weeklyGoalKg: profile.weeklyRateKg,
       training: trainingLine(exerciseLogs, weightLogs, selectedDate),
     };
   }, [selectedDate, profile, foodLogs, weightLogs, waterLogs, exerciseLogs, dailySteps]);

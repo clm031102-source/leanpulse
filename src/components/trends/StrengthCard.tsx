@@ -103,7 +103,9 @@ function verdict(r: StrengthReport, unit: WeightUnit, locale: 'zh' | 'en'): stri
   const lost = r.weightChangeKg !== null && r.weightChangeKg <= -0.5 ? formatWeight(-r.weightChangeKg, unit, 1) : null;
   const body = lost
     ? tr(locale, `这 ${weeks} 周体重掉了 ${lost}，`, `Over ${weeks} weeks you lost ${lost} and `)
-    : tr(locale, `这 ${weeks} 周体重变化不大，`, `Over ${weeks} weeks your weight barely moved and `);
+    : r.weightChangeKg !== null && r.weightChangeKg >= 0.5
+      ? tr(locale, `这 ${weeks} 周体重涨了 ${formatWeight(r.weightChangeKg, unit, 1)}，`, `Over ${weeks} weeks you gained ${formatWeight(r.weightChangeKg, unit, 1)} and `)
+      : tr(locale, `这 ${weeks} 周体重变化不大，`, `Over ${weeks} weeks your weight barely moved and `);
   if (r.verdict === 'up') {
     return body + tr(
       locale,

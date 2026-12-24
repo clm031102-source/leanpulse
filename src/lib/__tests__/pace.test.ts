@@ -137,7 +137,7 @@ describe('the verdict and the proposed target', () => {
         expect(x.pace.steps[0].zh, JSON.stringify(c)).toContain('别再减');
       }
     }
-    const { pace, checkIn } = person({ goal: -0.5, rate: -0.28, eat: 1550, tdee: 2500 });
+    const { pace, checkIn } = person({ goal: -0.5, rate: -0.28, eat: 1650, tdee: 2500 });
     expect(checkIn!.proposedCalories).toBeGreaterThan(1600);
     expect(pace.steps[0].zh).toContain('别再减');
     expect(met).toBeGreaterThanOrEqual(0);
@@ -168,9 +168,9 @@ describe('a burn that cannot be true', () => {
     expect(adaptive.observedTdee).toBeNull();
     expect(adaptive.tooLow).toMatchObject({ observed: 1200 });
     expect(adaptive.tooLow!.resting).toBeGreaterThan(1500);
-    expect(pace.explanation.zh).toMatch(/比躺着不动还少，多半有东西没记上/);
+    expect(pace.explanation.zh).toMatch(/平均每天吃 1,200 千卡，体重却没往下走，对不上，多半有东西没记上/);
     expect(pace.steps[0].zh).toContain('先记全');
-    expect(all(pace, 'zh')).not.toMatch(/千卡.*目标|目标.*千卡/);
+    expect(all(pace, 'zh')).not.toContain('目标');
   });
 
   it('is told apart from a small person who really burns little', () => {

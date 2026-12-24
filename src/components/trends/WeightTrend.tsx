@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { addDaysIso, diffDaysIso, formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import type { AdaptiveTdeeReport, DailyWeightPoint } from '@/lib/nutrition';
-import { trendDeltaOverDays } from '@/lib/nutrition';
+import { recentChange } from '@/lib/nutrition';
 import type { Pace } from '@/lib/pace';
 import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
 import type { UserProfile, WeightLogEntry } from '@/types/health';
@@ -59,7 +59,9 @@ export function WeightTrend({
   }, [upTo, range, date]);
 
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
-  const month = trendDeltaOverDays(upTo, date, 30);
+  const month = recentChange(upTo, date, 30);
+  const lastWeighed = upTo.at(-1)?.date;
+  const idle = lastWeighed ? diffDaysIso(lastWeighed, date) : 0;
   const u = weightUnitLabel(unit);
   const checkIn = adaptive.weeklyCheckIn;
 
@@ -73,15 +75,17 @@ export function WeightTrend({
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="font-display text-[28px] leading-tight text-ink">
-            {upTo.length < 4
-              ? tr(locale, '再称几次，趋势就出来了', 'A few more weigh-ins to see a trend')
-              : Math.abs(month) < 0.15
-                ? tr(locale, '近 30 天体重没怎么动', 'Flat over the last 30 days')
-                : tr(
-                    locale,
-                    `近 30 天${month < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(month), unit, 1)}`,
-                    `${month < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(month), unit, 1)} in 30 days`,
-                  )}
+            {idle > 7
+              ? tr(locale, `上次称是 ${idle} 天前`, `Last weighed ${idle} days ago`)
+              : !month || upTo.length < 4
+                ? tr(locale, '再称几次，趋势就出来了', 'A few more weigh-ins to see a trend')
+                : Math.abs(month.deltaKg) < 0.15
+                  ? tr(locale, `近 ${month.span} 天体重没怎么动`, `Flat over the last ${month.span} days`)
+                  : tr(
+                      locale,
+                      `近 ${month.span} 天${month.deltaKg < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(month.deltaKg), unit, 1)}`,
+                      `${month.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(month.deltaKg), unit, 1)} in ${month.span} days`,
+                    )}
           </p>
           <Segmented
             label={tr(locale, '时间范围', 'Range')}
@@ -166,8 +170,8 @@ export function WeightTrend({
                 ? tr(locale, '这两周体重里多半有水分，现在算不准。过四五天，等水退了再看。', 'Water is probably hiding part of the loss, so this cannot be worked out right now. Look again in four or five days.')
                 : tr(
                     locale,
-                    `按记录算只有 ${adaptive.tooLow.observed.toLocaleString()} 千卡，比你躺着不动的 ${adaptive.tooLow.resting.toLocaleString()} 还少，不会是真的，多半有东西没记上。先把油、酱汁、饮料和零嘴记全几天，这里会重新算。`,
-                    `The log adds up to only ${adaptive.tooLow.observed.toLocaleString()} kcal a day, less than the ${adaptive.tooLow.resting.toLocaleString()} you burn lying still. That cannot be right: some food is probably missing. Log oil, sauces, drinks and snacks for a few days and this works itself out again.`,
+                    `按记录算，你一天只消耗 ${adaptive.tooLow.observed.toLocaleString()} 千卡。可光是躺着不动就要 ${adaptive.tooLow.resting.toLocaleString()}，走路干活还没算，所以多半有东西没记上。先记全几天，这里会重新算。`,
+                    `Going by the log you burn only ${adaptive.tooLow.observed.toLocaleString()} kcal a day. Lying still alone takes ${adaptive.tooLow.resting.toLocaleString()}, before any walking or work, so some food is probably missing. Log everything for a few days and this works itself out again.`,
                   )}
             </p>
           ) : (

@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { addDaysIso, formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
-import { sumMacros } from '@/lib/nutrition';
-import { withinTarget } from '@/lib/dayMarks';
-import { useDayMarks } from '@/lib/useDayData';
+import { calculateBmr, sumMacros } from '@/lib/nutrition';
+import { weightAsOf, withinTarget } from '@/lib/dayMarks';
+import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Chart } from '@/components/charts/Chart';
 import { Card, PanelTitle } from '@/components/ui/Primitives';
@@ -14,6 +14,8 @@ import { MEAL_LABEL } from '@/lib/mealLabels';
 export function FoodTrend({ date, today }: { date: string; today: string }) {
   const locale = useLocale();
   const foodLogs = useHealthStore((s) => s.foodLogs);
+  const profile = useHealthStore((s) => s.profile);
+  const series = useWeightSeries();
   const marks = useDayMarks(date, 14);
   // A day still being eaten would drag every average down
   const doneThrough = date >= today ? addDaysIso(today, -1) : date;
@@ -31,6 +33,11 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
   const avg = finished.length ? Math.round(finished.reduce((s, m) => s + m.kcal, 0) / finished.length) : 0;
   const within = finished.filter(withinTarget).length;
   const proteinDays = finished.filter((m) => m.proteinG >= m.proteinTarget * 0.9).length;
+  const firstDay = useMemo(() => foodLogs.reduce((min, f) => (f.date < min ? f.date : min), date), [foodLogs, date]);
+  const twoWeeks = firstDay <= addDaysIso(date, -13);
+  const resting = Math.round(calculateBmr(profile, weightAsOf(series, date, profile.startWeightKg)).bmr);
+  // Either a good part was never logged, or they eat far too little. Neither is "照这样吃就行"
+  const tooLittle = finished.length >= 5 && avg < resting;
   const maxMeal = Math.max(1, ...rhythm.slots.map((s) => s.avgCalories));
 
   if (finished.length === 0) {
@@ -46,7 +53,9 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
     <div className="space-y-5">
       <Card>
         <p className="font-display text-[28px] leading-tight text-ink">
-          {tr(locale, `两周里平均每天吃 ${avg.toLocaleString()} 千卡`, `${avg.toLocaleString()} kcal a day over two weeks`)}
+          {twoWeeks
+            ? tr(locale, `两周里平均每天吃 ${avg.toLocaleString()} 千卡`, `${avg.toLocaleString()} kcal a day over two weeks`)
+            : tr(locale, `${finished.length} 天里平均每天吃 ${avg.toLocaleString()} 千卡`, `${avg.toLocaleString()} kcal a day over ${finished.length} ${finished.length === 1 ? 'day' : 'days'}`)}
         </p>
         <p className="mt-1.5 text-sm text-ink-2">
           {tr(
@@ -55,6 +64,15 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
             `${finished.length} days logged, ${within} within target, ${proteinDays} with enough protein.`,
           )}
         </p>
+        {tooLittle && (
+          <p className="mt-3 rounded-2xl bg-brine/16 px-4 py-3 text-sm leading-relaxed text-brine-t">
+            {tr(
+              locale,
+              `比你躺着不动一天要的 ${resting.toLocaleString()} 千卡还少。没记全的话补一补；真的只吃了这么多，就得多吃一点。`,
+              `That is less than the ${resting.toLocaleString()} kcal you burn a day lying still. If some meals are missing, add them. If this really is all you ate, you need to eat more.`,
+            )}
+          </p>
+        )}
         <div className="mt-4">
           <Chart
             label={tr(locale, '每天吃的热量和目标', 'Daily calories and target')}
@@ -85,7 +103,9 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PanelTitle zh="热量落在哪几餐" en="Where the calories land" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, rhythm.verdictAdvice, rhythm.verdictAdviceEn)}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tooLittle
+              ? tr(locale, '等记全了，再看热量落在哪几餐。', 'Once the days are complete, this shows which meals the calories land in.')
+              : tr(locale, rhythm.verdictAdvice, rhythm.verdictAdviceEn)}</p>
           <div className="mt-4 space-y-4">
             {rhythm.slots.map((s) => {
               const e = [s.avgProteinG * 4, s.avgCarbsG * 4, s.avgFatG * 9];
@@ -116,7 +136,7 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
         <Card className="lg:col-span-5">
           <PanelTitle zh="热量从哪来" en="Energy by macro" />
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-            {tr(locale, '减脂时蛋白质占 25% 到 35% 比较合适，吃得饱，也不容易掉肌肉。', 'While losing fat, 25 to 35% from protein keeps you full and protects muscle.')}
+            {tr(locale, '蛋白质占 25% 到 35% 比较合适，吃得饱，也不容易掉肌肉。', 'While losing fat, 25 to 35% from protein keeps you full and protects muscle.')}
           </p>
           {macros && (
             <>

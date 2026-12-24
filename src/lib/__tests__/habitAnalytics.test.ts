@@ -23,7 +23,8 @@ describe('analyzeHabitAdherence', () => {
     const fresh = createFreshHealthState();
     const res = analyzeHabitAdherence(fresh.habits, fresh.habitCheckIns, toLocalIsoDate(), 8);
 
-    expect(res.weeklyTrend).toHaveLength(8);
+    // Weeks before the first day are not weeks they missed
+    expect(res.weeklyTrend).toHaveLength(1);
     expect(res.avg8WeekPct).toBe(0);
     expect(res.momentumDeltaPct).toBe(0);
     expect(res.rankings.every((r) => r.adherencePct === 0)).toBe(true);

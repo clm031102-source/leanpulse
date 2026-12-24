@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { diffDaysIso, parseIsoDate } from '@/lib/date';
+import { diffDaysIso, formatMonthDay, parseIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { buildWeightMilestonePlan } from '@/lib/milestones';
 import { formatWeight, formatWeightNumber, weightUnitLabel } from '@/lib/units';
-import { trendDeltaOverDays, type AdaptiveTdeeReport, type DailyWeightPoint } from '@/lib/nutrition';
+import { recentChange, type AdaptiveTdeeReport, type DailyWeightPoint } from '@/lib/nutrition';
 import type { DayData } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, PanelTitle } from '@/components/ui/Primitives';
@@ -62,7 +62,8 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
   const upTo = series.filter((p) => p.date <= date);
   const recent = upTo.slice(-42);
   const last = upTo[upTo.length - 1];
-  const week = trendDeltaOverDays(series, date, 7);
+  const week = recentChange(series, date, 7);
+  const weighedOn = last && last.date !== date ? formatMonthDay(last.date) : null;
   const progress = plan.applicable ? plan.overallPct / 100 : 0.5;
   const u = weightUnitLabel(unit);
   const num = (kg: number) => formatWeightNumber(kg, unit, 1);
@@ -101,17 +102,17 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
             {last
               ? tr(
                   locale,
-                  `这是去掉水分波动后的趋势体重，最近一次称是 ${num(last.scaleKg)}。`,
-                  `Trend weight with daily water swings removed. Your last reading was ${num(last.scaleKg)}.`,
+                  `这是去掉水分波动后的趋势体重，最近一次称是 ${weighedOn ? `${weighedOn} 的 ` : ''}${num(last.scaleKg)}。`,
+                  `Trend weight with daily water swings removed. Your last reading was ${num(last.scaleKg)}${weighedOn ? ` on ${weighedOn}` : ''}.`,
                 )
               : tr(locale, '称一次体重，这里就会开始画趋势。', 'Weigh in once and the trend starts here.')}{' '}
-            {upTo.length >= 4 &&
-              (Math.abs(week) < 0.05
-                ? tr(locale, '近 7 天基本没变。', 'Flat over the last 7 days.')
+            {week && upTo.length >= 4 &&
+              (Math.abs(week.deltaKg) < 0.05
+                ? tr(locale, `近 ${week.span} 天基本没变。`, `Flat over the last ${week.span} days.`)
                 : tr(
                     locale,
-                    `近 7 天${week < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(week), unit, 1)}。`,
-                    `${week < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(week), unit, 1)} in 7 days.`,
+                    `近 ${week.span} 天${week.deltaKg < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(week.deltaKg), unit, 1)}。`,
+                    `${week.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(week.deltaKg), unit, 1)} in ${week.span} days.`,
                   ))}
           </p>
         </div>

@@ -1,5 +1,5 @@
 import { computeDayMarks, withinTarget } from '@/lib/dayMarks';
-import type { AdaptiveTdeeReport } from '@/lib/nutrition';
+import { calculateBmr, type AdaptiveTdeeReport } from '@/lib/nutrition';
 import { formatWeight, type WeightUnit } from '@/lib/units';
 import { likelyWater, losingFrom, readTwoWeeks } from '@/lib/waterWeight';
 import type { ExerciseLogEntry, FoodLogEntry, SleepLogEntry, UserProfile } from '@/types/health';
@@ -274,18 +274,19 @@ export function readPace({ profile, foodLogs, exerciseLogs, sleepLogs, date, tod
     );
   }
 
-  // What was logged would not keep a body going lying still
-  if (adaptive.tooLow) {
-    const { observed, resting } = adaptive.tooLow;
+  // What was logged would not keep a body going lying still, yet the weight does not come down
+  const resting = Math.round(calculateBmr(profile, kg).bmr);
+  const logged = loggedDays > 0 ? Math.round(finished.reduce((sum, m) => sum + m.kcal, 0) / loggedDays) : null;
+  if (logged !== null && loggedDays >= 5 && (adaptive.tooLow || (checkIn === null && logged < resting))) {
     return result(
       rate > 0.2 ? 'rising' : 'flat',
       rate > 0.2 ? say(`近两周每周涨 ${w}`, `Up ${w} a week over two weeks`) : flat,
       say(
-        `按记录算，你每天只消耗 ${observed.toLocaleString()} 千卡，比躺着不动还少，多半有东西没记上。`,
-        `Going by the log you burn ${observed.toLocaleString()} kcal a day, less than lying still takes, so some food is probably missing.`,
+        `记录里平均每天吃 ${logged.toLocaleString()} 千卡，体重却没往下走，对不上，多半有东西没记上。`,
+        `The log averages ${logged.toLocaleString()} kcal a day, yet the weight is not coming down. That does not add up, so some food is probably missing.`,
       ),
       [
-        say('先记全三五天：油、酱汁、饮料、坚果，还有随手尝的那几口', 'Log everything for a few days first: oil, sauces, drinks, nuts and the bites in between'),
+        say('先记全三五天：每一顿都记，还有油、酱汁、饮料、坚果和随手尝的那几口', 'Log everything for a few days first: every meal, and the oil, sauces, drinks, nuts and bites in between'),
         say(`先别再少吃，光是躺着，你一天也要 ${resting.toLocaleString()} 千卡`, `Do not eat any less for now: lying still alone takes you ${resting.toLocaleString()} kcal a day`),
         WAIST,
       ],

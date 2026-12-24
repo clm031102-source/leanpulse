@@ -41,7 +41,10 @@ export interface HealthContextSnapshot {
   waterMl: number;
   waterTargetMl: number;
   steps: number;
-  weeklyTrendDeltaKg: number;
+  /** Null when the scale has not been used enough lately to say */
+  weeklyTrendDeltaKg: number | null;
+  /** kg per week they plan: negative to lose, 0 to hold */
+  weeklyGoalKg?: number;
   /** Recent strength work in a line or two, when there is any */
   training?: string;
 }
@@ -49,7 +52,8 @@ export interface HealthContextSnapshot {
 export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
   return [
     `【用户当前实时档案（${ctx.dateIso}）】`,
-    `- 称呼：${ctx.userName} | 当前趋势体重（已去掉水分波动）：${ctx.currentWeightKg.toFixed(1)} kg | 目标体重：${ctx.targetWeightKg.toFixed(1)} kg | 近7日趋势变化：${ctx.weeklyTrendDeltaKg > 0 ? '+' : ''}${ctx.weeklyTrendDeltaKg} kg`,
+    `- 称呼：${ctx.userName} | 当前趋势体重（已去掉水分波动）：${ctx.currentWeightKg.toFixed(1)} kg | 目标体重：${ctx.targetWeightKg.toFixed(1)} kg | 近7日趋势变化：${ctx.weeklyTrendDeltaKg === null ? '最近没怎么称，不清楚' : `${ctx.weeklyTrendDeltaKg > 0 ? '+' : ''}${ctx.weeklyTrendDeltaKg} kg`}`,
+    ...(ctx.weeklyGoalKg === undefined ? [] : [`- 计划：${ctx.weeklyGoalKg === 0 ? '保持现在的体重，不是减重' : `每周${ctx.weeklyGoalKg < 0 ? '减' : '增'} ${Math.abs(ctx.weeklyGoalKg)} kg`}`]),
     `- 当日热量：已摄入 ${ctx.consumedCalories} / ${ctx.targetCalories} kcal（剩余 ${ctx.remainingCalories} kcal）`,
     `- 当日蛋白质：已摄入 ${ctx.consumedProteinG} / ${ctx.targetProteinG} g（剩余 ${ctx.remainingProteinG} g）`,
     `- 当日饮水：${ctx.waterMl} / ${ctx.waterTargetMl} ml | 当日步数：${ctx.steps} 步`,

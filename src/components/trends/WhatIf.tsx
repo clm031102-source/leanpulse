@@ -8,11 +8,13 @@ import { useLocale } from '@/lib/useLocale';
 import { Slider } from '@/components/ui/Slider';
 
 export function WhatIf({
-  weightKg, targetKg, weeklyRateKg, date, unit,
+  weightKg, targetKg, weeklyRateKg, planned = false, date, unit,
 }: {
   weightKg: number;
   targetKg: number;
   weeklyRateKg: number;
+  /** The scale cannot tell the pace yet, so this is the planned one */
+  planned?: boolean;
   date: string;
   unit: WeightUnit;
 }) {
@@ -83,7 +85,9 @@ export function WhatIf({
           `${formatWeight(targetKg, unit, 1)} by ${sim.simulatedEta}, about ${formatWeight(Math.abs(sim.simulatedWeeklyRateKg), unit, 2)} a week. `,
         )}
         {sim.baselineEta
-          ? tr(locale, `照现在是 ${sim.baselineEta}。`, `As things stand: ${sim.baselineEta}.`)
+          ? planned
+            ? tr(locale, `照计划是 ${sim.baselineEta}。`, `To plan: ${sim.baselineEta}.`)
+            : tr(locale, `照现在是 ${sim.baselineEta}。`, `As things stand: ${sim.baselineEta}.`)
           : weeklyRateKg > -0.05
             ? tr(locale, '照现在的样子，体重不会往下走。', 'As things stand, the weight is not coming down.')
             : tr(locale, '照现在的速度，要两年以上。', 'At the present pace it takes more than two years.')}
@@ -110,7 +114,7 @@ export function WhatIf({
             names={sim.points.map((p) => (p.week === 0 ? tr(locale, '今天', 'Today') : tr(locale, `第 ${p.week} 周`, `Week ${p.week}`)))}
             ticks={sim.points.map((p) => (p.week === 0 ? tr(locale, '今天', 'Today') : tr(locale, `${p.week} 周`, `${p.week} wk`)))}
             series={[
-              { id: 'base', label: tr(locale, '照现在', 'As now'), color: 'var(--ink-3)', kind: 'line', values: sim.points.map((p) => show(p.baselineKg)), dash: '2 7' },
+              { id: 'base', label: planned ? tr(locale, '照计划', 'To plan') : tr(locale, '照现在', 'As now'), color: 'var(--ink-3)', kind: 'line', values: sim.points.map((p) => show(p.baselineKg)), dash: '2 7' },
               { id: 'sim', label: tr(locale, '调整后', 'Adjusted'), color: 'var(--brine)', kind: 'line', values: sim.points.map((p) => show(p.simulatedKg)) },
             ]}
             format={(v) => `${v.toFixed(1)} ${u}`}

@@ -1,3 +1,4 @@
+import { formatMonthDay } from '@/lib/date';
 import type { MealType } from '@/types/health';
 import type { AdaptiveTdeeReport, WeeklyCaloriePool } from '@/lib/nutrition';
 
@@ -38,6 +39,9 @@ export interface NextStepInput {
   stepTarget: number;
   weighedToday: boolean;
   daysSinceWeighIn: number | null;
+  /** The last day before today with food in it */
+  lastFoodDate?: string | null;
+  daysSinceFood?: number | null;
   /** Hours into a hand-started fast, with its target */
   fast: { hours: number; targetHours: number } | null;
   pool: WeeklyCaloriePool;
@@ -87,7 +91,21 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
   const proteinLeft = Math.max(0, Math.round(input.targetProtein - input.eatenProtein));
   const h = now / 60;
 
-  if (!input.weighedToday && h >= 4.5 && h < 11 && loggedMeals.size === 0 && (input.daysSinceWeighIn ?? 9) >= 1) {
+  const away = loggedMeals.size === 0 && input.lastFoodDate && (input.daysSinceFood ?? 0) >= 7;
+  if (away) {
+    const day = formatMonthDay(input.lastFoodDate!);
+    out.push({
+      id: 'back',
+      titleZh: '回来就好，从今天接着记',
+      titleEn: 'Good to have you back',
+      whyZh: `上次记到 ${day}。中间的不用补，${input.weighedToday ? '吃的时候说一句就行。' : '称一下体重，趋势会自己接上。'}`,
+      whyEn: `You last logged on ${day}. No need to fill the gap; ${input.weighedToday ? 'just say what you eat next.' : 'step on the scale and the trend picks up from there.'}`,
+      action: input.weighedToday ? { type: 'log-meal', mealType: h < 10.5 ? 'breakfast' : h < 14.5 ? 'lunch' : h < 17 ? 'snack' : 'dinner' } : { type: 'weigh' },
+      priority: 95,
+    });
+  }
+
+  if (!away && !input.weighedToday && h >= 4.5 && h < 11 && loggedMeals.size === 0 && (input.daysSinceWeighIn ?? 9) >= 1) {
     out.push({
       id: 'weigh',
       titleZh: '先称一下体重',

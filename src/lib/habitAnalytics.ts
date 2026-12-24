@@ -1,4 +1,4 @@
-import { addDaysIso } from '@/lib/date';
+import { addDaysIso, diffDaysIso } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import type { HabitDefinition } from '@/types/health';
 
@@ -23,6 +23,11 @@ export interface HabitConsistencyRank {
 }
 
 export interface HabitAdherenceSummary {
+  /** Finished days since they started, up to 30 */
+  daysSeen: number;
+  /** Nothing ticked for two weeks, after a time when there was */
+  away: boolean;
+  /** Weeks they were here for */
   weeklyTrend: WeeklyAdherencePoint[];
   avg8WeekPct: number;
   momentumDeltaPct: number;
@@ -32,16 +37,22 @@ export interface HabitAdherenceSummary {
 }
 
 /**
- * Analyze 8-week habit completion momentum and per-habit 30-day consistency leaderboard.
+ * Eight weeks of habits, and how steady each one was over the last 30 days. Both start on the
+ * first day anything was logged: someone on their third day has not missed 27.
  */
 export function analyzeHabitAdherence(
   habits: HabitDefinition[],
   habitCheckIns: Record<string, string[]>,
   referenceDateIso: string,
   weeks = 8,
+  since = Object.keys(habitCheckIns).filter((d) => habitCheckIns[d].length > 0 && d <= referenceDateIso).sort()[0] ?? referenceDateIso,
 ): HabitAdherenceSummary {
   const activeHabits = habits.filter((h) => !h.archived);
   const activeIds = new Set(activeHabits.map((h) => h.id));
+  const ticked = (iso: string) => (habitCheckIns[iso] ?? []).some((id) => activeIds.has(id));
+  /** Today is not over, so it only counts once something is done */
+  const daysSeen = Math.max(0, Math.min(29, diffDaysIso(since, referenceDateIso)));
+  const away = daysSeen >= 14 && !Array.from({ length: 14 }, (_, i) => addDaysIso(referenceDateIso, -i)).some(ticked);
 
   // Build 8 weekly buckets ending on referenceDateIso
   const weeklyTrend: WeeklyAdherencePoint[] = [];
@@ -56,9 +67,11 @@ export function analyzeHabitAdherence(
       completedChecks += checked.filter((id) => activeIds.has(id)).length;
     }
 
-    const possibleChecks = activeHabits.reduce(
-      (sum, h) => sum + Math.max(1, Math.min(7, h.targetPerWeek || 7)),
-      0,
+    if (endIso < since) continue;
+    // The first week may have begun in the middle
+    const daysHere = startIso < since ? diffDaysIso(since, endIso) + 1 : 7;
+    const possibleChecks = Math.round(
+      activeHabits.reduce((sum, h) => sum + (Math.max(1, Math.min(7, h.targetPerWeek || 7)) / 7) * daysHere, 0),
     );
     const adherencePct =
       possibleChecks > 0
@@ -90,7 +103,7 @@ export function analyzeHabitAdherence(
       : 0;
   const prevAvg =
     prev2.length > 0 ? prev2.reduce((s, w) => s + w.adherencePct, 0) / prev2.length : recentAvg;
-  const momentumDeltaPct = Math.round(recentAvg - prevAvg);
+  const momentumDeltaPct = prev2.length === 2 ? Math.round(recentAvg - prevAvg) : 0;
 
   // Per-habit 30-day leaderboard
   const rankings: HabitConsistencyRank[] = activeHabits
@@ -102,7 +115,8 @@ export function analyzeHabitAdherence(
           done30d += 1;
         }
       }
-      const expected30d = Math.max(1, Math.round((Math.min(7, h.targetPerWeek || 7) / 7) * 30));
+      const counted = daysSeen + ((habitCheckIns[referenceDateIso] ?? []).includes(h.id) ? 1 : 0);
+      const expected30d = Math.max(1, Math.round((Math.min(7, h.targetPerWeek || 7) / 7) * counted));
       const adherencePct = Math.min(100, Math.round((done30d / expected30d) * 100));
       const status: HabitConsistencyRank['status'] =
         adherencePct >= 80 ? 'strong' : adherencePct >= 55 ? 'steady' : 'needs-simplify';
@@ -124,6 +138,8 @@ export function analyzeHabitAdherence(
   const weakestHabit = rankings.length > 1 ? rankings[rankings.length - 1] : null;
 
   return {
+    daysSeen,
+    away,
     weeklyTrend,
     avg8WeekPct,
     momentumDeltaPct,
@@ -142,6 +158,12 @@ export function habitTip(
   const { avg8WeekPct, momentumDeltaPct, strongestHabit: top, weakestHabit: low } = a;
   if (avg8WeekPct === 0) {
     return tr(locale, '打几天卡，这里会告诉你哪个习惯最稳，哪个该减量。', 'Check in for a few days to see which habit holds and which needs to be smaller.');
+  }
+  if (a.away) {
+    return tr(locale, '歇了一阵没关系，今天勾一个就算接上了。', 'A break is fine. Tick one today and you are back.');
+  }
+  if (a.daysSeen < 7) {
+    return tr(locale, '记满一周，就能看出哪个习惯最稳，哪个该减量。', 'After a week this shows which habit holds and which needs to be smaller.');
   }
   if (top && low && low.adherencePct < 60) {
     return tr(

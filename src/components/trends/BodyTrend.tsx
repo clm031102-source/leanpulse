@@ -3,7 +3,7 @@ import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { calculateBmi, computeSleepWeightCorrelation } from '@/lib/nutrition';
-import { formatWeight, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
+import { formatWeightDelta, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
 import type { BodyMeasurementEntry } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Chart, ScatterChart } from '@/components/charts/Chart';
@@ -78,7 +78,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
   const latest = upTo[upTo.length - 1];
   const u = weightUnitLabel(unit);
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
-  const signed = (kg: number) => `${kg > 0 ? '+' : ''}${show(kg).toFixed(1)} ${u}`;
+  const signed = (kg: number) => formatWeightDelta(kg, unit, 1);
   const bmi = calculateBmi(weightKg, profile.heightCm);
   const fields = FIELDS.filter((f) => upTo.filter((m) => typeof m[f.id] === 'number').length >= 2).slice(0, 4);
   // Charts side by side share a scale: 1 cm off the chest must not look like 4 cm off the waist
@@ -150,7 +150,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
                   <div className="text-sm text-ink-2">{tr(locale, k.zh, k.en)}</div>
                   <div className="text-ink">
                     <strong className="text-[22px] font-bold">{k.now !== null ? show(k.now).toFixed(1) : ''}</strong>
-                    <span className="ml-1 text-xs text-ink-3">{u}{k.d !== null && tr(locale, `，30 天 ${signed(k.d)}`, `, ${signed(k.d)} in 30 d`)}</span>
+                    <span className="ml-1 text-xs text-ink-3">{u}{k.d !== null && tr(locale, `，${comp.days} 天 ${signed(k.d)}`, `, ${signed(k.d)} in ${comp.days} d`)}</span>
                   </div>
                   <Chart
                     label={tr(locale, k.zh, k.en)}
@@ -173,23 +173,23 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
         <Card className="lg:col-span-5">
           <PanelTitle zh="算的和称的对得上吗" en="Does the maths match" />
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, comp.alignmentNoteZh, comp.alignmentNoteEn)}</p>
-          <div className="mt-5 space-y-4">
+          {comp.comparable && <div className="mt-5 space-y-4">
             {[
               { zh: `按饮食算（${comp.loggedFoodDays} 天）`, en: `From food (${comp.loggedFoodDays} d)`, v: comp.theoreticalFatLossKg, c: 'var(--yolk)' },
               { zh: '体重趋势', en: 'From the scale', v: comp.actualTrendLossKg, c: 'var(--ink)' },
             ].map((b) => {
-              const top = Math.max(0.1, comp.theoreticalFatLossKg, comp.actualTrendLossKg);
+              const top = Math.max(0.1, Math.abs(comp.theoreticalFatLossKg), Math.abs(comp.actualTrendLossKg));
               return (
                 <div key={b.zh}>
                   <div className="flex justify-between text-sm">
                     <span className="text-ink-2">{tr(locale, b.zh, b.en)}</span>
-                    <strong className="font-semibold text-ink">{formatWeight(b.v, unit, 1)}</strong>
+                    <strong className="font-semibold text-ink">{formatWeightDelta(-b.v, unit, 1)}</strong>
                   </div>
-                  <div className="mt-1.5 h-4 rounded-[4px]" style={{ background: b.c, width: `${Math.max(1, (Math.max(0, b.v) / top) * 100)}%` }} />
+                  <div className="mt-1.5 h-4 rounded-[4px]" style={{ background: b.c, width: `${Math.max(1, (Math.abs(b.v) / top) * 100)}%` }} />
                 </div>
               );
             })}
-          </div>
+          </div>}
           <p className="mt-6 border-t border-line pt-4 text-sm text-ink-2">
             BMI <strong className="font-semibold text-ink">{bmi.bmi}</strong>
             {tr(locale, `，按国内标准属于${bmi.labelZh}。`, '.')}

@@ -1,9 +1,9 @@
-import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, diffDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import { strengthReport } from '@/lib/lifts';
 import {
   calculateDailyTargetPlan,
   computeWeightTrendSeries,
-  trendDeltaOverDays,
+  recentChange,
 } from '@/lib/nutrition';
 import { formatWeight, formatWeightDelta } from '@/lib/units';
 import type {
@@ -26,9 +26,13 @@ export interface BodyCompositionPoint {
 
 export interface BodyCompositionSummary {
   windowDays: number;
-  /** Trailing 30d cumulative calorie deficit (TDEE + exercise - intake) */
+  /** Days between the first and the last reading used */
+  days: number;
+  /** Calorie deficit (TDEE + exercise - intake) added up over the logged days */
   cumulativeDeficitKcal: number;
   loggedFoodDays: number;
+  /** Enough food and weigh-ins over the same days to set one against the other */
+  comparable: boolean;
   /** Theoretical pure fat equivalent at 7700 kcal / kg */
   theoreticalFatLossKg: number;
   /** Actual EMA trend change across the same period (positive = weight dropped) */
@@ -81,9 +85,6 @@ export function analyzeBodyCompositionAndDeficit(params: {
   const weightSeries = computeWeightTrendSeries(weightLogs);
   // Food eaten from this morning's date a month ago up to last night is what moved the scale since
   const cutoffIso = addDaysIso(referenceDateIso, -windowDays);
-  const recentWeights = weightSeries.filter(
-    (p) => p.date >= cutoffIso && p.date <= referenceDateIso,
-  );
   const latestWeightKg =
     weightSeries[weightSeries.length - 1]?.trendKg ?? profile.startWeightKg;
 
@@ -101,11 +102,15 @@ export function analyzeBodyCompositionAndDeficit(params: {
     }
   }
 
+  // The same change, over the same days, as the weight page shows
+  const change = recentChange(weightSeries, referenceDateIso, windowDays);
+
   let cumulativeDeficitKcal = 0;
   let loggedFoodDays = 0;
   for (const [date, intakeKcal] of foodByDate.entries()) {
     // Skip the day still in progress: its uneaten meals are not a deficit
     if (intakeKcal <= 0 || date >= todayIso) continue;
+    if (change && (date < change.from || date >= change.to)) continue;
     loggedFoodDays += 1;
     const exBurn = exByDate.get(date) ?? 0;
     const dayPlan = calculateDailyTargetPlan(profile, latestWeightKg, date, exBurn);
@@ -113,30 +118,37 @@ export function analyzeBodyCompositionAndDeficit(params: {
     const dailyExpenditure = dayPlan.activeTdee + dayPlan.exerciseBonus;
     cumulativeDeficitKcal += dailyExpenditure - intakeKcal;
   }
-
   cumulativeDeficitKcal = Math.round(cumulativeDeficitKcal);
-  const theoreticalFatLossKg = Number(
-    (cumulativeDeficitKcal / KCAL_PER_KG_FAT).toFixed(2),
-  );
 
-  // The same figure as "近 30 天轻了" on the weight page
-  const actualTrendLossKg = recentWeights.length >= 2 ? 0 - trendDeltaOverDays(weightSeries, referenceDateIso, windowDays) : 0;
+  // Days without food logged were eaten on too, most likely much like the others
+  const span = change?.span ?? 0;
+  const theoreticalFatLossKg =
+    loggedFoodDays > 0 ? Number((((cumulativeDeficitKcal / loggedFoodDays) * Math.max(span, loggedFoodDays)) / KCAL_PER_KG_FAT).toFixed(2)) : 0;
+  const actualTrendLossKg = change ? 0 - change.deltaKg : 0;
+  const comparable = change !== null && span >= 7 && loggedFoodDays >= 5 && loggedFoodDays >= span * 0.6;
 
-  let alignmentNoteZh = '饮食和体重都记满 3 天，这里会对比“算出来该瘦多少”和“实际瘦了多少”。';
-  let alignmentNoteEn = 'Log food and weight for 3 days to compare the loss your food predicts with the loss on the scale.';
-  if (loggedFoodDays >= 3 && recentWeights.length >= 2) {
+  let alignmentNoteZh = '饮食和体重都记满一周，这里会对比“算出来该瘦多少”和“实际瘦了多少”。';
+  let alignmentNoteEn = 'Log food and weight for a week to compare the loss your food predicts with the loss on the scale.';
+  if (change && span >= 7 && loggedFoodDays > 0 && !comparable) {
+    alignmentNoteZh = `这 ${span} 天里只记了 ${loggedFoodDays} 天饮食，还比不出来。多记几天再看。`;
+    alignmentNoteEn = `Only ${loggedFoodDays} of these ${span} days have food logged, too few to compare. Log a few more.`;
+  } else if (comparable) {
     const gap = Number((actualTrendLossKg - theoreticalFatLossKg).toFixed(2));
-    const theoTxt = formatWeight(theoreticalFatLossKg, weightUnit, 2);
-    const actualTxt = formatWeight(actualTrendLossKg, weightUnit, 2);
+    const kg = (v: number) => formatWeight(Math.abs(v), weightUnit, 2);
+    const still = (v: number) => Math.abs(v) < 0.05;
+    const should = (v: number) => (still(v) ? '体重不变' : `该${v > 0 ? '瘦' : '重'} ${kg(v)}`);
+    const shouldEn = (v: number) => (still(v) ? 'no change' : `a ${v > 0 ? 'loss' : 'gain'} of ${kg(v)}`);
+    const did = (v: number) => (still(v) ? '几乎没变' : `${v > 0 ? '瘦了' : '重了'} ${kg(v)}`);
+    const didEn = (v: number) => (still(v) ? 'hardly any change' : `a ${v > 0 ? 'loss' : 'gain'} of ${kg(v)}`);
     if (Math.abs(gap) <= 0.45) {
-      alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，体重趋势显示瘦了 ${actualTxt}，两边对得上，说明你记得很准。`;
-      alignmentNoteEn = `Your food predicts a loss of ${theoTxt} and the trend shows ${actualTxt}. They agree, so your logging is accurate.`;
+      alignmentNoteZh = `按饮食算${should(theoreticalFatLossKg)}，体重趋势显示${did(actualTrendLossKg)}，两边对得上，说明你记得很准。`;
+      alignmentNoteEn = `Your food predicts ${shouldEn(theoreticalFatLossKg)} and the trend shows ${didEn(actualTrendLossKg)}. They agree, so your logging is accurate.`;
     } else if (gap > 0.45) {
-      alignmentNoteZh = `实际瘦了 ${actualTxt}，比算出来的 ${theoTxt} 多。你平时的消耗可能比估算高，也可能有一部分是水分。`;
-      alignmentNoteEn = `You lost ${actualTxt}, more than the ${theoTxt} your food predicts. You may burn more than estimated, or part of it is water.`;
+      alignmentNoteZh = `按饮食算${should(theoreticalFatLossKg)}，实际${did(actualTrendLossKg)}。你平时的消耗可能比估算高，也可能有一部分是水分。`;
+      alignmentNoteEn = `Your food predicts ${shouldEn(theoreticalFatLossKg)}, but the trend shows ${didEn(actualTrendLossKg)}. You may burn more than estimated, or part of it is water.`;
     } else {
-      alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，实际只瘦了 ${actualTxt}。常见原因是酱料、饮料漏记，或者每天的消耗估高了。`;
-      alignmentNoteEn = `Your food predicts a loss of ${theoTxt}, but the scale shows ${actualTxt}. Usually sauces and drinks went unlogged, or daily burn is set too high.`;
+      alignmentNoteZh = `按饮食算${should(theoreticalFatLossKg)}，实际${did(actualTrendLossKg)}。常见原因是有几餐没记、酱料和饮料漏了，或者每天的消耗估高了。`;
+      alignmentNoteEn = `Your food predicts ${shouldEn(theoreticalFatLossKg)}, but the trend shows ${didEn(actualTrendLossKg)}. Usually a few meals, sauces or drinks went unlogged, or daily burn is set too high.`;
     }
   }
 
@@ -178,24 +190,25 @@ export function analyzeBodyCompositionAndDeficit(params: {
 
   const firstComp = series[0] ?? null;
   const lastComp = series[series.length - 1] ?? null;
+  // Two readings a day apart say nothing about fat or muscle
+  const longEnough = firstComp !== null && lastComp !== null && diffDaysIso(firstComp.date, lastComp.date) >= 7;
+  const days = longEnough ? diffDaysIso(firstComp.date, lastComp.date) : 0;
 
   const latestLeanKg = lastComp ? lastComp.leanMassKg : null;
   const latestFatKg = lastComp ? lastComp.fatMassKg : null;
   const latestBodyFatPct = lastComp ? lastComp.bodyFatPct : null;
   const leanDeltaKg =
-    firstComp && lastComp && series.length >= 2
+    longEnough
       ? Number((lastComp.leanMassKg - firstComp.leanMassKg).toFixed(2))
       : null;
   const fatDeltaKg =
-    firstComp && lastComp && series.length >= 2
+    longEnough
       ? Number((lastComp.fatMassKg - firstComp.fatMassKg).toFixed(2))
       : null;
 
   let fatLossPurityPct: number | null = null;
   if (
-    firstComp &&
-    lastComp &&
-    series.length >= 2 &&
+    longEnough &&
     firstComp.trendKg - lastComp.trendKg >= 0.2
   ) {
     const totalDrop = firstComp.trendKg - lastComp.trendKg;
@@ -209,6 +222,10 @@ export function analyzeBodyCompositionAndDeficit(params: {
     '称重时顺手填体脂率，就能看出掉的是脂肪还是肌肉。';
   let coachingInsightEn = 'Add body fat when you weigh in to see whether you are losing fat or muscle.';
 
+  if (firstComp && !longEnough) {
+    coachingInsightZh = '体脂隔一周以上再比才看得出变化，先接着记。';
+    coachingInsightEn = 'Body fat needs at least a week between readings to show a change. Keep logging.';
+  }
   if (leanDeltaKg !== null && fatDeltaKg !== null) {
     const fatDeltaTxt = formatWeightDelta(fatDeltaKg, weightUnit, 2);
     const leanDeltaTxt = formatWeightDelta(leanDeltaKg, weightUnit, 2);
@@ -218,8 +235,8 @@ export function analyzeBodyCompositionAndDeficit(params: {
         fatLossPurityPct !== null
           ? `掉的 ${fatLossPurityPct}% 是脂肪`
           : '掉的主要是脂肪';
-      coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。蛋白质和力量训练保持住就行。`;
-      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${windowDays} days. Keep up the protein and the lifting.`;
+      coachingInsightZh = `近 ${days} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。蛋白质和力量训练保持住就行。`;
+      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${days} days. Keep up the protein and the lifting.`;
     } else if (leanDeltaKg < -0.5) {
       const lost = formatWeight(Math.abs(leanDeltaKg), weightUnit, 2);
       const strength = strengthReport(exerciseLogs, weightLogs, referenceDateIso).verdict;
@@ -232,27 +249,29 @@ export function analyzeBodyCompositionAndDeficit(params: {
       qualityBadgeZh = '瘦体重也掉了一些';
       if (strength === 'held' || strength === 'up') {
         // Muscle cannot leave without the lifts noticing; a home scale reads water as lean mass
-        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}，不过你的力量没掉，多半是水分，或者体脂秤的误差。照现在这样练，蛋白质吃够就行。`;
-        coachingInsightEn = `Lean mass reads about ${lost} lower over ${windowDays} days, but your lifts held, so most of it is likely water or the scale itself. Keep training as you do and get enough protein.`;
+        coachingInsightZh = `近 ${days} 天瘦体重估计少了 ${lost}，不过你的力量没掉，多半是水分，或者体脂秤的误差。照现在这样练，蛋白质吃够就行。`;
+        coachingInsightEn = `Lean mass reads about ${lost} lower over ${days} days, but your lifts held, so most of it is likely water or the scale itself. Keep training as you do and get enough protein.`;
       } else if (liftedOn.size >= (windowDays / 7) * 2) {
-        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}。你练得够多了，先把蛋白质吃够、觉睡够，还掉就少减一点热量。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
-        coachingInsightEn = `Lean mass is down about ${lost} over ${windowDays} days. You train enough already, so look at protein and sleep first, then ease the deficit if it goes on. Home body-fat scales are rough, so trust changes over a month or more.`;
+        coachingInsightZh = `近 ${days} 天瘦体重估计少了 ${lost}。你练得够多了，先把蛋白质吃够、觉睡够，还掉就少减一点热量。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
+        coachingInsightEn = `Lean mass is down about ${lost} over ${days} days. You train enough already, so look at protein and sleep first, then ease the deficit if it goes on. Home body-fat scales are rough, so trust changes over a month or more.`;
       } else {
-        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
-        coachingInsightEn = `Lean mass is down about ${lost} over ${windowDays} days. Get enough protein first and lift 2 to 3 times a week. Home body-fat scales are rough, so trust changes over a month or more.`;
+        coachingInsightZh = `近 ${days} 天瘦体重估计少了 ${lost}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
+        coachingInsightEn = `Lean mass is down about ${lost} over ${days} days. Get enough protein first and lift 2 to 3 times a week. Home body-fat scales are rough, so trust changes over a month or more.`;
       }
     } else {
       qualityTone = 'cyan';
       qualityBadgeZh = '变化不大';
-      coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。可以和腰围一起看。`;
-      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${windowDays} days. Read it together with your waist.`;
+      coachingInsightZh = `近 ${days} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。可以和腰围一起看。`;
+      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${days} days. Read it together with your waist.`;
     }
   }
 
   return {
     windowDays,
+    days,
     cumulativeDeficitKcal,
     loggedFoodDays,
+    comparable,
     theoreticalFatLossKg,
     actualTrendLossKg,
     alignmentNoteZh,
