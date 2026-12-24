@@ -199,18 +199,13 @@ export function openExternalLink(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+/** A reload always asks the network first. The files for offline use are kept, or the next start without a network is blank. */
 export async function applyPwaReloadUpdate(): Promise<void> {
   try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.update()));
-    }
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
-    }
+    const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+    await Promise.race([Promise.all(regs.map((r) => r.update())), new Promise((done) => setTimeout(done, 5000))]);
   } catch {
-    // fallback directly to reload
+    // The reload alone brings the new version too
   }
   window.location.reload();
 }

@@ -4,11 +4,13 @@ import './index.css';
 import App from './App';
 import { ErrorBoundary } from '@/components/shell/ErrorBoundary';
 import { readLaunch } from '@/lib/launch';
+import { loadNewVersion } from '@/lib/newVersion';
 import { registerLeanPulseServiceWorker } from '@/lib/pwaAndStorage';
 import { connectVault, openVault } from '@/lib/vaultStorage';
 import { useHealthStore } from '@/store/useHealthStore';
 
 registerLeanPulseServiceWorker();
+window.addEventListener('vite:preloadError', () => void loadNewVersion());
 
 async function mountApp() {
   // Records may have to come from IndexedDB: localStorage was swept, damaged or too small

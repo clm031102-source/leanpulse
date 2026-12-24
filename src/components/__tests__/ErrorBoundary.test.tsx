@@ -55,6 +55,28 @@ describe('ErrorBoundary crash-proof data protection', () => {
     expect(useHealthStore.getState().profile.name).toBe('小满');
   });
 
+  it('starts afresh when asked, because a page that failed to load stays failed', () => {
+    const reload = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ErrorBoundary reload={reload}><BoomComponent /></ErrorBoundary>);
+    fireEvent.click(screen.getByRole('button', { name: '重新打开' }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('does not reload while the last records are only in memory', () => {
+    const reload = vi.fn();
+    let broken = true;
+    const Page = () => { if (broken) throw new Error('once'); return <p>好了</p>; };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ErrorBoundary reload={reload}><Page /></ErrorBoundary>);
+    act(() => useHealthStore.setState({ storageProblem: true }));
+    broken = false;
+    fireEvent.click(screen.getByRole('button', { name: '重新打开' }));
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByText('好了')).toBeInTheDocument();
+    act(() => useHealthStore.setState({ storageProblem: false }));
+  });
+
   it('speaks English to English readers', () => {
     useHealthStore.getState().setLocale('en');
     crash();

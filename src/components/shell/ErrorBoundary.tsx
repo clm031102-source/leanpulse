@@ -22,11 +22,14 @@ function newestRecords(): string {
   }
 }
 
-export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  ErrorBoundaryState
-> {
-  constructor(props: { children: React.ReactNode }) {
+interface Props {
+  children: React.ReactNode;
+  /** Replaced in tests */
+  reload?: () => void;
+}
+
+export class ErrorBoundary extends React.Component<Props, ErrorBoundaryState> {
+  constructor(props: Props) {
     super(props);
     this.state = { hasError: false, errorMessage: '', saveNote: '' };
   }
@@ -47,7 +50,10 @@ export class ErrorBoundary extends React.Component<
   };
 
   handleRecover = () => {
-    this.setState({ hasError: false, errorMessage: '', saveNote: '' });
+    // Drawing again is enough for a slip. A page whose file did not arrive needs a fresh start,
+    // unless the device is full and the last records would go with it
+    if (useHealthStore.getState().storageProblem) this.setState({ hasError: false, errorMessage: '', saveNote: '' });
+    else (this.props.reload ?? (() => window.location.reload()))();
   };
 
   render() {
