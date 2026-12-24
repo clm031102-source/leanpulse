@@ -297,13 +297,6 @@ export function trendDeltaOverDays(series: DailyWeightPoint[], endIso: string, d
   return Number((last.trendKg - base.trendKg).toFixed(2));
 }
 
-export interface TdeeSeriesPoint {
-  date: string;
-  observedTdee: number;
-  avgIntake: number;
-  weeklyRateKg: number;
-}
-
 export interface AdaptiveTdeeReport {
   status: 'calibrating' | 'ready';
   loggedFoodDays: number;
@@ -321,7 +314,8 @@ export interface AdaptiveTdeeReport {
   projectedGoalDate: string | null;
   weeksToGoal: number | null;
   weightSeries: DailyWeightPoint[];
-  tdeeSeries: TdeeSeriesPoint[];
+  /** Set when the figure is below what the body burns at rest, so it cannot be right */
+  tooLow: { observed: number; resting: number } | null;
   weeklyCheckIn: {
     eligible: boolean;
     observedTdee: number;
@@ -329,9 +323,11 @@ export interface AdaptiveTdeeReport {
     proposedCalories: number;
     currentCalories: number;
     deltaCalories: number;
-    reasonZh: string;
   } | null;
 }
+
+/** Three weeks of scale and food tell the burn to within about this much. A smaller change is noise */
+const WORTH_CHANGING_KCAL = 100;
 
 /**
  * Closed-loop Adaptive TDEE Engine (21-day sliding window)
@@ -424,20 +420,11 @@ export function computeAdaptiveTdee(
 
   const currentWindow = evaluateWindow(referenceDateIso);
 
-  // Build historical TDEE curve across last 30 days
-  const tdeeSeries: TdeeSeriesPoint[] = [];
-  for (let i = 28; i >= 0; i -= 2) {
-    const d = addDaysIso(referenceDateIso, -i);
-    const w = evaluateWindow(d);
-    if (w.ready && w.observedTdee !== null && w.avgIntake !== null && w.weeklyRateKg !== null) {
-      tdeeSeries.push({
-        date: d,
-        observedTdee: w.observedTdee,
-        avgIntake: w.avgIntake,
-        weeklyRateKg: w.weeklyRateKg,
-      });
-    }
-  }
+  // Less than lying still takes: the food that is missing was eaten, just not logged
+  const resting = Math.round(calculateBmr(profile, refWeight).bmr);
+  const tooLow = currentWindow.observedTdee !== null && currentWindow.observedTdee < resting
+    ? { observed: currentWindow.observedTdee, resting }
+    : null;
 
   // Goal projection based on observed weekly rate (fallback to planned rate if losing slowly/calibrating)
   let projectedGoalDate: string | null = null;
@@ -462,7 +449,7 @@ export function computeAdaptiveTdee(
   }
 
   let weeklyCheckIn: AdaptiveTdeeReport['weeklyCheckIn'] = null;
-  if (currentWindow.ready && currentWindow.observedTdee !== null && currentWindow.weeklyRateKg !== null) {
+  if (currentWindow.ready && !tooLow && currentWindow.observedTdee !== null && currentWindow.weeklyRateKg !== null) {
     const currentPlan = calculateDailyTargetPlan(profile, refWeight, referenceDateIso, 0);
     const desiredDelta = Math.round((profile.weeklyRateKg * KCAL_PER_KG) / 7);
     const idealCalories = currentWindow.observedTdee + desiredDelta;
@@ -477,21 +464,13 @@ export function computeAdaptiveTdee(
       Math.min(5500, Math.max(1100, proposedCalories - desiredDelta)),
     );
 
-    let reasonZh = '当前代谢与减脂速率非常匹配，建议维持现行预算。';
-    if (actualDelta <= -30) {
-      reasonZh = `近21天实测代谢约 ${currentWindow.observedTdee} kcal，建议本周先温和调整 ${actualDelta} kcal，循序渐进不伤代谢。`;
-    } else if (actualDelta >= 30) {
-      reasonZh = `好消息！你的实测消耗约 ${currentWindow.observedTdee} kcal 高于预期，可放宽 +${actualDelta} kcal 提升饱腹感。`;
-    }
-
     weeklyCheckIn = {
-      eligible: Math.abs(actualDelta) >= 20,
+      eligible: Math.abs(actualDelta) >= WORTH_CHANGING_KCAL,
       observedTdee: currentWindow.observedTdee,
       proposedCalibratedTdee,
       proposedCalories,
       currentCalories: currentPlan.baseCalories,
       deltaCalories: actualDelta,
-      reasonZh,
     };
   }
 
@@ -506,13 +485,13 @@ export function computeAdaptiveTdee(
     latestScaleKg: latestPoint?.scaleKg ?? null,
     latestTrendKg: latestPoint?.trendKg ?? null,
     weeklyRateKg: currentWindow.weeklyRateKg,
-    observedTdee: currentWindow.observedTdee,
+    observedTdee: tooLow ? null : currentWindow.observedTdee,
     formulaTdee,
     avgIntake21d: currentWindow.avgIntake,
     projectedGoalDate,
     weeksToGoal,
     weightSeries,
-    tdeeSeries,
+    tooLow,
     weeklyCheckIn,
   };
 }

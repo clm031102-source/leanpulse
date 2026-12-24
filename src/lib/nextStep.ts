@@ -197,7 +197,7 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
     });
   }
 
-  if (input.checkIn?.eligible && Math.abs(input.checkIn.deltaCalories) >= 60) {
+  if (input.checkIn?.eligible) {
     const c = input.checkIn;
     out.push({
       id: 'calibrate',

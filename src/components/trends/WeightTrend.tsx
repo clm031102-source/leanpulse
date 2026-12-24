@@ -1,11 +1,11 @@
-import { MOOD_LABEL, plateauText } from '@/lib/labels';
+import { MOOD_LABEL } from '@/lib/labels';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { addDaysIso, diffDaysIso, formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import type { AdaptiveTdeeReport, DailyWeightPoint } from '@/lib/nutrition';
 import { trendDeltaOverDays } from '@/lib/nutrition';
-import type { PlateauDiagnosis } from '@/lib/plateauEngine';
+import type { Pace } from '@/lib/pace';
 import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
 import type { UserProfile, WeightLogEntry } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -16,10 +16,10 @@ import { useLocale } from '@/lib/useLocale';
 const MOODS: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
 
 export function WeightTrend({
-  adaptive, plateau, profile, date, unit,
+  adaptive, pace, profile, date, unit,
 }: {
   adaptive: AdaptiveTdeeReport;
-  plateau: PlateauDiagnosis;
+  pace: Pace;
   profile: UserProfile;
   date: string;
   unit: WeightUnit;
@@ -63,7 +63,10 @@ export function WeightTrend({
   const u = weightUnitLabel(unit);
   const checkIn = adaptive.weeklyCheckIn;
 
-  const advice = plateauText(plateau, locale);
+  const goalKg = formatWeight(Math.abs(profile.weeklyRateKg), unit, unit === 'kg' ? 2 : 1);
+  const goalZh = profile.weeklyRateKg === 0 ? '要稳住体重' : `要每周${profile.weeklyRateKg < 0 ? '减' : '增'} ${goalKg}`;
+  const goalEn = profile.weeklyRateKg === 0 ? 'To hold your weight' : `To ${profile.weeklyRateKg < 0 ? 'lose' : 'gain'} ${goalKg} a week`;
+  const propose = checkIn?.eligible && !pace.holdTarget;
 
   return (
     <div className="space-y-5">
@@ -141,20 +144,32 @@ export function WeightTrend({
                   `Worked back from 21 days of food and weight. The formula alone would say ${adaptive.formulaTdee.toLocaleString()}.`,
                 )}
                 {locale === 'en' && ' '}
-                {checkIn.eligible
-                  ? tr(
-                      locale,
-                      `要${profile.weeklyRateKg < 0 ? '每周减' : '每周增'} ${Math.abs(profile.weeklyRateKg)} kg，每天的目标可以从 ${checkIn.currentCalories.toLocaleString()} 调到 ${checkIn.proposedCalories.toLocaleString()}。`,
-                      `To keep to ${profile.weeklyRateKg} kg a week, the daily target could move from ${checkIn.currentCalories.toLocaleString()} to ${checkIn.proposedCalories.toLocaleString()}.`,
-                    )
-                  : tr(locale, '现在的目标正合适，不用改。', 'Your current target already fits.')}
+                {pace.holdTarget
+                  ? tr(locale, '这两周体重里多半有水分，算出来会偏低，先不急着改目标。', 'Water is probably hiding part of the loss, which makes this read low. Leave the target for now.')
+                  : checkIn.eligible
+                    ? tr(
+                        locale,
+                        `${goalZh}，每天的目标可以从 ${checkIn.currentCalories.toLocaleString()} 调到 ${checkIn.proposedCalories.toLocaleString()}。`,
+                        `${goalEn}, the daily target could move from ${checkIn.currentCalories.toLocaleString()} to ${checkIn.proposedCalories.toLocaleString()}.`,
+                      )
+                    : tr(locale, '现在的目标正合适，不用改。', 'Your current target already fits.')}
               </p>
-              {checkIn.eligible && (
+              {propose && (
                 <Button className="mt-4" onClick={() => applyCalibration(checkIn.proposedCalibratedTdee, checkIn.currentCalories, checkIn.proposedCalories)}>
                   {tr(locale, `改成 ${checkIn.proposedCalories.toLocaleString()} 千卡`, `Use ${checkIn.proposedCalories.toLocaleString()} kcal`)}
                 </Button>
               )}
             </>
+          ) : adaptive.tooLow ? (
+            <p className="mt-3 text-sm leading-relaxed text-ink-2">
+              {pace.holdTarget
+                ? tr(locale, '这两周体重里多半有水分，现在算不准。过四五天，等水退了再看。', 'Water is probably hiding part of the loss, so this cannot be worked out right now. Look again in four or five days.')
+                : tr(
+                    locale,
+                    `按记录算只有 ${adaptive.tooLow.observed.toLocaleString()} 千卡，比你躺着不动的 ${adaptive.tooLow.resting.toLocaleString()} 还少，不会是真的，多半有东西没记上。先把油、酱汁、饮料和零嘴记全几天，这里会重新算。`,
+                    `The log adds up to only ${adaptive.tooLow.observed.toLocaleString()} kcal a day, less than the ${adaptive.tooLow.resting.toLocaleString()} you burn lying still. That cannot be right: some food is probably missing. Log oil, sauces, drinks and snacks for a few days and this works itself out again.`,
+                  )}
+            </p>
           ) : (
             <div className="mt-3 space-y-2 text-sm text-ink-2">
               <p>{tr(locale, '记录够了，这里会算出你每天真正消耗多少，不再靠公式猜。还需要：', 'With enough records this shows your real daily burn instead of a formula. Still needed:')}</p>
@@ -174,13 +189,13 @@ export function WeightTrend({
 
         <Card className="lg:col-span-5">
           <PanelTitle zh="现在的状态" en="Where you are" />
-          <p className="mt-3 text-base font-semibold leading-snug text-ink">{advice.headline}</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{advice.explanation}</p>
+          <p className="mt-3 text-base font-semibold leading-snug text-ink">{pace.headline[locale]}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{pace.explanation[locale]}</p>
           <ul className="mt-3 space-y-1.5 text-sm text-ink-2">
-            {advice.steps.map((s) => (
-              <li key={s} className="flex gap-2.5">
+            {pace.steps.map((s) => (
+              <li key={s.en} className="flex gap-2.5">
                 <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-yolk" />
-                {s}
+                {s[locale]}
               </li>
             ))}
           </ul>

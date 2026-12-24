@@ -3,6 +3,7 @@ import { strengthReport } from '@/lib/lifts';
 import {
   calculateDailyTargetPlan,
   computeWeightTrendSeries,
+  trendDeltaOverDays,
 } from '@/lib/nutrition';
 import { formatWeight, formatWeightDelta } from '@/lib/units';
 import type {
@@ -78,7 +79,8 @@ export function analyzeBodyCompositionAndDeficit(params: {
   } = params;
 
   const weightSeries = computeWeightTrendSeries(weightLogs);
-  const cutoffIso = addDaysIso(referenceDateIso, -(windowDays - 1));
+  // Food eaten from this morning's date a month ago up to last night is what moved the scale since
+  const cutoffIso = addDaysIso(referenceDateIso, -windowDays);
   const recentWeights = weightSeries.filter(
     (p) => p.date >= cutoffIso && p.date <= referenceDateIso,
   );
@@ -88,7 +90,7 @@ export function analyzeBodyCompositionAndDeficit(params: {
   // 1. Cumulative 30d energy deficit across logged food days
   const foodByDate = new Map<string, number>();
   for (const f of foodLogs) {
-    if (f.date >= cutoffIso && f.date <= referenceDateIso) {
+    if (f.date >= cutoffIso && f.date < referenceDateIso) {
       foodByDate.set(f.date, (foodByDate.get(f.date) ?? 0) + f.calories);
     }
   }
@@ -117,15 +119,8 @@ export function analyzeBodyCompositionAndDeficit(params: {
     (cumulativeDeficitKcal / KCAL_PER_KG_FAT).toFixed(2),
   );
 
-  const actualTrendLossKg =
-    recentWeights.length >= 2
-      ? Number(
-          (
-            recentWeights[0].trendKg -
-            recentWeights[recentWeights.length - 1].trendKg
-          ).toFixed(2),
-        )
-      : 0;
+  // The same figure as "近 30 天轻了" on the weight page
+  const actualTrendLossKg = recentWeights.length >= 2 ? 0 - trendDeltaOverDays(weightSeries, referenceDateIso, windowDays) : 0;
 
   let alignmentNoteZh = '饮食和体重都记满 3 天，这里会对比“算出来该瘦多少”和“实际瘦了多少”。';
   let alignmentNoteEn = 'Log food and weight for 3 days to compare the loss your food predicts with the loss on the scale.';

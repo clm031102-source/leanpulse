@@ -229,7 +229,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     dailySteps[date] = isToday ? 6420 : Math.round(6200 + n2 * 5200);
 
     // Water logs
-    const targetCups = isToday ? 5 : Math.round(5 + n1 * 3);
+    const targetCups = isToday ? 5 : Math.round(6 + n1 * 3);
     for (let c = 0; c < targetCups; c++) {
       waterLogs.push({
         id: `wtr-${date}-${c}`,
@@ -518,23 +518,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
       });
     }
 
-    // Habit check-ins (high consistency last 14 days so streak & heatmap shine!)
-    const checked: string[] = [];
-    if (isToday) {
-      checked.push('h-protein', 'h-water', 'h-no-sugar-drink', 'h-log-meals');
-    } else if (i <= 14) {
-      checked.push('h-protein', 'h-log-meals');
-      if (n1 > 0.15) checked.push('h-water');
-      if (n2 > 0.22) checked.push('h-steps');
-      if (!isSocialDay) checked.push('h-no-sugar-drink');
-      if (!isPoorSleep) checked.push('h-sleep');
-    } else if (i % 11 !== 0) {
-      if (n1 > 0.25) checked.push('h-protein', 'h-log-meals');
-      if (n2 > 0.35) checked.push('h-water', 'h-steps');
-      if (n3 > 0.3) checked.push('h-no-sugar-drink');
-      if (!isPoorSleep) checked.push('h-sleep');
-    }
-    habitCheckIns[date] = checked;
+    // The rest are read from the log, so only this one is ticked by hand
+    habitCheckIns[date] = isToday || (!isSocialDay && (i <= 14 || (i % 11 !== 0 && n3 > 0.3))) ? ['h-no-sugar-drink'] : [];
   }
 
   // One hand-timed fast; the rest are read straight from the meal times

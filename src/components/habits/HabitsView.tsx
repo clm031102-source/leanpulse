@@ -8,7 +8,8 @@ import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { computeHabitStreakStats, trendDeltaOverDays } from '@/lib/nutrition';
 import { formatWeight, formatWeightDelta } from '@/lib/units';
-import { useDayMarks, useWeightSeries, weightAsOf, type DayMark } from '@/lib/useDayData';
+import { TARGET_ROOM, weightAsOf, type DayMark } from '@/lib/dayMarks';
+import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
 import type { HabitCategory } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { cn } from '@/lib/cn';
@@ -142,7 +143,7 @@ function DayWall({ today, currentStreak }: { today: string; currentStreak: numbe
                     className={cn('flex aspect-square cursor-pointer items-center justify-center rounded-xl hover:bg-panel', d.date === today && 'bg-panel')}
                   >
                     {lens === 'days' ? (
-                      <MiniDial meals={d.meals} fill={r.level} over={r.level > 1.08} frozen={rest} className="h-full w-full max-w-[60px]" />
+                      <MiniDial meals={d.meals} fill={r.level} over={r.level > TARGET_ROOM} frozen={rest} className="h-full w-full max-w-[60px]" />
                     ) : (
                       <span
                         className="rounded-full"

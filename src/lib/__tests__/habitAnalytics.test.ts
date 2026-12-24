@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { autoCheckIns, withAuto } from '@/lib/autoHabits';
 import { analyzeHabitAdherence } from '@/lib/habitAnalytics';
 import { createDemoHealthState, createFreshHealthState } from '@/data/demoSeed';
 import { toLocalIsoDate } from '@/lib/date';
@@ -6,7 +7,7 @@ import { toLocalIsoDate } from '@/lib/date';
 describe('analyzeHabitAdherence', () => {
   it('computes 8-week adherence curve and sorted 30-day habit leaderboard on demo data', () => {
     const demo = createDemoHealthState();
-    const res = analyzeHabitAdherence(demo.habits, demo.habitCheckIns, toLocalIsoDate(), 8);
+    const res = analyzeHabitAdherence(demo.habits, withAuto(demo.habitCheckIns, autoCheckIns(demo)), toLocalIsoDate(), 8);
 
     expect(res.weeklyTrend).toHaveLength(8);
     expect(res.weeklyTrend[7].weekLabel).toBe('本周');

@@ -1,5 +1,6 @@
 import { addDaysIso, diffDaysIso, parseIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
+import { withinTarget } from '@/lib/dayMarks';
 import { useDayMarks } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { cn } from '@/lib/cn';
@@ -24,7 +25,7 @@ export function WeekStrip({ today }: { today: string }) {
       {marks.map((d) => {
         const on = d.date === selected;
         const dt = parseIsoDate(d.date);
-        const over = d.kcal > d.target * 1.08;
+        const over = !withinTarget(d);
         const day = d.date === today ? tr(locale, '今天', 'Today') : `${tr(locale, ZH[dt.getUTCDay()], EN[dt.getUTCDay()])} ${dt.getUTCDate()}`;
         const summary = d.kcal
           ? tr(locale, `${Math.round(d.kcal)} / ${d.target} 千卡`, `${Math.round(d.kcal)} / ${d.target} kcal`)

@@ -3,6 +3,7 @@ import { addDaysIso, formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
 import { sumMacros } from '@/lib/nutrition';
+import { withinTarget } from '@/lib/dayMarks';
 import { useDayMarks } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Chart } from '@/components/charts/Chart';
@@ -28,7 +29,7 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
 
   const finished = marks.filter((m) => m.date <= doneThrough && m.kcal > 0);
   const avg = finished.length ? Math.round(finished.reduce((s, m) => s + m.kcal, 0) / finished.length) : 0;
-  const within = finished.filter((m) => m.kcal <= m.target * 1.08).length;
+  const within = finished.filter(withinTarget).length;
   const proteinDays = finished.filter((m) => m.proteinG >= m.proteinTarget * 0.9).length;
   const maxMeal = Math.max(1, ...rhythm.slots.map((s) => s.avgCalories));
 
@@ -64,7 +65,7 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
               {
                 id: 'kcal', label: tr(locale, '吃了', 'Eaten'), color: 'var(--yolk)', kind: 'bars',
                 values: marks.map((m) => m.kcal || null),
-                colors: marks.map((m) => (m.kcal > m.target * 1.08 ? 'var(--brine)' : undefined)),
+                colors: marks.map((m) => (withinTarget(m) ? undefined : 'var(--brine)')),
               },
               { id: 'target', label: tr(locale, '当天目标', 'Target'), color: 'var(--ink)', kind: 'step', values: marks.map((m) => m.target) },
             ]}

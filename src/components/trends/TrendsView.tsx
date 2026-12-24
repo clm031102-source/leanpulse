@@ -2,9 +2,10 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { computeAdaptiveTdee } from '@/lib/nutrition';
-import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
+import { readPace } from '@/lib/pace';
 import { inPhoneApp } from '@/lib/saveFile';
-import { useWeightSeries, weightAsOf } from '@/lib/useDayData';
+import { weightAsOf } from '@/lib/dayMarks';
+import { useWeightSeries } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
@@ -24,6 +25,7 @@ export function TrendsView() {
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const weightLogs = useHealthStore((s) => s.weightLogs);
+  const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
   const sleepLogs = useHealthStore((s) => s.sleepLogs);
   const [section, setSection] = useState<Section>('weight');
   const [reportOpen, setReportOpen] = useState(false);
@@ -35,9 +37,10 @@ export function TrendsView() {
     () => computeAdaptiveTdee(profile, foodLogs, weightLogs, date),
     [profile, foodLogs, weightLogs, date],
   );
-  const plateau = useMemo(
-    () => diagnoseFatLossPlateau({ profile, weightLogs, foodLogs, sleepLogs, referenceDateIso: date }),
-    [profile, weightLogs, foodLogs, sleepLogs, date],
+  const today = toLocalIsoDate();
+  const pace = useMemo(
+    () => readPace({ profile, foodLogs, exerciseLogs, sleepLogs, date, today, unit, adaptive }),
+    [profile, foodLogs, exerciseLogs, sleepLogs, date, today, unit, adaptive],
   );
 
   return (
@@ -62,8 +65,8 @@ export function TrendsView() {
       </div>
 
       <div key={section} className="fade-in">
-        {section === 'weight' && <WeightTrend adaptive={adaptive} plateau={plateau} profile={profile} date={date} unit={unit} />}
-        {section === 'food' && <FoodTrend date={date} today={toLocalIsoDate()} />}
+        {section === 'weight' && <WeightTrend adaptive={adaptive} pace={pace} profile={profile} date={date} unit={unit} />}
+        {section === 'food' && <FoodTrend date={date} today={today} />}
         {section === 'body' && <BodyTrend date={date} unit={unit} weightKg={weightKg} />}
         {section === 'whatif' && (
           <WhatIf
@@ -77,7 +80,7 @@ export function TrendsView() {
       </div>
 
       <Suspense fallback={null}>
-        {reportOpen && <Report date={date} weightKg={weightKg} adaptive={adaptive} plateau={plateau} onClose={closeReport} />}
+        {reportOpen && <Report date={date} weightKg={weightKg} adaptive={adaptive} pace={pace} onClose={closeReport} />}
       </Suspense>
     </div>
   );

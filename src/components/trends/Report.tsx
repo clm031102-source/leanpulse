@@ -1,4 +1,3 @@
-import { plateauText } from '@/lib/labels';
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Primitives';
@@ -9,8 +8,8 @@ import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
-import { calculateBmi, calculateDailyTargetPlan, type AdaptiveTdeeReport } from '@/lib/nutrition';
-import type { PlateauDiagnosis } from '@/lib/plateauEngine';
+import { calculateBmi, calculateDailyTargetPlan, trendDeltaOverDays, type AdaptiveTdeeReport } from '@/lib/nutrition';
+import type { Pace } from '@/lib/pace';
 import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
 import { inPhoneApp } from '@/lib/saveFile';
@@ -18,12 +17,12 @@ import { useHealthStore } from '@/store/useHealthStore';
 
 /** One sheet of paper for a coach, a doctor or a drawer. Always light, whatever the app theme. */
 export function Report({
-  date, weightKg, adaptive, plateau, onClose,
+  date, weightKg, adaptive, pace, onClose,
 }: {
   date: string;
   weightKg: number;
   adaptive: AdaptiveTdeeReport;
-  plateau: PlateauDiagnosis;
+  pace: Pace;
   onClose: () => void;
 }) {
   const locale = useLocale();
@@ -54,7 +53,6 @@ export function Report({
   const waistBefore = waists.find((m) => m.date >= from) ?? waists[0];
   const bmi = calculateBmi(weightKg, profile.heightCm);
   const workouts = exerciseLogs.filter((e) => e.date >= from && e.date <= date);
-  const advice = plateauText(plateau, locale);
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(1));
   const kcal = tr(locale, '千卡', 'kcal');
 
@@ -77,7 +75,7 @@ export function Report({
       title: tr(locale, '体重', 'Weight'),
       rows: [
         [tr(locale, '现在', 'Now'), formatWeight(weightKg, unit, 1)],
-        [tr(locale, '30 天变化', '30-day change'), points.length > 1 ? formatWeightDelta(points.at(-1)!.trendKg - points[0].trendKg, unit, 1) : tr(locale, '数据不够', 'Not enough data')],
+        [tr(locale, '30 天变化', '30-day change'), points.length > 1 ? formatWeightDelta(trendDeltaOverDays(series, date, 30), unit, 1) : tr(locale, '数据不够', 'Not enough data')],
         [tr(locale, '从开始到现在', 'Since the start'), formatWeightDelta(weightKg - profile.startWeightKg, unit, 1)],
         [tr(locale, '目标', 'Goal'), formatWeight(profile.targetWeightKg, unit, 1)],
         [tr(locale, '大概到目标的日子', 'Likely goal date'), adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet')],
@@ -127,8 +125,8 @@ export function Report({
         </header>
 
         <p className="mt-6 text-lg leading-relaxed">
-          <strong className="font-semibold">{advice.headline}{tr(locale, '。', '. ')}</strong>
-          {advice.explanation}
+          <strong className="font-semibold">{pace.headline[locale]}{tr(locale, '。', '. ')}</strong>
+          {pace.explanation[locale]}
         </p>
 
         {points.length > 1 && (

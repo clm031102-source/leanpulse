@@ -5,7 +5,8 @@ import { toLocalIsoDate, WEEKDAY_KEYS, WEEKDAY_LABELS_EN, WEEKDAY_LABELS_ZH } fr
 import { tr } from '@/lib/i18n';
 import { ACTIVITY_MULTIPLIERS, calculateDailyTargetPlan, computeAdaptiveTdee } from '@/lib/nutrition';
 import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from '@/lib/units';
-import { useWeightSeries, weightAsOf } from '@/lib/useDayData';
+import { weightAsOf } from '@/lib/dayMarks';
+import { useWeightSeries } from '@/lib/useDayData';
 import type { ActivityLevel, BmrAlgorithm, FastingProtocol, Gender, WeekdayKey } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { NumberField } from '@/components/ui/NumberField';

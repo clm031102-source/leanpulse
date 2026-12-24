@@ -149,12 +149,19 @@ function WeekNote({ pool }: { pool: ReturnType<typeof useNextSteps>['pool'] }) {
   return (
     <div className="border-t border-line-2 py-4">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-ink-2">{tr(locale, '这周的余量', 'This week')}</span>
+        <span className="text-sm text-ink-2">{tr(locale, '这周到现在', 'This week so far')}</span>
         <span className="tabular-nums text-ink">
           <strong className="text-[22px] font-bold leading-none">
-            {pool.loggedDays === 0 ? '–' : `${pool.bankedKcal > 0 ? '+' : ''}${pool.bankedKcal.toLocaleString()}`}
+            {pool.loggedDays === 0 ? '–' : pool.bankedKcal === 0 ? tr(locale, '正好', 'even') : (
+              <>
+                <span className="mr-1.5 text-sm font-medium text-ink-2">
+                  {pool.bankedKcal > 0 ? tr(locale, '省下', 'saved') : tr(locale, '多吃', 'over by')}
+                </span>
+                {Math.abs(pool.bankedKcal).toLocaleString()}
+              </>
+            )}
           </strong>
-          {pool.loggedDays > 0 && <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>}
+          {pool.loggedDays > 0 && pool.bankedKcal !== 0 && <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>}
         </span>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{tr(locale, pool.messageZh, pool.messageEn)}</p>

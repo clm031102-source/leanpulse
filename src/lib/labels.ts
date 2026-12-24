@@ -1,5 +1,4 @@
 import { EXERCISE_PRESETS, MORE_SPORTS } from '@/data/exercisePresets';
-import type { PlateauDiagnosis } from '@/lib/plateauEngine';
 import type { WeightLogEntry } from '@/types/health';
 
 type Locale = 'zh' | 'en';
@@ -62,44 +61,4 @@ export function habitLabel(
     return locale === 'en' ? `${n} steps` : `走到 ${n} 步`;
   }
   return locale === 'en' ? known[1] : habit.name;
-}
-
-export function plateauText(p: PlateauDiagnosis, locale: Locale): { headline: string; explanation: string; steps: string[] } {
-  if (locale === 'zh') return { headline: p.headline, explanation: p.explanation, steps: p.actionSteps };
-  const rate = Math.abs(p.rate14dKgPerWeek ?? 0);
-  switch (p.status) {
-    case 'calibrating':
-      return {
-        headline: 'A few more weigh-ins first',
-        explanation: 'Fewer than four readings in 14 days, so water and fat cannot be told apart yet.',
-        steps: ['Weigh 3 or 4 mornings a week, before breakfast', 'Half a kilo between days is mostly water', 'Get enough protein before eating less'],
-      };
-    case 'too-fast':
-      return {
-        headline: `Losing ${rate} kg a week, faster than advised`,
-        explanation: 'More than 1% of body weight a week costs muscle and brings hunger. You can eat a little more.',
-        steps: ['Aim for 1.8 to 2 g of protein per kg and lift 3 times a week', 'Add about 120 kcal a day', 'Take one day a week at maintenance, with more carbs'],
-      };
-    case 'optimal':
-      return {
-        headline: `Losing ${rate} kg a week, right on pace`,
-        explanation: `${p.adherencePct14d}% of logged days in the last two weeks were on target. Keep going as you are.`,
-        steps: ['No need to cut more', 'Measure your waist every two weeks; it often moves first', 'Sleep about 7.5 hours, or tomorrow reads heavy'],
-      };
-    case 'water-mask':
-      return {
-        headline: 'Eating is on track. This is probably water',
-        explanation: `${p.adherencePct14d}% of logged days were on target, but ${p.poorSleepNights14d} nights were short. Fat may be going while water hides it.`,
-        steps: ['Do not eat less yet. Sleep well, go easy on salt and drink normally for three days', 'Measure your waist', 'Look at the trend again in four or five days'],
-      };
-    default:
-      return {
-        headline: 'About flat for 14 days',
-        explanation:
-          p.adherencePct14d < 70
-            ? `Only ${p.adherencePct14d}% of logged days were on target. Sauces, milk in coffee and weekend meals are the usual gaps.`
-            : 'A lighter body burns less, and people often move less too. Walking more is easier to keep than eating less.',
-        steps: ['Walk 1,500 more steps a day, about 60 to 70 kcal', 'Check dressings, nuts, cooking oil and milky drinks', 'After 8 weeks of dieting, a week or two at maintenance helps'],
-      };
-  }
 }

@@ -1,4 +1,4 @@
-import type { DayMark } from '@/lib/useDayData';
+import { withinTarget, type DayMark } from '@/lib/dayMarks';
 import { polar } from '@/components/today/dialGeometry';
 
 export type PosterTheme = 'aubergine' | 'scallion' | 'yolk';
@@ -59,7 +59,7 @@ function drawDay(ctx: CanvasRenderingContext2D, x: number, y: number, size: numb
   ctx.beginPath();
   ctx.arc(24, 24, R, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = d.kcal > d.target * 1.08 ? t.over : t.disc;
+  ctx.fillStyle = withinTarget(d) ? t.disc : t.over;
   ctx.fillRect(24 - R, 24 + R - 2 * R * f, 2 * R, 2 * R);
   ctx.restore();
   ctx.strokeStyle = t.ink;
