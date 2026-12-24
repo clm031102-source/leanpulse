@@ -90,7 +90,7 @@ export interface DayDialModel {
   date: string;
   meals: DialMeal[];
   water: { id: string; minutes: number; ml: number }[];
-  exercise: { id: string; name: string; startMinutes: number; durationMin: number; kcal: number }[];
+  exercise: { id: string; name: string; startMinutes: number; durationMin: number; kcal: number; estimated: boolean }[];
   weighInMinutes: number | null;
   /** Longest stretches without food on this day, in minutes of the day */
   fasts: { from: number; to: number; open: boolean }[];
@@ -151,11 +151,14 @@ export function buildDayDial(params: {
     .map((w) => ({ id: w.id, minutes: minutesOfDay(new Date(w.timestamp)), ml: w.amountMl }))
     .sort((a, b) => a.minutes - b.minutes);
 
+  // Written down on another day, a workout has no known time, so it sits before dinner
   const exercise = params.exerciseLogs
-    .filter((e) => e.date === date && isSameLocalDate(e.timestamp, date))
+    .filter((e) => e.date === date)
     .map((e) => {
-      const end = minutesOfDay(new Date(e.timestamp));
+      const estimated = !isSameLocalDate(e.timestamp, date);
+      const end = estimated ? MEAL_DEFAULT_MINUTES.dinner - 30 : minutesOfDay(new Date(e.timestamp));
       return {
+        estimated,
         id: e.id,
         name: e.name,
         startMinutes: Math.max(0, end - e.durationMin),

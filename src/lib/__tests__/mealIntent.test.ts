@@ -22,7 +22,7 @@ describe('resolveMealIntent', () => {
     '举个例子，我刚吃了一个苹果', '如果我吃了两个鸡蛋，还剩多少热量',
     '我今天吃了什么？', '我吃了两个鸡蛋吗', '我应该吃几个鸡蛋', '我朋友吃了1个苹果',
     '把早餐从鸡蛋改成苹果', '那袋面我已经记录过了', '今年每天早餐吃了2个鸡蛋',
-    '查看早餐记录', '提醒我吃一个苹果', 'Can I eat two eggs?', 'Do not log breakfast', 'I did not eat dinner',
+    '查看早餐记录', '提醒我吃一个苹果', '火锅', '自助餐', 'Can I eat two eggs?', 'Do not log breakfast', 'I did not eat dinner',
   ])('does not automatically log questions, plans and negations: %s', (text) => {
     expect(resolveMealIntent(text, today, now).kind).not.toBe('log');
   });

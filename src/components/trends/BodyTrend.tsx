@@ -9,6 +9,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 import { Chart, ScatterChart } from '@/components/charts/Chart';
 import { Button, Card, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
+import { StrengthCard } from './StrengthCard';
 
 const FIELDS = [
   { id: 'waistCm', zh: '腰围', en: 'Waist' },
@@ -196,6 +197,8 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
           </p>
         </Card>
       </div>
+
+      <StrengthCard date={date} unit={unit} />
 
       <Card>
         <PanelTitle zh="睡得少，第二天会重吗" en="Does short sleep show on the scale" />

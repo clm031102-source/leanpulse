@@ -1,109 +1,13 @@
 import type { FoodItem, MacroValues, MealType } from '@/types/health';
+import { gramsOf, parseChineseNumber } from '@/lib/amounts';
+import { readFoods } from '@/lib/foodMatch';
 import { scaleFoodMacros } from '@/lib/nutrition';
 
 export interface ParsedMealLine {
-  rawSegment: string;
   food: FoodItem;
   grams: number;
   servingLabel: string;
   macros: MacroValues;
-  confidence: 'high' | 'medium';
-}
-
-export const SYNONYM_MAP: Record<string, string[]> = {
-  'boiled-egg': ['鸡蛋', '水煮蛋', '茶叶蛋', '荷包蛋', '蛋', 'egg'],
-  'egg-white': ['蛋白', '鸡蛋白'],
-  'chicken-breast-cooked': ['鸡胸肉', '鸡胸', '鸡肉', 'chicken'],
-  'duck-breast-smoked': ['鸡胸肉丸'],
-  'lean-beef-cooked': ['牛肉', '牛腱', '卤牛肉', '瘦牛肉', 'beef'],
-  'sliced-beef-sirloin': ['牛排', '西冷牛排', '菲力牛排', 'steak'],
-  'shrimp-cooked': ['虾', '虾仁', '白灼虾', '基围虾', '大虾', 'shrimp'],
-  'salmon-fillet': ['三文鱼', 'salmon'],
-  'basa-fish': ['巴沙鱼', '龙利鱼', '鱼柳'],
-  'steamed-sea-bass': ['鲈鱼', '清蒸鱼', '清蒸鲈鱼'],
-  'whey-protein-scoop': ['蛋白粉', '乳清', 'whey'],
-  'greek-yogurt-unsweetened': ['酸奶', '希腊酸奶', '无糖酸奶', 'yogurt'],
-  'skim-milk': ['脱脂奶', '低脂奶', '低脂牛奶', '脱脂牛奶'],
-  'whole-milk': ['牛奶', '纯牛奶', '鲜奶', 'milk'],
-  'unsweetened-soy-milk': ['豆浆', '无糖豆浆'],
-  'firm-tofu': ['豆腐', '北豆腐', '香干', '豆干'],
-  'white-rice-cooked': ['米饭', '白米饭', '大米饭', '饭', 'rice'],
-  'brown-quinoa-rice': ['糙米', '杂粮饭', '藜麦', '糙米饭'],
-  'sweet-potato-steamed': ['红薯', '紫薯', '地瓜', '番薯'],
-  'sweet-corn': ['玉米', '甜玉米', '糯玉米'],
-  'rolled-oats': ['燕麦', '麦片', '燕麦片', 'oats'],
-  'whole-wheat-bread': ['吐司', '全麦吐司', '全麦面包', '面包'],
-  'whole-wheat-ciabatta': ['恰巴塔', '恰巴塔面包'],
-  'soba-noodles-cooked': ['荞麦面', 'soba'],
-  'pumpkin-steamed': ['南瓜', '贝贝南瓜'],
-  'broccoli-steamed': ['西兰花', '花椰菜', 'broccoli'],
-  'leafy-greens-stirfry': ['青菜', '生菜', '油麦菜', '菠菜', '蔬菜', '时蔬', '绿叶菜'],
-  'cucumber-fresh': ['黄瓜', '青瓜', '拍黄瓜'],
-  'tomato-cherry': ['小番茄', '圣女果', '西红柿', '番茄'],
-  'apple-fresh': ['苹果', 'apple'],
-  'blueberries': ['蓝莓'],
-  'banana': ['香蕉', 'banana'],
-  'strawberries': ['草莓'],
-  'avocado': ['牛油果'],
-  'light-salad-chicken': ['沙拉', '轻食', '能量碗', '鸡胸肉沙拉'],
-  'malatang-healthy': ['麻辣烫', '冒菜'],
-  'lanzhou-beef-noodle': ['牛肉面', '拉面'],
-  'poke-bowl-salmon': ['波奇饭', 'poke'],
-  'subway-turkey-6inch': ['赛百味', '潜艇堡'],
-  'mcd-grilled-chicken-burger': ['板烧鸡腿堡', '麦当劳', '板烧'],
-  'iced-americano': ['美式', '冰美式', '黑咖啡', '美式咖啡', 'americano'],
-  'skim-latte': ['拿铁', '脱脂拿铁', '燕麦拿铁', 'latte'],
-  'coconut-latte-light': ['生椰拿铁', '瑞幸生椰'],
-  'light-milk-tea': ['轻乳茶', '伯牙绝弦', '霸王茶姬'],
-  'bubble-tea': ['奶茶'],
-  'almonds-roasted': ['坚果', '巴旦木', '杏仁'],
-  'dark-chocolate-85': ['黑巧', '巧克力'],
-  'beef-jerky-lean': ['牛肉干'],
-  'onigiri-tuna': ['饭团', '全家饭团', '711饭团'],
-};
-
-const CHINESE_NUM_MAP: Record<string, number> = {
-  半: 0.5,
-  一: 1,
-  两: 2,
-  二: 2,
-  三: 3,
-  四: 4,
-  五: 5,
-  六: 6,
-  七: 7,
-  八: 8,
-  九: 9,
-  十: 10,
-};
-
-function parseChineseOrArabicNumber(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (CHINESE_NUM_MAP[trimmed] !== undefined) return CHINESE_NUM_MAP[trimmed];
-  const n = Number(trimmed);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-const GENERIC_PREFIX_TOKENS = new Set([
-  '脱脂',
-  '低脂',
-  '无糖',
-  '香煎',
-  '水煮',
-  '白灼',
-  '清炒',
-  '清蒸',
-  '即食',
-  '原味',
-]);
-
-/**
- * Deterministic local Chinese/English natural-language meal parser.
- * Example input: "2个水煮蛋 + 1杯脱脂拿铁，150g鸡胸肉 半碗糙米饭"
- */
-export function parseNaturalMealText(input: string, catalog: FoodItem[]): ParsedMealLine[] {
-  return parseMealText(input, catalog, false);
 }
 
 // Share date and clock tokens with the intent resolver so a serving like
@@ -141,100 +45,42 @@ export function parseQuickMealText(input: string, catalog: FoodItem[]): ParsedMe
     .replace(/(?:^|[,，、+；;\s])(?:我|请|帮我|给我|刚才|刚刚?|现在|已经|补记|补录|记录|记一下|记下|记个|今[天早晚日]|昨[天早晚日]|前[天晚]|上午|早上|中午|下午|晚上|凌晨|早餐|早饭|午餐|午饭|晚餐|晚饭|加餐|夜宵|宵夜|是|在|的|:|\s)+/g, ',')
     .replace(/[吃喝](?:完了?|了|过|的是|的)?/g, ',')
     .replace(/(?:^|,)\s*(?=个|杯|碗|根|片|勺|颗|袋|只|盒|份|瓶)/g, ',一');
-  return parseMealText(text, catalog, true);
-}
-
-function parseMealText(input: string, catalog: FoodItem[], strict: boolean): ParsedMealLine[] {
-  const segments = input
+  const lines: ParsedMealLine[] = [];
+  for (const segment of text
     .split(/[+＋,，、;；\n]+|\s{2,}|\s+(?=(?:\d+(?:\.\d+)?|[半一两二三四五六七八九十])(?:个|颗|只|片|块|碗|杯|份|勺|袋|根|盒|罐|盘|瓶|克|g|ml|毫升))/i)
     .map((s) => s.trim())
-    .filter(Boolean);
-
-  const results: ParsedMealLine[] = [];
-
-  for (const seg of segments) {
-    const lower = seg.toLowerCase();
-
-    // Extract explicit gram/ml quantity first, e.g. 150g / 200克 / 350ml
-    const gramMatch = seg.match(/(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)/i);
-    // Or unit count, e.g. 2个 / 半碗 / 1.5杯 / 2片
-    const countMatch = seg.match(/(\d+(?:\.\d+)?|[半一两二三四五六七八九十])\s*(个|颗|只|片|块|碗|杯|份|勺|袋|根|盒|罐|盘|把|瓶|包)/);
-    const portion = gramMatch ?? countMatch;
-    const nameOnly = portion ? seg.replace(portion[0], '').trim().toLowerCase() : lower;
-    if (strict && (/^(麦当劳|赛百味|轻食|蛋白)$/.test(nameOnly) || (!portion && nameOnly === '饭'))) return [];
-    const matches = (name: string) => strict ? nameOnly === name : lower.includes(name);
-
-    let bestFood: FoodItem | null = null;
-    let bestScore = 0;
-
-    for (const food of catalog) {
-      let score = 0;
-      const aliases = SYNONYM_MAP[food.id] ?? [];
-      for (const alias of aliases) {
-        if (matches(alias.toLowerCase())) {
-          score = Math.max(score, 100 + alias.length * 16);
-        }
-      }
-      const cleanFoodName = food.name.replace(/\s*\(.*?\)\s*/g, '').toLowerCase();
-      for (const part of cleanFoodName.split('/')) {
-        const p = part.trim();
-        if (p.length >= 2 && !GENERIC_PREFIX_TOKENS.has(p) && matches(p)) {
-          score = Math.max(score, 105 + p.length * 14);
-        }
-      }
-      if (food.enName && matches(food.enName.toLowerCase())) {
-        score = Math.max(score, 100 + food.enName.length * 6);
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestFood = food;
-      }
-    }
-
-    if (!bestFood) {
-      if (strict) return [];
-      continue;
-    }
-
-    let grams = bestFood.defaultServingGrams;
-    let servingLabel = bestFood.defaultServingName;
-
-    if (gramMatch) {
-      if (strict && (Number(gramMatch[1]) < 5 || Number(gramMatch[1]) > 2500)) return [];
-      grams = Math.max(5, Math.min(2500, Math.round(Number(gramMatch[1]))));
-      servingLabel = `${grams}${gramMatch[2].toLowerCase().includes('ml') || gramMatch[2] === '毫升' ? 'ml' : 'g'}`;
-    } else if (countMatch) {
-      const qty = parseChineseOrArabicNumber(countMatch[1]);
-      if (!qty) {
-        if (strict) return [];
-        continue;
-      }
-      const unit = countMatch[2];
-      // Adjust defaultServingGrams when default serving is multi-unit (e.g. "2个 (110g)" or "2片 (70g)")
-      const defCountMatch = bestFood.defaultServingName.match(/^(\d+(?:\.\d+)?|半)\s*[小中大]?([个片只颗勺包块盒杯碗袋根罐盘把瓶份])/);
-      const sameUnit = defCountMatch && (defCountMatch[2] === unit ||
-        ['个颗', '包袋'].some((group) => group.includes(defCountMatch[2]) && group.includes(unit)) ||
-        (/ml/i.test(bestFood.defaultServingName) && '杯盒瓶'.includes(unit)));
-      if (strict && !sameUnit && unit !== '份' && !bestFood.defaultServingName.includes(unit)) return [];
-      const servingCount = sameUnit ? parseChineseOrArabicNumber(defCountMatch[1]) : null;
-      const basePerUnit = bestFood.defaultServingGrams / (servingCount ?? 1);
-      if (strict && (basePerUnit * qty < 5 || basePerUnit * qty > 2500)) return [];
-      grams = Math.max(5, Math.min(2500, Math.round(basePerUnit * qty)));
-      servingLabel = `${countMatch[1]}${unit} (${grams}g)`;
-    }
-
-    results.push({
-      rawSegment: seg,
-      food: bestFood,
-      grams,
-      servingLabel,
-      macros: scaleFoodMacros(bestFood, grams),
-      confidence: bestScore >= 115 ? 'high' : 'medium',
-    });
+    .filter(Boolean)) {
+    const line = readLine(segment, catalog);
+    if (!line) return [];
+    lines.push(line);
   }
+  return lines;
+}
 
-  return results;
+/** One food with at most one amount, understood completely, or nothing */
+function readLine(segment: string, catalog: FoodItem[]): ParsedMealLine | null {
+  const weight = /(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)/i.exec(segment);
+  const count = weight ? null : /(\d+(?:\.\d+)?|[半一两二三四五六七八九十])\s*(个|颗|只|片|块|碗|杯|份|勺|袋|根|盒|罐|盘|把|瓶|包)/.exec(segment);
+  const portion = weight ?? count;
+  const name = (portion ? segment.replace(portion[0], '') : segment).trim();
+  if (/^(?:轻食|蛋白)$/.test(name) || (!portion && name === '饭')) return null;
+  const [hit, ...more] = readFoods(name, catalog);
+  if (!hit?.exact || more.length) return null;
+
+  const { food } = hit;
+  let grams = food.defaultServingGrams;
+  let servingLabel = food.defaultServingName;
+  if (weight) {
+    grams = Math.round(Number(weight[1]));
+    servingLabel = `${grams}${/ml|毫升/i.test(weight[2]) ? 'ml' : 'g'}`;
+  } else if (count) {
+    const amount = gramsOf(food, { n: parseChineseNumber(count[1]) ?? 0, unit: count[2] });
+    if (!amount.known && count[2] !== '份') return null;
+    grams = Math.round(amount.grams);
+    servingLabel = `${count[1]}${count[2]} (${grams}g)`;
+  }
+  if (grams < 5 || grams > 2500) return null;
+  return { food, grams, servingLabel, macros: scaleFoodMacros(food, grams) };
 }
 
 export interface SmartMealSuggestion {

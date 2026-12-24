@@ -33,6 +33,9 @@ const QuickWeighModal = lazy(() =>
 const QuickLogSheet = lazy(() =>
   import('@/components/modals/QuickLogSheet').then((m) => ({ default: m.QuickLogSheet })),
 );
+const EntryEditor = lazy(() =>
+  import('@/components/modals/EntryEditor').then((m) => ({ default: m.EntryEditor })),
+);
 const QuickFoodModal = lazy(() =>
   import('@/components/modals/QuickFoodModal').then((m) => ({ default: m.QuickFoodModal })),
 );
@@ -60,6 +63,7 @@ export function App() {
   const locale = useHealthStore((s) => s.preferences.locale);
   setSayLocale(locale);
   const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
+  const editing = useHealthStore((s) => s.editing !== null);
   const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
   const quickLogOpen = useHealthStore((s) => s.quickLog.open);
   const onboardingOpen = useHealthStore((s) => s.onboardingOpen);
@@ -98,6 +102,7 @@ export function App() {
       <Suspense fallback={null}>
         {quickWeighOpen && <QuickWeighModal />}
         {quickLogOpen && <QuickLogSheet />}
+        {editing && <EntryEditor />}
         {quickFoodMeal !== null && <QuickFoodModal />}
         {onboardingOpen && <OnboardingModal />}
         {iphoneGuideOpen && (

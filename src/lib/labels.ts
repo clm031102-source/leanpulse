@@ -7,6 +7,8 @@ const EXERCISE_EN = new Map(EXERCISE_PRESETS.map((e) => [e.name, e.enName]));
 
 export function exerciseLabel(name: string, locale: Locale): string {
   if (locale === 'en') return (EXERCISE_EN.get(name) ?? name).split(' / ')[0];
+  // The stored name leads with the gym jargon; people say the other half
+  if (name === '器械抗阻 / 力量训练') return '力量训练';
   return name.split(' / ')[0].replace(/\s*\(.*$/, '');
 }
 

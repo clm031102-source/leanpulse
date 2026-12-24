@@ -1,3 +1,5 @@
+import { liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
+import { planTraining, type LiftedOn, type NewExercise } from '@/lib/workout';
 import { exerciseLabel } from '@/lib/labels';
 import { create } from 'zustand';
 import { foodLabel } from '@/lib/foodNames';
@@ -59,7 +61,9 @@ export type NewFoodLog = Omit<FoodLogEntry, 'id' | 'timestamp'>;
 export interface QuickLogBatch {
   foods?: NewFoodLog[];
   waterMl?: { date: string; ml: number }[];
-  exercises?: Omit<ExerciseLogEntry, 'id' | 'timestamp'>[];
+  exercises?: NewExercise[];
+  /** Sets done on a day; they join that day's strength session */
+  lifts?: LiftedOn[];
   weight?: Omit<WeightLogEntry, 'id' | 'createdAt'>;
   steps?: { date: string; steps: number };
   sleep?: Omit<SleepLogEntry, 'id'>;
@@ -73,6 +77,8 @@ interface HealthStore extends HealthDataState {
   toast: ToastNotice | null;
   commandPaletteOpen: boolean;
   quickWeighOpen: boolean;
+  /** The entry open in the editor */
+  editing: { kind: 'food' | 'exercise'; id: string } | null;
   quickFoodMeal: MealType | null;
   onboardingOpen: boolean;
   iphoneGuideOpen: boolean;
@@ -105,6 +111,7 @@ interface HealthStore extends HealthDataState {
   dismissDemoBanner: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setQuickWeighOpen: (open: boolean) => void;
+  setEditing: (editing: HealthStore['editing']) => void;
   setQuickFoodMeal: (meal: MealType | null) => void;
   setOnboardingOpen: (open: boolean) => void;
   setIphoneGuideOpen: (open: boolean) => void;
@@ -129,6 +136,7 @@ interface HealthStore extends HealthDataState {
   commitQuickLog: (batch: QuickLogBatch, source?: 'chat') => number;
   setFoodTime: (ids: string[], minutes: number) => void;
   setFoodGrams: (id: string, grams: number) => void;
+  updateFoodLog: (id: string, patch: Partial<NewFoodLog>) => void;
   deleteFoodLog: (id: string) => void;
   copyMealFromYesterday: (targetDate: string, mealType: MealType) => number;
   applyMealTemplate: (templateId: string, targetDate: string, mealType?: MealType) => void;
@@ -150,6 +158,7 @@ interface HealthStore extends HealthDataState {
   undoLastWater: (date: string) => void;
   addExerciseLog: (entry: Omit<ExerciseLogEntry, 'id' | 'timestamp'>) => void;
   deleteExerciseLog: (id: string) => void;
+  updateExerciseLog: (id: string, patch: Partial<NewExercise>) => void;
   setStepsForDate: (date: string, steps: number) => void;
   upsertSleepLog: (entry: Omit<SleepLogEntry, 'id'>) => void;
 
@@ -326,6 +335,7 @@ export const useHealthStore = create<HealthStore>()(
       toast: null,
       commandPaletteOpen: false,
       quickWeighOpen: false,
+      editing: null,
       quickFoodMeal: null,
       onboardingOpen: false,
       iphoneGuideOpen: false,
@@ -377,6 +387,7 @@ export const useHealthStore = create<HealthStore>()(
 
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
       setQuickWeighOpen: (quickWeighOpen) => set({ quickWeighOpen }),
+      setEditing: (editing) => set({ editing }),
       setQuickFoodMeal: (quickFoodMeal) => set({ quickFoodMeal }),
       setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
@@ -454,17 +465,20 @@ export const useHealthStore = create<HealthStore>()(
           amountMl: w.ml,
           timestamp: now.getTime(),
         }));
-        const exercises: ExerciseLogEntry[] = (batch.exercises ?? []).map((e) => ({
-          ...e,
-          id: uid('ex'),
-          timestamp: now.getTime(),
-        }));
+        const lifted = batch.lifts ?? [];
+        const training = planTraining(before, batch.exercises ?? [], lifted);
+        const exercises: ExerciseLogEntry[] = [
+          ...training.plain,
+          ...training.sessions.filter((x) => !x.prev).map((x) => x.next),
+        ].map((e) => ({ ...e, id: uid('ex'), timestamp: now.getTime() }));
+        const resumed = training.sessions.flatMap(({ prev, next }) => (prev ? [{ prev, next: { ...prev, ...next, updatedAt: stamp } }] : []));
+        const lifts = lifted.flatMap((l) => l.lifts);
         const weight: WeightLogEntry | null = batch.weight
           ? { ...batch.weight, id: uid('wt'), createdAt: now.getTime() }
           : null;
         const sleep: SleepLogEntry | null = batch.sleep ? { ...batch.sleep, id: uid('slp'), updatedAt: stamp } : null;
         const count =
-          foods.length + waters.length + exercises.length + (weight ? 1 : 0) + (sleep ? 1 : 0) +
+          foods.length + waters.length + (batch.exercises?.length ?? 0) + lifts.length + (weight ? 1 : 0) + (sleep ? 1 : 0) +
           (batch.steps ? 1 : 0) + (batch.measurement ? 1 : 0);
         if (count === 0) return 0;
 
@@ -479,6 +493,12 @@ export const useHealthStore = create<HealthStore>()(
         } else if (count === 1 && weight) {
           const shown = formatWeight(weight.weightKg, before.preferences.weightUnit ?? 'kg', 1);
           message = isEn ? `Weight logged: ${shown}` : `体重记下了：${shown}`;
+        } else if (count === 1 && lifts.length === 1) {
+          const { locale, weightUnit } = before.preferences;
+          const said = `${liftLabel(lifts[0], locale ?? 'zh')} ${setsText(lifts[0].sets, liftUnit(weightUnit ?? 'kg'), locale ?? 'zh', liftById(lifts[0].id)?.timed)}`;
+          message = isEn ? `Logged ${said}` : `记下了：${said}`;
+        } else if (count === 1 && resumed.length === 1) {
+          message = isEn ? `Session set to ${resumed[0].next.durationMin} min` : `这次训练记成 ${resumed[0].next.durationMin} 分钟`;
         } else if (count === 1 && exercises.length === 1) {
           message = isEn
             ? `Logged ${exerciseLabel(exercises[0].name, 'en')}, ${exercises[0].caloriesBurned} kcal burned`
@@ -524,7 +544,12 @@ export const useHealthStore = create<HealthStore>()(
             return {
               ...withoutFoods(curr, ids),
               waterLogs: curr.waterLogs.filter((w) => !ids.has(w.id)),
-              exerciseLogs: curr.exerciseLogs.filter((e) => !ids.has(e.id)),
+              exerciseLogs: curr.exerciseLogs
+                .filter((e) => !ids.has(e.id))
+                .map((e) => {
+                  const was = resumed.find((r) => r.prev.id === e.id)?.prev;
+                  return was ? { ...was, updatedAt: Date.now() } : e;
+                }),
               weightLogs: curr.weightLogs.filter((w) => !ids.has(w.id)),
               ...(weight?.bodyFatPct ? { profile: { ...curr.profile, bodyFatPct: prevBodyFat } } : {}),
               ...(sleep
@@ -546,7 +571,9 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           ...(foods.length ? { foodLogs: [...foods, ...s.foodLogs] } : {}),
           ...(waters.length ? { waterLogs: [...s.waterLogs, ...waters] } : {}),
-          ...(exercises.length ? { exerciseLogs: [...exercises, ...s.exerciseLogs] } : {}),
+          ...(exercises.length || resumed.length
+            ? { exerciseLogs: [...exercises, ...s.exerciseLogs.map((e) => resumed.find((r) => r.prev.id === e.id)?.next ?? e)] }
+            : {}),
           ...(weight ? { weightLogs: [...s.weightLogs, weight] } : {}),
           ...(weight?.bodyFatPct && weight.bodyFatPct > 3
             ? { profile: { ...s.profile, bodyFatPct: weight.bodyFatPct } }
@@ -581,6 +608,18 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           foodLogs: s.foodLogs.map((f) => (f.id === id ? { ...scaleEntryToGrams(f, grams), updatedAt: Date.now() } : f)),
         })),
+
+      updateFoodLog: (id, patch) => {
+        const prev = get().foodLogs.find((f) => f.id === id);
+        if (!prev) return;
+        const put = (s: HealthStore, entry: FoodLogEntry) => ({
+          foodLogs: s.foodLogs.map((f) => (f.id === id ? { ...entry, updatedAt: Date.now() } : f)),
+        });
+        set((s) => ({
+          ...put(s, { ...prev, ...patch }),
+          toast: { id: uid('toast'), message: say('改好了', 'Changed'), undo: () => set((c) => ({ ...put(c, prev), toast: null })) },
+        }));
+      },
 
       deleteFoodLog: (id) => {
         const before = get();
@@ -728,6 +767,18 @@ export const useHealthStore = create<HealthStore>()(
 
       addExerciseLog: (entry) => {
         get().commitQuickLog({ exercises: [entry] });
+      },
+
+      updateExerciseLog: (id, patch) => {
+        const prev = get().exerciseLogs.find((e) => e.id === id);
+        if (!prev) return;
+        const put = (entry: ExerciseLogEntry) => (s: HealthStore) => ({
+          exerciseLogs: s.exerciseLogs.map((e) => (e.id === id ? { ...entry, updatedAt: Date.now() } : e)),
+        });
+        set((s) => ({
+          ...put({ ...prev, ...patch })(s),
+          toast: { id: uid('toast'), message: say('训练改好了', 'Workout updated'), undo: () => set((c) => ({ ...put(prev)(c), toast: null })) },
+        }));
       },
 
       deleteExerciseLog: (id) => removeFrom('exerciseLogs', id, 'ex', say('这次运动删掉了', 'Workout removed')),

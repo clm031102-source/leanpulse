@@ -89,11 +89,11 @@ describe('chat meal logging', () => {
   it('saves AI foods on response, leaves unrelated metrics pending, and survives navigation across midnight', async () => {
     const sent = Date.parse('2026-12-21T23:59:58+08:00');
     vi.setSystemTime(sent);
-    const pending = send('我吃了一碗烩面', { images: [{ id: 'img', label: '图1', dataUrl: 'mock' }] });
+    const pending = send('我吃了一份佛跳墙', { images: [{ id: 'img', label: '图1', dataUrl: 'mock' }] });
     vi.setSystemTime(sent + 5000);
     state().setActiveTab('diary');
     state().setSelectedDate('2026-12-22');
-    await send('我吃了一碗烩面');
+    await send('我吃了一份佛跳墙');
     await pending;
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(state().foodLogs).toHaveLength(1);
@@ -128,7 +128,7 @@ describe('chat meal logging', () => {
 
   it('does not auto-save a model result that required a fallback weight', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply([{ ...food, grams: 0 }])));
-    await send('我吃了烩面');
+    await send('我吃了佛跳墙');
     expect(state().foodLogs).toHaveLength(0);
     expect(useCoachChat.getState().messages.at(-1)?.actions?.needsFoodReview).toBe(true);
     expect(state().fastingSessions[0].endAt).toBeNull();
@@ -141,12 +141,12 @@ describe('chat meal logging', () => {
   });
 
   it('does not restore a cleared conversation or save a late meal into another profile', async () => {
-    const pending = send('我吃了一碗烩面');
+    const pending = send('我吃了一份佛跳墙');
     useCoachChat.getState().setMessages([]);
     await pending;
     expect(useCoachChat.getState().messages).toHaveLength(0);
     expect(state().foodLogs).toHaveLength(0);
-    const second = send('我吃了一碗烩面');
+    const second = send('我吃了一份佛跳墙');
     state().resetToFreshProfile({ name: 'Other' });
     await second;
     expect(state().foodLogs).toHaveLength(0);
@@ -157,10 +157,10 @@ describe('chat meal logging', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       choices: [{ message: { content: JSON.stringify({ foods: [food], needsFoodReview: true }) } }],
     }))));
-    await send('我吃了烩面');
+    await send('我吃了佛跳墙');
     expect(useCoachChat.getState().messages.at(-1)?.actions?.foods).toHaveLength(1);
     vi.stubGlobal('fetch', vi.fn(async () => reply([food, { ...food, mealType: 'dinner' as const }])));
-    await send('我吃了烩面');
+    await send('我吃了佛跳墙');
     expect(useCoachChat.getState().messages.at(-1)?.actions?.foods).toHaveLength(2);
     expect(state().foodLogs).toHaveLength(0);
   });

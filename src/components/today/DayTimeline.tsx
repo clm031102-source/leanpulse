@@ -15,6 +15,7 @@ import { useLocale } from '@/lib/useLocale';
 import { TimeField } from '@/components/ui/TimeField';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 import { foodLabel, servingText, shortFoodName } from '@/lib/foodNames';
+import { liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
 
 function FoodRow({ item }: { item: FoodLogEntry }) {
   const locale = useLocale();
@@ -22,6 +23,7 @@ function FoodRow({ item }: { item: FoodLogEntry }) {
   const [grams, setGrams] = useState(String(item.grams));
   const setFoodGrams = useHealthStore((s) => s.setFoodGrams);
   const deleteFoodLog = useHealthStore((s) => s.deleteFoodLog);
+  const setEditing = useHealthStore((s) => s.setEditing);
 
   const save = (g: number) => {
     if (!Number.isFinite(g) || g <= 0) return;
@@ -66,6 +68,7 @@ function FoodRow({ item }: { item: FoodLogEntry }) {
           <span className="text-xs tabular-nums text-ink-3">
             {tr(locale, `蛋白质 ${item.protein}，碳水 ${item.carbs}，脂肪 ${item.fat}`, `P ${item.protein}, C ${item.carbs}, F ${item.fat}`)}
           </span>
+          <Button size="sm" variant="ghost" className="-mx-2" onClick={() => setEditing({ kind: 'food', id: item.id })}>{tr(locale, '改更多', 'Edit all')}</Button>
           <button
             type="button"
             onClick={() => deleteFoodLog(item.id)}
@@ -105,7 +108,7 @@ export function DayTimeline({
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const copyMeal = useHealthStore((s) => s.copyMealFromYesterday);
   const setFoodTime = useHealthStore((s) => s.setFoodTime);
-  const deleteExerciseLog = useHealthStore((s) => s.deleteExerciseLog);
+  const setEditing = useHealthStore((s) => s.setEditing);
   const addMealTemplate = useHealthStore((s) => s.addMealTemplate);
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const foodLogs = useHealthStore((s) => s.foodLogs);
@@ -259,22 +262,27 @@ export function DayTimeline({
                 )}
                 {row.kind === 'exercise' &&
                   (() => {
-                    const e = dial.exercise.find((x) => x.id === row.id)!;
+                    const e = data.exercises.find((x) => x.id === row.id)!;
                     return (
-                      <div className="group flex items-center justify-between gap-2 px-2 text-sm text-ink-2">
-                        <span>
-                          <span className="font-medium text-ink">{exerciseLabel(e.name, locale)}</span>{' '}
-                          {tr(locale, `${e.durationMin} 分钟，消耗约 ${e.kcal} 千卡`, `${e.durationMin} min, about ${e.kcal} kcal`)}
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ kind: 'exercise', id: e.id })}
+                        className="block w-full cursor-pointer rounded-lg px-2 py-0.5 text-left text-sm text-ink-2 hover:bg-ink/6"
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="text-[15px] font-semibold text-ink">{exerciseLabel(e.name, locale)}</span>
+                          <span className="shrink-0 text-xs text-ink-3">
+                            {tr(locale, `${e.durationMin} 分钟，约 ${e.caloriesBurned} 千卡`, `${e.durationMin} min, about ${e.caloriesBurned} kcal`)}
+                          </span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => deleteExerciseLog(e.id)}
-                          aria-label={tr(locale, `删除 ${e.name}`, `Delete ${exerciseLabel(e.name, 'en')}`)}
-                          className="cursor-pointer rounded-full p-1.5 text-ink-3 hover:bg-chili/14 hover:text-chili-t"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                        {e.lifts?.map((l) => (
+                          <span key={l.id} className="flex items-baseline justify-between gap-3 py-1">
+                            <span className="min-w-0 truncate text-ink">{liftLabel(l, locale)}</span>
+                            <span className="shrink-0 text-xs tabular-nums text-ink-2">{setsText(l.sets, liftUnit(weightUnit), locale, liftById(l.id)?.timed)}</span>
+                          </span>
+                        ))}
+                        {e.notes && <span className="block py-1 text-xs text-ink-3">{e.notes}</span>}
+                      </button>
                     );
                   })()}
               </div>

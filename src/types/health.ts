@@ -23,6 +23,7 @@ export type FoodCategory =
   | 'drink'
   | 'takeout'
   | 'snack'
+  | 'supplement'
   | 'custom';
 
 export type ExerciseCategory = 'cardio' | 'strength' | 'hiit' | 'walking' | 'sport';
@@ -83,6 +84,10 @@ export interface FoodItem {
   defaultServingName: string;
   defaultServingGrams: number;
   tags: string[];
+  /** Other names people use for it, for reading a typed sentence */
+  aka?: string[];
+  /** Grams in one 个, 盘, 串 and so on, where that is not the default serving */
+  units?: Record<string, number>;
   isCustom?: boolean;
   updatedAt?: number;
 }
@@ -167,6 +172,21 @@ export interface ExercisePreset {
   tip: string;
 }
 
+export interface LiftSet {
+  /** Weight on the bar or in one hand; 0 for body weight alone */
+  kg: number;
+  /** Reps, or seconds for a hold */
+  reps: number;
+}
+
+export interface LiftEntry {
+  /** An id from data/lifts, or "own:名字" */
+  id: string;
+  /** Only for exercises the app has no name for */
+  name?: string;
+  sets: LiftSet[];
+}
+
 export interface ExerciseLogEntry {
   id: string;
   date: string;
@@ -176,6 +196,10 @@ export interface ExerciseLogEntry {
   met: number;
   caloriesBurned: number;
   notes?: string;
+  /** What was lifted, for a strength session */
+  lifts?: LiftEntry[];
+  /** Minutes were worked out from the number of sets, so more sets add to them */
+  autoMinutes?: boolean;
   timestamp: number;
   updatedAt?: number;
 }

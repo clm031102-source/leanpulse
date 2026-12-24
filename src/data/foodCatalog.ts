@@ -1,5 +1,7 @@
 import type { FoodItem, MealTemplate } from '@/types/health';
 import { EVERYDAY_FOODS } from '@/data/everydayFoods';
+import { withAliases } from '@/data/foodAliases';
+import { MORE_FOODS } from '@/data/moreFoods';
 
 export const FOOD_CATEGORIES: { id: FoodItem['category'] | 'all' | 'favorites'; labelZh: string; labelEn: string }[] = [
   { id: 'all', labelZh: '全部', labelEn: 'All' },
@@ -12,10 +14,11 @@ export const FOOD_CATEGORIES: { id: FoodItem['category'] | 'all' | 'favorites'; 
   { id: 'takeout', labelZh: '饭菜外卖', labelEn: 'Meals' },
   { id: 'drink', labelZh: '饮料', labelEn: 'Drinks' },
   { id: 'snack', labelZh: '零食', labelEn: 'Snacks' },
+  { id: 'supplement', labelZh: '补剂', labelEn: 'Supplements' },
   { id: 'custom', labelZh: '我加的', labelEn: 'Custom' },
 ];
 
-export const BUILTIN_FOODS: FoodItem[] = [
+const CORE_FOODS: FoodItem[] = [
   // Protein
   {
     id: 'chicken-breast-cooked',
@@ -927,8 +930,9 @@ export const BUILTIN_FOODS: FoodItem[] = [
     defaultServingGrams: 36,
     tags: ['解馋优选', '低卡'],
   },
-  ...EVERYDAY_FOODS,
 ];
+
+export const BUILTIN_FOODS: FoodItem[] = [...[...CORE_FOODS, ...EVERYDAY_FOODS].map(withAliases), ...MORE_FOODS];
 
 export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [
   {

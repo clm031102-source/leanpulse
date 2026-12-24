@@ -1,6 +1,8 @@
 import { diffDaysIso } from '@/lib/date';
 import { foodMinutes } from '@/lib/dayClock';
-import type { FoodLogEntry } from '@/types/health';
+import { parseChineseNumber } from '@/lib/amounts';
+import { isKnownName, wordKey } from '@/lib/foodMatch';
+import type { FoodItem, FoodLogEntry } from '@/types/health';
 
 export interface UsualFood {
   key: string;
@@ -43,4 +45,80 @@ export function usualFoodsAt(
     .sort((a, b) => b[1].score - a[1].score)
     .slice(0, limit)
     .map(([key, v]) => ({ key, entry: v.entry, times: v.times }));
+}
+
+// ---------------------------------------------------------------- learning
+
+export interface LearnedFoods {
+  /** Things they estimated themselves that the food list does not have */
+  foods: FoodItem[];
+  /** What each name stood for when they last logged it */
+  words: Map<string, FoodItem>;
+  /** Grams they usually have, by food id */
+  usual: Map<string, number>;
+}
+
+const OWN = 'own:';
+/** Made from a past entry, so it has no id worth storing */
+export const isOwnEstimate = (food: { id: string }) => food.id.startsWith(OWN);
+
+/** An estimate made without a weight is stored as 100 g a serving */
+const GUESSED = /自己估的|own estimate/;
+export const ownServing = 100;
+
+/** The food behind an entry, at the numbers it was logged with */
+function fromEntry(e: FoodLogEntry, base?: FoodItem): FoodItem {
+  const per100 = (n: number | undefined) => ((n ?? 0) / e.grams) * 100;
+  const count = parseChineseNumber(/^(\d+(?:\.\d+)?|半)(?=[^\dg克m.])/.exec(e.servingLabel ?? '')?.[1] ?? '') ?? 1;
+  const serving = GUESSED.test(e.servingLabel ?? '') ? ownServing : Math.round(e.grams / count);
+  return {
+    ...(base ?? {
+      id: OWN + wordKey(e.name), name: e.name, category: 'custom' as const, tags: [], defaultServingGrams: serving,
+      defaultServingName: GUESSED.test(e.servingLabel ?? '') ? '1份' : `1份 (${serving}g)`,
+    }),
+    caloriesPer100g: per100(e.calories),
+    proteinPer100g: per100(e.protein),
+    carbsPer100g: per100(e.carbs),
+    fatPer100g: per100(e.fat),
+    fiberPer100g: per100(e.fiber),
+  } as FoodItem;
+}
+
+/**
+ * Everything the log says about how this person eats. Worked out from the entries each time
+ * rather than stored, so it follows them to every device and disappears with what they delete.
+ */
+export function learnFoods(foodLogs: FoodLogEntry[], catalog: FoodItem[], todayIso: string): LearnedFoods {
+  const byId = new Map(catalog.map((f) => [f.id, f]));
+  const own = new Map<string, FoodItem>();
+  const words = new Map<string, FoodItem>();
+  const recent = new Map<string, number[]>();
+  const newestFirst = [...foodLogs].sort((a, b) => (a.date === b.date ? b.timestamp - a.timestamp : a.date < b.date ? 1 : -1));
+
+  for (const e of newestFirst) {
+    if (!(e.grams > 0) || !(e.calories >= 0)) continue;
+    const key = wordKey(e.name);
+    if (!key) continue;
+    const food = e.foodId ? byId.get(e.foodId) : undefined;
+    if (!food) {
+      if (!own.has(key) && !isKnownName(e.name, catalog)) own.set(key, fromEntry(e));
+      continue;
+    }
+    if (!words.has(key)) {
+      // Different by more than rounding: they put in their own number, so use it from now on
+      const listed = (food.caloriesPer100g * e.grams) / 100;
+      const corrected = Math.abs(e.calories - listed) > Math.max(6, listed * 0.05);
+      words.set(key, corrected ? fromEntry(e, food) : food);
+    }
+    if (diffDaysIso(e.date, todayIso) <= 60) {
+      const grams = recent.get(food.id) ?? [];
+      if (grams.length < 5) recent.set(food.id, [...grams, e.grams]);
+    }
+  }
+
+  const usual = new Map<string, number>();
+  for (const [id, grams] of recent) {
+    if (grams.length >= 2) usual.set(id, [...grams].sort((a, b) => a - b)[Math.floor(grams.length / 2)]);
+  }
+  return { foods: [...own.values()], words, usual };
 }

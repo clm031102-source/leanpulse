@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Search, Star } from 'lucide-react';
 import { BUILTIN_FOODS, FOOD_CATEGORIES } from '@/data/foodCatalog';
 import { scaleFoodMacros } from '@/lib/nutrition';
+import { searchFoods } from '@/lib/foodMatch';
 import { foodLabel, mealSetLabel, servingText } from '@/lib/foodNames';
 import { formatDisplayDateLocalized } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
@@ -13,7 +14,7 @@ import { useLocale } from '@/lib/useLocale';
 import { NumberField } from '@/components/ui/NumberField';
 import { PackageForm } from '@/components/food/PackageForm';
 import { MEAL_LABEL } from '@/lib/mealLabels';
-import { toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 
 type Section = 'foods' | 'package' | 'sets' | 'kcal';
 
@@ -72,30 +73,41 @@ export function QuickFoodModal() {
   );
 }
 
+/** Rows drawn at a time. The list has several hundred foods, and a phone feels it. */
+const PAGE = 60;
+
 function Foods({ meal, date, onAdd }: { meal: MealType; date: string; onAdd: (kcal: number) => void }) {
   const locale = useLocale();
   const customFoods = useHealthStore((s) => s.customFoods);
   const favorites = useHealthStore((s) => s.favoriteFoodIds);
   const toggleFavorite = useHealthStore((s) => s.toggleFavoriteFood);
   const addFoodLog = useHealthStore((s) => s.addFoodLog);
+  const foodLogs = useHealthStore((s) => s.foodLogs);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
+  const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [grams, setGrams] = useState(100);
 
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return [...customFoods, ...BUILTIN_FOODS].filter(
-      (f) =>
-        (q || category === 'all' || (category === 'favorites' ? favorites.includes(f.id) : f.category === category)) &&
-        (!q || f.name.toLowerCase().includes(q) || (f.enName?.toLowerCase().includes(q) ?? false) || f.tags.some((t) => t.toLowerCase().includes(q))),
-    );
-  }, [customFoods, query, category, favorites]);
+  // Counted once when the list opens, so logging something does not shuffle it under the finger
+  const [often] = useState(() => {
+    const since = addDaysIso(toLocalIsoDate(), -60);
+    const counts = new Map<string, number>();
+    for (const f of foodLogs) if (f.foodId && f.date >= since) counts.set(f.foodId, (counts.get(f.foodId) ?? 0) + 1);
+    return counts;
+  });
+  const list = useMemo(
+    () =>
+      searchFoods(query, [...customFoods, ...BUILTIN_FOODS], often).filter(
+        ({ food }) => query.trim() || category === 'all' || (category === 'favorites' ? favorites.includes(food.id) : food.category === category),
+      ),
+    [customFoods, query, category, favorites, often],
+  );
 
-  const add = (food: FoodItem, g: number) => {
+  const add = (food: FoodItem, g: number, name = food.name) => {
     const macros = scaleFoodMacros(food, g);
     addFoodLog({
-      date, mealType: meal, foodId: food.id, name: food.name, grams: g,
+      date, mealType: meal, foodId: food.id, name, grams: g,
       servingLabel: g === food.defaultServingGrams ? food.defaultServingName : `${g}g`, ...macros,
     });
     onAdd(macros.calories);
@@ -106,12 +118,12 @@ function Foods({ meal, date, onAdd }: { meal: MealType; date: string; onAdd: (kc
     <div>
       <label className="flex h-11 items-center gap-2.5 rounded-full bg-ink/8 px-4 focus-within:bg-ink/12">
         <Search className="h-4 w-4 shrink-0 text-ink-3" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr(locale, '找食物', 'Search foods')} placeholder={tr(locale, '鸡胸、拿铁、饺子', 'Chicken, latte, dumplings')} className="lp-inline w-full bg-transparent text-base text-ink outline-none placeholder:text-ink-3" />
+        <input value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} aria-label={tr(locale, '找食物', 'Search foods')} placeholder={tr(locale, '鸡胸、拿铁、饺子', 'Chicken, latte, dumplings')} className="lp-inline w-full bg-transparent text-base text-ink outline-none placeholder:text-ink-3" />
       </label>
       {!query && (
         <div className="no-scrollbar -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5">
           {FOOD_CATEGORIES.map((c) => (
-            <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} className={cn('shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs transition', category === c.id ? 'bg-ink font-medium text-canvas' : 'bg-ink/8 text-ink-2 hover:text-ink')}>
+            <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setLimit(PAGE); }} className={cn('shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs transition', category === c.id ? 'bg-ink font-medium text-canvas' : 'bg-ink/8 text-ink-2 hover:text-ink')}>
               {tr(locale, c.labelZh, c.labelEn)}
             </button>
           ))}
@@ -123,11 +135,11 @@ function Foods({ meal, date, onAdd }: { meal: MealType; date: string; onAdd: (kc
         </p>
       ) : (
         <ul className="mt-2 min-h-[42vh] divide-y divide-line">
-          {list.map((f) => {
+          {list.slice(0, limit).map(({ food: f, as }) => {
             const open = openId === f.id;
             const m = scaleFoodMacros(f, open ? grams : f.defaultServingGrams);
             const fav = favorites.includes(f.id);
-            const label = foodLabel({ name: f.name, foodId: f.id }, locale);
+            const label = as ?? foodLabel({ name: f.name, foodId: f.id }, locale);
             return (
               <li key={f.id} className={cn(open && '-mx-5 bg-ink/6 px-5')}>
                 <div className="flex items-center gap-1 py-2.5">
@@ -150,7 +162,7 @@ function Foods({ meal, date, onAdd }: { meal: MealType; date: string; onAdd: (kc
                     </span>
                   </button>
                   <span className="w-12 text-right text-sm tabular-nums text-ink">{m.calories}</span>
-                  <button type="button" onClick={() => add(f, open ? grams : f.defaultServingGrams)} aria-label={tr(locale, `记上 ${label}`, `Log ${label}`)} className="-mr-1 ml-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink/8 text-ink transition hover:bg-yolk hover:text-on-yolk">
+                  <button type="button" onClick={() => add(f, open ? grams : f.defaultServingGrams, as)} aria-label={tr(locale, `记上 ${label}`, `Log ${label}`)} className="-mr-1 ml-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink/8 text-ink transition hover:bg-yolk hover:text-on-yolk">
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -164,12 +176,19 @@ function Foods({ meal, date, onAdd }: { meal: MealType; date: string; onAdd: (kc
                         </button>
                       ))}
                     </div>
-                    <Button onClick={() => add(f, grams)}>{tr(locale, '记上', 'Log it')}</Button>
+                    <Button onClick={() => add(f, grams, as)}>{tr(locale, '记上', 'Log it')}</Button>
                   </div>
                 )}
               </li>
             );
           })}
+          {list.length > limit && (
+            <li className="py-3 text-center">
+              <Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+                {tr(locale, `还有 ${list.length - limit} 样，接着看`, `Show more of ${list.length - limit} left`)}
+              </Button>
+            </li>
+          )}
         </ul>
       )}
     </div>
