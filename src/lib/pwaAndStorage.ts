@@ -103,8 +103,11 @@ export function registerLeanPulseServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (!import.meta.env.PROD) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Silently ignore SW registration errors in restricted contexts
-    });
+    try {
+      // Reading the property itself throws inside a sandboxed frame
+      navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+    } catch {
+      // The app works without offline support
+    }
   });
 }
