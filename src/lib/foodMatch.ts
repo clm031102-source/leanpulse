@@ -64,7 +64,7 @@ export const isPlaceOnly = (raw: string) => PLACE_ONLY.test(raw.trim()) || PLACE
 export const isShop = (raw: string) =>
   FROM.includes(clean(raw)) || PLACES.some(([re, , shop]) => shop && re.exec(raw)?.[0].length === raw.trim().length);
 
-const TAIL_FILLER = ['左右', '只', '就', '才', '之后', '以后', '吃完了', '喝完了', '而已', '当早餐', '当午饭', '当晚饭', '当午餐', '当晚餐', '当夜宵', '一起', '什么的', '之类的', '了', '的', '吧', '啊', '呢', '哦', '哈', '啦', '呀', '多', 'please', 'today', 'for'];
+const TAIL_FILLER = ['左右', '只', '就', '才', '之后', '以后', '吃完了', '喝完了', '而已', '当早餐', '当午饭', '当晚饭', '当午餐', '当晚餐', '当夜宵', '煮在一起', '一起煮', '拌在一起', '混在一起', '一起', '什么的', '之类的', '了', '的', '吧', '啊', '呢', '哦', '哈', '啦', '呀', '多', 'please', 'today', 'for'];
 
 const latin = (s: string) => /^[\x20-\x7e]+$/.test(s);
 
@@ -116,11 +116,12 @@ function takeOff(name: string, words: string[], end: 'head' | 'tail'): string | 
 export function stripFiller(raw: string): string {
   let name = clean(raw).replace(/^[\s,.:：，。、·-]+|[\s,.:：，。、·!！?？~-]+$/g, '');
   for (let i = 0; i < 8; i += 1) {
+    if (HEAD_FILLER.includes(name) || TAIL_FILLER.includes(name)) return '';
     const next = takeOff(name, HEAD_FILLER, 'head') ?? takeOff(name, TAIL_FILLER, 'tail');
     if (!next) break;
     name = next;
   }
-  return HEAD_FILLER.includes(name) || TAIL_FILLER.includes(name) ? '' : name;
+  return name;
 }
 
 export interface FoodHit {
@@ -200,9 +201,9 @@ function splitRun(name: string, index: NameIndex): { food: FoodItem; said: strin
 /** What the last characters of a dish name say about it, whatever comes before them */
 const HEADS =
   /(?:盖浇饭|盖饭|炒饭|焗饭|煲仔饭|饭团|炒面|拌面|汤面|拉面|炒粉|米粉|米线|河粉|肠粉|面|粥|汤|沙拉|三明治|三文治|汉堡|披萨|比萨|面包|吐司|贝果|蛋糕|饼干|曲奇|蛋挞|冰淇淋|雪糕|冰棍|布丁|月饼|奶茶|拿铁|咖啡|果汁|奶昔|酸奶|牛奶|豆浆|饺子|水饺|蒸饺|煎饺|包子|馄饨|寿司|火锅|卷饼|炒蛋|炒肉|炒牛肉|肉丝|鸡丁|牛腩|牛排|猪排|排骨|鸡翅|鸡腿|鸡爪|凤爪|豆腐|沙拉酱|坚果|薯条|薯片|蛋白棒|蛋白粉)$/;
-const HEAD_FOOD: [RegExp, string][] = [
-  [/.堡$/, '汉堡'], [/..汁$/, '果汁'], [/..饺$/, '饺子'], [/..虾$/, '虾'], [/炒腊肉$/, '炒腊肉'],
-  [/(?<!蛋白|藕|奶|淀|面|代餐|酵母|可可|抹茶|增肌|胡椒|辣椒).{2}(?<!蛋白|代餐|酵母|可可|抹茶|增肌|胡椒|辣椒)粉$/, '米粉'],
+const HEAD_FOOD: [is: RegExp, not: RegExp | null, food: string][] = [
+  [/.堡$/, null, '汉堡'], [/..汁$/, null, '果汁'], [/..饺$/, null, '饺子'], [/..虾$/, null, '虾'], [/炒腊肉$/, null, '炒腊肉'],
+  [/..粉$/, /(?:蛋白|藕|奶|淀|面|代餐|酵母|可可|抹茶|增肌|胡椒|辣椒).{0,2}粉$/, '米粉'],
 ];
 
 /** Dishes named after what is in them: 鸡胸肉三明治 is one thing, not chicken and a sandwich */
@@ -312,7 +313,7 @@ function byEnding(name: string, index: NameIndex): FoodItem | null {
     const food = index.exact.get(head[0]);
     if (food) return food;
   }
-  for (const [re, as] of HEAD_FOOD) if (re.test(name) && name.length <= 7) return index.exact.get(as) ?? null;
+  for (const [is, not, as] of HEAD_FOOD) if (is.test(name) && !not?.test(name) && name.length <= 7) return index.exact.get(as) ?? null;
   return null;
 }
 

@@ -1,6 +1,6 @@
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { addDaysIso, dateTimeMs, formatTime, toLocalIsoDate } from '@/lib/date';
-import { mealTimePhrases, parseQuickMealText } from '@/lib/smartMealParser';
+import { mealTimePhrases, parseQuickMealText, spokenText } from '@/lib/smartMealParser';
 import type { MealType } from '@/types/health';
 
 export interface MealIntent {
@@ -35,7 +35,7 @@ function classify(text: string, hasImages: boolean, mealType?: MealType): MealIn
     return 'review';
   }
   // Short diary entries such as “早餐 两个鸡蛋”, “150g 牛排” and “香蕉”.
-  const portion = /(?:\d+(?:\.\d+)?|[半一两二三四五六七八九十])\s*(?:个|颗|只|片|块|碗|杯|份|勺|袋|包|根|盒|罐|盘|把|瓶|克|g|ml|毫升)/i;
+  const portion = /(?:\d+(?:\.\d+)?|[半一两二三四五六七八九十])\s*(?:个|颗|只|片|块|碗|杯|份|勺|袋|包|根|盒|罐|盘|把|瓶|克|g|ml|毫升)|\b(?:an?|one|two|three|four|half|\d+)\s+(?:[a-z]+\s+)?(?:cups?|bowls?|slices?|pieces?|glass(?:es)?|cans?|bottles?|plates?|servings?|scoops?|oz)\b/i;
   if (hasImages || /选择|备选|考虑|还剩|给别人|打包|买|囤|库存|还没/.test(text)) return 'review';
   if (mealType || portion.test(text)) return 'log';
   // A bare "火锅" may be a topic rather than a meal; a bare "香蕉" is an entry
@@ -73,15 +73,15 @@ export function resolveMealIntent(
   nowMs: number,
   hasImages = false,
 ): MealIntent {
-  const text = input.normalize('NFKC').trim();
+  const text = spokenText(input);
   const { dates: calendarDates, ago, clocks, meals } = mealTimePhrases(text);
   const today = toLocalIsoDate(new Date(nowMs));
   const dates = new Set<string>();
   if (/今[天日早晚夜]|\btoday\b/i.test(text)) dates.add(today);
   if (/昨[天日早晚夜]|\byesterday\b/i.test(text)) dates.add(addDaysIso(today, -1));
   if (/前[天晚]/.test(text)) dates.add(addDaysIso(today, -2));
-  for (const match of calendarDates) {
-    dates.add([match[1] ?? today.slice(0, 4), match[2].padStart(2, '0'), match[3].padStart(2, '0')].join('-'));
+  for (const { year = today.slice(0, 4), month, day } of calendarDates) {
+    dates.add([year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-'));
   }
   const immediate = /刚刚|刚才|刚[吃喝]|现在|\bjust\b/i.test(text);
   const explicitTime = immediate || clocks.length > 0 || ago.length > 0;

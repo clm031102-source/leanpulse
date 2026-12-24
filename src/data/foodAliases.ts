@@ -38,7 +38,7 @@ const TABLE: Record<string, [aka: string, units?: string]> = {
   'pumpkin-steamed': ['南瓜,贝贝南瓜,蒸南瓜,pumpkin,kabocha', '个400 块80 份200 碗200'],
   'baozi-meat': ['包子,肉包,肉包子,大肉包,鲜肉包,鲜肉大包,酱肉包,猪肉包,牛肉包,小包子,baozi,bao', '个100 只100 笼300'],
   'broccoli-steamed': ['西兰花,水煮西兰花,清炒西兰花,蒜蓉西兰花,broccoli', '盘200 份200 朵15 碗150'],
-  'leafy-greens-stirfry': ['青菜,油麦菜,菠菜,蔬菜,时蔬,绿叶菜,炒青菜,炒时蔬,小白菜,大白菜,白菜,空心菜,娃娃菜,小青菜,上海青,菜心,芥蓝,油菜,炒菠菜,炒生菜,蚝油生菜,白灼生菜,蒜蓉生菜,上汤娃娃菜,素菜,greens,vegetables,veggies,spinach,bok choy', '盘200 份200 碗150 把100'],
+  'leafy-greens-stirfry': ['青菜,油麦菜,菠菜,蔬菜,时蔬,绿叶菜,炒青菜,炒时蔬,小白菜,大白菜,白菜,空心菜,娃娃菜,小青菜,上海青,菜心,芥蓝,油菜,茼蒿,水煮菜,水煮青菜,烫青菜,炒菠菜,炒生菜,蚝油生菜,白灼生菜,蒜蓉生菜,上汤娃娃菜,素菜,greens,vegetables,veggies,spinach,bok choy', '盘200 份200 碗150 把100'],
   'cucumber-fresh': ['黄瓜,青瓜,拍黄瓜,凉拌黄瓜,cucumber', '根180 个180 片5 盘200 份180'],
   'tomato-cherry': ['小番茄,圣女果,小西红柿,千禧果,cherry tomatoes', '颗10 个10 盒250 份150 碗150'],
   edamame: ['毛豆,毛豆仁,盐水毛豆,煮毛豆', '碗100 盘130 份100 把30'],

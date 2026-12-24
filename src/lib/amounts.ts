@@ -86,7 +86,7 @@ export function spokenDecimals(text: string): string {
 
 const DEC = '\\d+(?:\\.\\d+)?';
 // "五千克" is five kilos either way; 千 on its own begins names like 千张
-const CN = '(?:[零一二两俩三仨四五六七八九十百半几]|(?<=[一二两三四五六七八九几])千(?![克米卡]))+';
+const CN = '(?:[零一二两俩三仨四五六七八九十百半几](?:千(?![克米卡]))?)+';
 export const NUMBER = `(?:${DEC}\\s*[-~到至]\\s*${DEC}|${DEC}\\s*/\\s*${DEC}|${DEC}|${CN}分之${CN}|${CN})`;
 const COUNT = '个|颗|粒|只|枚|片|块|碗|杯|份|勺|匙|袋|根|支|盒|罐|听|盘|碟|把|串|条|瓶|包|张|笼|屉|贯|瓣|牙|朵|段|套|桶|盆|锅|顿|口(?!气)|角|球|扎|板|格|例|客|打|对|截|卷|壶|斤|两';
 const SIZE = '超大|特大|大|中|小|迷你|整|满';
@@ -121,14 +121,15 @@ const PATTERN = new RegExp(
     `(?<cn>${NUMBER})\\s*(?:来|多)?(?<size>${SIZE})?(?<count>${COUNT})(?<half>半(?![熟糖]))?`,
     `(?<only>超大|特大|大|中|小)(?<onlyUnit>杯|份|碗|盘|包|盒|瓶|桶|把|袋)`,
     `(?<pair>[俩仨])(?!个)`,
-    `(?<![a-z])(?<en>${DEC}\\s+\\d/\\d|${DEC}\\s*/\\s*${DEC}|${DEC}|${EN_WORDS}(?![a-z]))(?:\\s+of(?=\\s))?\\s*(?<enSize>large|big|medium|small)?\\s*(?<enUnit>${EN_UNITS})(?![a-z])(?:\\s+of\\b)?`,
-    `(?<![a-z])(?<loose>${EN_UNITS})\\s+of\\b`,
-    `(?<![a-z])(?<cafe>tall|grande|venti)(?![a-z])`,
-    `(?<![a-z])(?<word>${EN_WORDS})(?:\\s+of)?(?:\\s+(?<wordSize>${EN_SIZE}))?(?=\\s+[a-z])`,
-    `(?<![a-z]|\\d\\s)(?<enOnly>${EN_SIZE})(?=\\s+[a-z])`,
+    `(?<en>${DEC}\\s+\\d/\\d|${DEC}\\s*/\\s*${DEC}|${DEC}|${EN_WORDS}(?![a-z]))(?:\\s+of(?=\\s))?\\s*(?<enSize>large|big|medium|small)?\\s*(?<enUnit>${EN_UNITS})(?![a-z])(?:\\s+of\\b)?`,
+    `(?<loose>${EN_UNITS})\\s+of\\b`,
+    `(?<cafe>tall|grande|venti)(?![a-z])`,
+    `(?<word>${EN_WORDS})(?:\\s+of)?(?:\\s+(?<wordSize>${EN_SIZE}))?(?=\\s+[a-z])`,
+    `(?<enOnly>${EN_SIZE})(?=\\s+[a-z])`,
     `[x×*✕]\\s*(?<times>${DEC})(?![\\d.])`,
     `(?<timesBefore>${DEC})\\s*[x×✕](?=\\s*[a-z一-龥\\ue000-\\uf8ff])`,
-    `(?<![\\d.a-z])(?<bare>${DEC})(?![\\d.%a-z])`,
+    `(?<ratio>\\d{1,2}\\s*/\\s*\\d{1,2})(?![\\d./])`,
+    `(?<bare>${DEC})(?![\\d.%a-z])`,
   ].join('|'),
   'gi',
 );
@@ -148,10 +149,23 @@ function enNumber(raw: string): number | null {
 
 const enSize = (word: string | undefined) => (!word ? undefined : /large|big/i.test(word) ? '大' : /small/i.test(word) ? '小' : '中');
 
+/** Whether a match starts in the middle of a word or a number: "banana", "b12", "3/1/2" */
+function cutShort(before: string, g: Record<string, string | undefined>): boolean {
+  if (g.ratio) return /[\d./]$/.test(before);
+  if (g.bare) return /[\d.a-z]$/i.test(before);
+  if (g.enOnly) return /(?:[a-z]|\d\s)$/i.test(before);
+  return Boolean(g.en ?? g.loose ?? g.cafe ?? g.word) && /[a-z]$/i.test(before);
+}
+
 export function findAmounts(text: string): FoundAmount[] {
   const out: FoundAmount[] = [];
-  for (const m of text.matchAll(PATTERN)) {
+  PATTERN.lastIndex = 0;
+  for (let m; (m = PATTERN.exec(text)); ) {
     const g = m.groups!;
+    if (cutShort(text.slice(Math.max(0, m.index - 2), m.index), g)) {
+      PATTERN.lastIndex = m.index + 1;
+      continue;
+    }
     const span = { at: m.index, end: m.index + m[0].length };
     const add = (a: Amount) => out.push({ ...span, ...a });
     if (g.energy) {
@@ -180,6 +194,7 @@ export function findAmounts(text: string): FoundAmount[] {
     else if (g.word) add({ n: enNumber(g.word) ?? 1, unit: '', vague: /some/i.test(g.word), size: enSize(g.wordSize) });
     else if (g.enOnly) add({ n: 1, unit: '', size: enSize(g.enOnly) });
     else if (g.times ?? g.timesBefore) add({ n: Number(g.times ?? g.timesBefore), unit: '个', times: true });
+    else if (g.ratio) add({ n: parseChineseNumber(g.ratio) ?? 1, unit: '' });
     else if (g.bare) add({ n: Number(g.bare), unit: '' });
   }
   return out;

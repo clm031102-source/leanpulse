@@ -62,6 +62,12 @@ describe('resolveMealIntent', () => {
     });
   });
 
+  it('does not take a fraction, a range or a spoken decimal for a date or a time', () => {
+    for (const text of ['1 cup of rice, 1/2 cup of beans', '2-3 slices of turkey', '午饭一点五碗米饭', '1. 鸡蛋 2个']) {
+      expect(resolveMealIntent(text, today, now)).toMatchObject({ kind: 'log', date: today, explicitTime: false });
+    }
+  });
+
   it('allows relative times to cross midnight, and does not mistake portions for times', () => {
     for (const text of ['半小时前吃了夜宵', '30分钟前吃了香蕉']) {
       expect(resolveMealIntent(text, today, now)).toMatchObject({

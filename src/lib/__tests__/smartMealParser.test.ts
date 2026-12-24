@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
-import {
-  buildRemainingBudgetSuggestions,
-  parseQuickMealText,
-} from '@/lib/smartMealParser';
+import { buildRemainingBudgetSuggestions } from '@/lib/mealSuggestions';
+import { parseQuickMealText } from '@/lib/smartMealParser';
 
 describe('chat meal parser and remaining-budget ideas', () => {
   it('parses natural Chinese meal sentences with units and grams accurately', () => {
@@ -63,6 +61,11 @@ describe('parseQuickMealText (automatic chat entries)', () => {
     ['1根香蕉 2片全麦吐司', [['banana', 110], ['whole-wheat-bread', 70]]],
     ['我吃了一个苹果', [['apple-fresh', 200]]],
     ['刚刚吃了一袋鸡胸肉丸', [['duck-breast-smoked', 100]]],
+    ['我吃了1/2个苹果', [['apple-fresh', 100]]],
+    ['午饭一点五碗米饭', [['white-rice-cooked', 300]]],
+    ['早上8点2个鸡蛋', [['boiled-egg', 110]]],
+    ['肠粉一份加蛋', [['rice-rolls', 250], ['boiled-egg', 55]]],
+    ['1. 鸡蛋 2个\n2. 牛奶 250ml', [['boiled-egg', 110], ['whole-milk', 250]]],
     ['牛排150g，一个三明治，一杯奶茶', [['sliced-beef-sirloin', 150], ['sandwich', 170], ['bubble-tea', 500]]],
   ])('only saves complete, unambiguous items for %s', (text, expected) => {
     expect(parse(text)).toEqual(expected);
@@ -72,7 +75,7 @@ describe('parseQuickMealText (automatic chat entries)', () => {
     '吃了一个鸡蛋和一份佛跳墙', '吃了佛跳墙', '饭后', '牛肉炒饭', '一份鸡胸肉三明治',
     '1个鸡蛋、300g未知菜肴', '鸡蛋牛奶', '午饭吃了鸡蛋，晚饭吃了苹果',
     '鸡蛋2个 另加几块饼干', '0克鸡蛋', '3000g米饭', '一杯鸡蛋', '我刚吃了一点米饭',
-    '我刚吃了两个鸡蛋，还有多少热量？', '吃了鸡蛋，但不记录', '鸡蛋还有什么做法', '我吃了1/2个苹果',
+    '我刚吃了两个鸡蛋，还有多少热量？', '吃了鸡蛋，但不记录', '鸡蛋还有什么做法', '一点点坚果', '没吃米饭，吃了两个鸡蛋', '巨无霸套餐',
   ])('sends the full message to AI rather than committing partial matches for %s', (text) => {
     expect(parse(text)).toEqual([]);
   });

@@ -1,5 +1,5 @@
 import type { FoodItem, FoodLogEntry, MealTemplate, MealType } from '@/types/health';
-import { buildRemainingBudgetSuggestions } from '@/lib/smartMealParser';
+import { buildRemainingBudgetSuggestions } from '@/lib/mealSuggestions';
 
 export interface MealIdea {
   id: string;

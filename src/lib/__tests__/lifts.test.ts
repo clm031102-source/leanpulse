@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LIFTS } from '@/data/lifts';
 import {
-  bestOneRepMax, findLift, lastSets, mergeLifts, oneRepMax, readLifts, setsText, strengthReport, trainingLine, workoutMinutes,
+  bestOneRepMax, findLift, lastSets, mergeLifts, oneRepMax, setsText, strengthReport, trainingLine, workoutMinutes,
 } from '@/lib/lifts';
+import { readLifts } from '@/lib/readLifts';
 import type { ExerciseLogEntry, LiftEntry, WeightLogEntry } from '@/types/health';
 
 const show = (text: string, unit: 'kg' | 'lbs' = 'kg') =>
