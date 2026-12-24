@@ -98,7 +98,9 @@ export interface LiftTrend {
   name?: string;
   /** Best estimated one-rep max on each day */
   points: { date: string; kg: number }[];
-  /** Best of the last two weeks against the best of the first two, in percent */
+  /** Best of the last two weeks */
+  nowKg: number;
+  /** That against the best of the first two weeks, in percent */
   changePct: number | null;
 }
 
@@ -141,14 +143,11 @@ export function strengthReport(logs: ExerciseLogEntry[], weightLogs: WeightLogEn
   const lifts: LiftTrend[] = [...byLift.entries()].map(([id, { name, days }]) => {
     const points = [...days.entries()].map(([d, kg]) => ({ date: d, kg })).sort((a, b) => (a.date < b.date ? -1 : 1));
     const [first, last] = [points[0].date, points[points.length - 1].date];
-    let changePct: number | null = null;
-    if (diffDaysIso(first, last) >= EDGE_DAYS) {
-      const best = (list: typeof points) => Math.max(...list.map((p) => p.kg));
-      const start = best(points.filter((p) => diffDaysIso(first, p.date) < EDGE_DAYS));
-      const end = best(points.filter((p) => diffDaysIso(p.date, last) < EDGE_DAYS));
-      changePct = Math.round((end / start - 1) * 1000) / 10;
-    }
-    return { id, name, points, changePct };
+    const best = (list: typeof points) => Math.max(...list.map((p) => p.kg));
+    const nowKg = best(points.filter((p) => diffDaysIso(p.date, last) < EDGE_DAYS));
+    const thenKg = best(points.filter((p) => diffDaysIso(first, p.date) < EDGE_DAYS));
+    const changePct = diffDaysIso(first, last) >= EDGE_DAYS ? Math.round((nowKg / thenKg - 1) * 1000) / 10 : null;
+    return { id, name, points, nowKg, changePct };
   });
   lifts.sort((a, b) => Number(b.changePct !== null) - Number(a.changePct !== null) || b.points.length - a.points.length);
 

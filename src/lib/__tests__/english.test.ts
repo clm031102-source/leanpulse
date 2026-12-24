@@ -8,7 +8,7 @@ import { simulateWhatIfTrajectory } from '@/lib/labelAndSimulator';
 import { habitNote } from '@/lib/labels';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
 import { calculateBmr } from '@/lib/nutrition';
-import type { FoodLogEntry, MealType, UserProfile, WeightLogEntry } from '@/types/health';
+import type { ExerciseLogEntry, FoodLogEntry, MealType, UserProfile, WeightLogEntry } from '@/types/health';
 
 const TODAY = '2026-12-20';
 const profile: UserProfile = { ...createFreshHealthState().profile, gender: 'male', age: 30, heightCm: 175, startWeightKg: 76, targetWeightKg: 70, bodyFatPct: 22 };
@@ -30,8 +30,13 @@ const weigh = (daysAgo: number, weightKg: number, bodyFatPct?: number): WeightLo
 });
 const every = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
 
-function body(weightLogs: WeightLogEntry[], foodLogs: FoodLogEntry[] = []) {
-  return analyzeBodyCompositionAndDeficit({ profile, weightLogs, foodLogs, exerciseLogs: [], referenceDateIso: TODAY, todayIso: TODAY });
+const bench = (daysAgo: number, kg: number): ExerciseLogEntry => ({
+  id: `e${daysAgo}`, date: addDaysIso(TODAY, -daysAgo), name: '器械抗阻 / 力量训练', category: 'strength', durationMin: 45, met: 5, caloriesBurned: 290,
+  timestamp: 0, lifts: [{ id: 'bench-press', sets: [{ kg, reps: 5 }] }],
+});
+
+function body(weightLogs: WeightLogEntry[], foodLogs: FoodLogEntry[] = [], exerciseLogs: ExerciseLogEntry[] = []) {
+  return analyzeBodyCompositionAndDeficit({ profile, weightLogs, foodLogs, exerciseLogs, referenceDateIso: TODAY, todayIso: TODAY });
 }
 
 describe('insights read the same in both languages', () => {
@@ -40,11 +45,13 @@ describe('insights read the same in both languages', () => {
       none: body([]),
       fat: body(every(30, (i) => weigh(i, 74 + i * 0.07, 20 + i * 0.07))),
       lean: body(every(30, (i) => weigh(i, 74 + i * 0.07, 22))),
+      leanButStrong: body(every(30, (i) => weigh(i, 74 + i * 0.07, 22)), [], every(14, (i) => bench(i * 3, 60))),
+      leanAndWeaker: body(every(30, (i) => weigh(i, 74 + i * 0.07, 22)), [], every(14, (i) => bench(i * 3, i > 6 ? 70 : 60))),
       flat: body(every(30, (i) => weigh(i, 75, 22))),
     };
     expect(cases.fat.qualityTone).toBe('emerald');
     expect(cases.lean.qualityTone).toBe('amber');
-    expect(new Set(Object.values(cases).map((c) => c.coachingInsightZh)).size).toBe(4);
+    expect(new Set(Object.values(cases).map((c) => c.coachingInsightZh)).size).toBe(6);
     for (const c of Object.values(cases)) expectSame(c.coachingInsightZh, c.coachingInsightEn);
   });
 

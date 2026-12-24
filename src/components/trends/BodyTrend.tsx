@@ -80,7 +80,11 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
   const signed = (kg: number) => `${kg > 0 ? '+' : ''}${show(kg).toFixed(1)} ${u}`;
   const bmi = calculateBmi(weightKg, profile.heightCm);
-  const fields = FIELDS.filter((f) => upTo.filter((m) => typeof m[f.id] === 'number').length >= 2);
+  const fields = FIELDS.filter((f) => upTo.filter((m) => typeof m[f.id] === 'number').length >= 2).slice(0, 4);
+  // Charts side by side share a scale: 1 cm off the chest must not look like 4 cm off the waist
+  const spanOf = (list: number[]) => Math.max(...list) - Math.min(...list);
+  const cmSpan = Math.max(4, ...fields.map((f) => spanOf(upTo.flatMap((m) => m[f.id] ?? []))));
+  const massSpan = comp.series.length ? Math.max(show(2), spanOf(comp.series.map((p) => show(p.fatMassKg))), spanOf(comp.series.map((p) => show(p.leanMassKg)))) : 0;
 
   return (
     <div className="space-y-5">
@@ -99,7 +103,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
           <p className="py-6 text-sm text-ink-3">{tr(locale, '量过两次之后，这里会画出每个部位的变化。', 'Measure twice and each area gets its own line here.')}</p>
         ) : (
           <div className="mt-5 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {fields.slice(0, 4).map((f) => {
+            {fields.map((f) => {
               const pts = upTo.filter((m) => typeof m[f.id] === 'number');
               const first = pts[0][f.id] as number;
               const last = pts[pts.length - 1][f.id] as number;
@@ -120,7 +124,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
                     series={[{ id: f.id, label: tr(locale, f.zh, f.en), color: 'var(--ink)', kind: 'line', values: pts.map((p) => p[f.id] as number) }]}
                     format={(v) => `${v} cm`}
                     axisFormat={(v) => String(v)}
-                    pad={0.3}
+                    minSpan={cmSpan}
                   />
                   <p className="text-xs text-ink-3">
                     {tr(locale, `从 ${formatMonthDay(pts[0].date)} 起 ${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm`, `${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm since ${formatMonthDay(pts[0].date)}`)}
@@ -156,7 +160,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
                     series={[{ id: k.en, label: tr(locale, k.zh, k.en), color: 'var(--ink)', kind: 'line', values: k.v }]}
                     format={(v) => `${v.toFixed(1)} ${u}`}
                     axisFormat={(v) => v.toFixed(Number.isInteger(v) ? 0 : 1)}
-                    pad={0.1}
+                    minSpan={massSpan}
                   />
                 </div>
               ))}

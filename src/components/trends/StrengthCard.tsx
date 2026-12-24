@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { diffDaysIso, formatMonthDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
-import { liftLabel, liftUnit, shownWeight, strengthReport, type StrengthReport } from '@/lib/lifts';
+import { liftLabel, liftUnit, shownWeight, strengthReport, type LiftTrend, type StrengthReport } from '@/lib/lifts';
 import { formatWeight, type WeightUnit } from '@/lib/units';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -18,6 +18,11 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
   const plates = liftUnit(unit);
   const plateName = plates === 'lbs' ? tr(locale, '磅', 'lb') : tr(locale, '公斤', 'kg');
   const drawn = report.lifts.filter((l) => l.points.length >= 2).slice(0, 4);
+  // One scale for all of them, in proportion: at least a fifth of the lift from top to bottom
+  const share = Math.max(0.2, ...drawn.map((l) => {
+    const kg = l.points.map((p) => p.kg);
+    return (Math.max(...kg) - Math.min(...kg)) / l.nowKg;
+  }));
 
   return (
     <Card>
@@ -36,7 +41,7 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate text-sm text-ink-2">{liftLabel(l, locale)}</span>
                     <span className="shrink-0 text-ink">
-                      <strong className="text-[22px] font-bold leading-none">{shown[shown.length - 1]}</strong>
+                      <strong className="text-[22px] font-bold leading-none">{Math.round(shownWeight(l.nowKg, plates))}</strong>
                       <span className="ml-1 text-xs text-ink-3">{plateName}</span>
                     </span>
                   </div>
@@ -48,13 +53,9 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
                     series={[{ id: l.id, label: liftLabel(l, locale), color: 'var(--leaf)', kind: 'line', values: shown }]}
                     format={(v) => `${v} ${plateName}`}
                     axisFormat={(v) => String(v)}
-                    pad={0.3}
+                    minSpan={shownWeight(l.nowKg, plates) * share}
                   />
-                  <p className="text-xs text-ink-3">
-                    {l.changePct === null
-                      ? tr(locale, '隔满两周再比', 'Comparable after two weeks')
-                      : tr(locale, `从 ${formatMonthDay(l.points[0].date)} 起 ${signed(l.changePct)}`, `${signed(l.changePct)} since ${formatMonthDay(l.points[0].date)}`)}
-                  </p>
+                  <p className="text-xs text-ink-3">{compared(l, locale)}</p>
                 </div>
               );
             })}
@@ -70,6 +71,17 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
       )}
     </Card>
   );
+}
+
+/** What the figure is, and how it stands against the start of the chart */
+function compared({ changePct, points }: LiftTrend, locale: 'zh' | 'en'): string {
+  const since = formatMonthDay(points[0].date);
+  if (changePct === null) return tr(locale, '隔满两周再比', 'Comparable after two weeks');
+  if (changePct === 0) return tr(locale, `近两周最好，和 ${since} 前后一样`, `Two-week best, same as around ${since}`);
+  const pct = `${Math.abs(changePct).toFixed(1)}%`;
+  return changePct > 0
+    ? tr(locale, `近两周最好，比 ${since} 前后高 ${pct}`, `Two-week best, ${pct} above ${since}`)
+    : tr(locale, `近两周最好，比 ${since} 前后低 ${pct}`, `Two-week best, ${pct} below ${since}`);
 }
 
 const signed = (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;

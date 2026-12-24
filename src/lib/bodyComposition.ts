@@ -1,4 +1,5 @@
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { strengthReport } from '@/lib/lifts';
 import {
   calculateDailyTargetPlan,
   computeWeightTrendSeries,
@@ -225,10 +226,26 @@ export function analyzeBodyCompositionAndDeficit(params: {
       coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。蛋白质和力量训练保持住就行。`;
       coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${windowDays} days. Keep up the protein and the lifting.`;
     } else if (leanDeltaKg < -0.5) {
+      const lost = formatWeight(Math.abs(leanDeltaKg), weightUnit, 2);
+      const strength = strengthReport(exerciseLogs, weightLogs, referenceDateIso).verdict;
+      const liftedOn = new Set(
+        exerciseLogs
+          .filter((e) => (e.category === 'strength' || e.lifts?.length) && e.date >= cutoffIso && e.date <= referenceDateIso)
+          .map((e) => e.date),
+      );
       qualityTone = 'amber';
       qualityBadgeZh = '瘦体重也掉了一些';
-      coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
-      coachingInsightEn = `Lean mass is down about ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)} over ${windowDays} days. Get enough protein first and lift 2 to 3 times a week. Home body-fat scales are rough, so trust changes over a month or more.`;
+      if (strength === 'held' || strength === 'up') {
+        // Muscle cannot leave without the lifts noticing; a home scale reads water as lean mass
+        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}，不过你的力量没掉，多半是水分，或者体脂秤的误差。照现在这样练，蛋白质吃够就行。`;
+        coachingInsightEn = `Lean mass reads about ${lost} lower over ${windowDays} days, but your lifts held, so most of it is likely water or the scale itself. Keep training as you do and get enough protein.`;
+      } else if (liftedOn.size >= (windowDays / 7) * 2) {
+        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}。你练得够多了，先把蛋白质吃够、觉睡够，还掉就少减一点热量。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
+        coachingInsightEn = `Lean mass is down about ${lost} over ${windowDays} days. You train enough already, so look at protein and sleep first, then ease the deficit if it goes on. Home body-fat scales are rough, so trust changes over a month or more.`;
+      } else {
+        coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${lost}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
+        coachingInsightEn = `Lean mass is down about ${lost} over ${windowDays} days. Get enough protein first and lift 2 to 3 times a week. Home body-fat scales are rough, so trust changes over a month or more.`;
+      }
     } else {
       qualityTone = 'cyan';
       qualityBadgeZh = '变化不大';

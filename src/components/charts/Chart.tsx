@@ -30,6 +30,8 @@ interface Props {
   refLine?: { y: number; label: string };
   fromZero?: boolean;
   pad?: number;
+  /** The least the axis covers, so that a small change is not drawn as a cliff */
+  minSpan?: number;
   note?: (i: number) => string | null;
 }
 
@@ -51,7 +53,7 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 
 /** Lines, dots and bars on one shared axis, with a pointer and keyboard readout */
 export function Chart({
-  names, ticks, series, label, height = 240, format, axisFormat = format, band, refLine, fromZero = false, pad = 0, note,
+  names, ticks, series, label, height = 240, format, axisFormat = format, band, refLine, fromZero = false, pad = 0, minSpan = 0, note,
 }: Props) {
   const [ref, W] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -63,8 +65,9 @@ export function Chart({
   ].filter((v): v is number => v !== null && Number.isFinite(v));
   const dataLo = all.length ? Math.min(...all) : 0;
   const dataHi = all.length ? Math.max(...all) : 1;
-  const lo0 = fromZero ? 0 : dataLo - pad;
-  const hi0 = Math.max(dataHi + pad, refLine && (fromZero || refLine.y <= dataHi + (dataHi - dataLo)) ? refLine.y : -Infinity);
+  const room = Math.max(pad, (minSpan - (dataHi - dataLo)) / 2);
+  const lo0 = fromZero ? 0 : dataLo - room;
+  const hi0 = Math.max(dataHi + room, refLine && (fromZero || refLine.y <= dataHi + (dataHi - dataLo)) ? refLine.y : -Infinity);
   const yt = niceTicks(lo0, hi0);
   const lo = yt[0];
   const hi = yt[yt.length - 1];
