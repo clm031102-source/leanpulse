@@ -17,7 +17,7 @@ const ROWS: Row[] = [
   ['bench-press', '卧推', 'Bench Press', '胸', '杠铃卧推,平板卧推,平卧推,史密斯卧推,bench,bp,barbell bench'],
   ['incline-bench-press', '上斜卧推', 'Incline Bench Press', '胸', '上斜杠铃卧推,史密斯上斜卧推,incline bench,incline press'],
   ['db-bench-press', '哑铃卧推', 'Dumbbell Bench Press', '胸', '平板哑铃卧推,db bench,dumbbell bench,dumbbell press,db press'],
-  ['incline-db-press', '上斜哑铃卧推', 'Incline Dumbbell Press', '胸', '上斜哑铃,哑铃上斜卧推,上斜哑铃推胸,incline db press,incline dumbbell bench'],
+  ['incline-db-press', '上斜哑铃卧推', 'Incline Dumbbell Press', '胸', '上斜哑铃,哑铃上斜卧推,上斜哑铃推胸,上斜哑铃推举,哑铃上斜推举,incline db press,incline dumbbell bench'],
   ['chest-press', '坐姿推胸', 'Chest Press Machine', '胸', '器械推胸,推胸机,推胸,悍马推胸,machine press,chest press'],
   ['chest-fly', '夹胸', 'Chest Fly', '胸', '飞鸟,哑铃飞鸟,绳索夹胸,龙门架夹胸,蝴蝶机夹胸,蝴蝶机,cable fly,pec deck,fly,flys,flyes'],
   ['dip', '双杠臂屈伸', 'Dip', '胸', '双杠,臂屈伸,负重双杠,负重臂屈伸,dips,weighted dips', { body: 1 }],

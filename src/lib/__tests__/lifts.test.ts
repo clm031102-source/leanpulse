@@ -101,6 +101,35 @@ const session = (date: string, lifts: LiftEntry[], over: Partial<ExerciseLogEntr
 });
 const sets = (kg: number, reps: number, n = 3) => Array.from({ length: n }, () => ({ kg, reps }));
 
+describe('sets and reps said in the usual English order', () => {
+  it.each([
+    ['squat 2 sets of 5', 'squat 0x5 0x5'],
+    ['squat 3 sets of 10 reps', 'squat 0x10 0x10 0x10'],
+    ['bench 3 sets of 8 at 60kg', 'bench-press 60x8 60x8 60x8'],
+    ['bench press 60kg 3 sets of 8', 'bench-press 60x8 60x8 60x8'],
+    ['bench 60 kg, three sets of ten', 'bench-press 60x10 60x10 60x10'],
+    ['pull ups 4 sets of 10', 'pull-up 0x10 0x10 0x10 0x10'],
+    ['leg press 200kg 4 sets of 12', 'leg-press 200x12 200x12 200x12 200x12'],
+    ['overhead press 40kg 3 sets of 8-10', 'overhead-press 40x9 40x9 40x9'],
+    ['squat 80kg 3 sets x 5', 'squat 80x5 80x5 80x5'],
+    ['deadlift 120kg 5 sets 5', 'deadlift 120x5 120x5 120x5 120x5 120x5'],
+  ])('%s', (text, want) => expect(show(text)).toEqual([want]));
+
+  it.each([
+    ['卧推60kg 3组10', 'bench-press 60x10 60x10 60x10'],
+    ['卧推60kg 3组x10', 'bench-press 60x10 60x10 60x10'],
+    ['卧推60kg 3组 10 8 6', 'bench-press 60x10 60x8 60x6'],
+    ['卧推60kg 3组8-12', 'bench-press 60x10 60x10 60x10'],
+    ['卧推 3组 60', 'bench-press 60x8 60x8 60x8'],
+  ])('%s', (text, want) => expect(show(text)).toEqual([want]));
+
+  it('leaves the weight to last time instead of taking the reps for it', () => {
+    expect(readLifts('squat 2 sets of 5', 'kg').missing.get('squat')).toEqual({ kg: true });
+    expect(readLifts('squat 2 sets of 5, a banana', 'kg').rest.replace(/[\s,]+/g, ' ').trim()).toBe('a banana');
+    expect(readLifts('overhead press 40kg 3 sets of 8-10, a banana', 'kg').rest.replace(/[\s,]+/g, ' ').trim()).toBe('a banana');
+  });
+});
+
 describe('a session', () => {
   it('adds sets to a lift already done that day instead of listing it twice', () => {
     const merged = mergeLifts([{ id: 'squat', sets: sets(80, 5, 2) }], [{ id: 'squat', sets: sets(90, 3, 1) }, { id: 'bench-press', sets: sets(60, 8) }]);

@@ -40,19 +40,27 @@ type Token =
   | { kind: 'bare'; n: number };
 
 const WEIGHT = 'kg|公斤|千克|kilos?|lbs?|pounds?|磅|斤';
+const EN_COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const COUNT = `(?:${NUMBER}|(?:${EN_COUNT.join('|')})(?![a-z]))`;
+const RANGE = '\\d+(?:\\.\\d+)?(?:\\s*[-~到至]\\s*\\d+)?';
+const readCount = (text: string): number => {
+  const word = EN_COUNT.indexOf(text);
+  return word < 0 ? (parseChineseNumber(text) ?? 0) : word + 1;
+};
 const TOKEN = new RegExp(
   [
     `(?<a>\\d+(?:\\.\\d+)?)\\s*(?<au>${WEIGHT})?\\s*x\\s*(?<b>\\d+)(?!\\d|\\.\\d)(?:\\s*x\\s*(?<c>\\d+(?:\\.\\d+)?)\\s*(?<cu>${WEIGHT})?)?`,
     `(?<w>${NUMBER})\\s*(?<wu>${WEIGHT})(?![a-z])`,
-    `(?<s>${NUMBER})\\s*(?:组|sets?(?![a-z]))`,
-    `(?<r>${NUMBER})\\s*(?:个|次|下|秒钟?|reps?(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
+    `(?<so>${COUNT})\\s*sets?\\s*of\\s*(?<ro>${RANGE}|${COUNT})(?:\\s*reps?(?![a-z]))?`,
+    `(?<s>${COUNT})\\s*(?:组|sets?(?![a-z]))`,
+    `(?<r>${COUNT})\\s*(?:个|次|下|秒钟?|reps?(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
     `(?<m>${NUMBER})\\s*(?:分钟|min(?:utes?)?(?![a-z]))`,
-    '(?<n>\\d+(?:\\.\\d+)?)(?![\\d.]|\\s*[a-z一-龥%])',
+    `(?<n>${RANGE})(?![\\d.]|\\s*[a-z一-龥%])`,
     '(?<last>\\d+)$',
   ].join('|'),
   'y',
 );
-const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|每边|单边|单只|单手|每只|各|做了|练了|的|用|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
+const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|每边|单边|单只|单手|每只|各|做了|练了|的|用|x(?=\s*\d)|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
 
 const kilos = (n: number, unit: string | undefined, fallback: LiftUnit) => {
   if (!unit) return fallback === 'lbs' ? n * LB : n;
@@ -77,13 +85,14 @@ function readTokens(text: string, from: number, unit: LiftUnit, timed: boolean):
       const kg = g.au ? kilos(parts[0], g.au, unit) : g.cu ? kilos(parts[2], g.cu, unit) : undefined;
       tokens.push({ kind: 'cross', parts, kg });
     } else if (g.w) tokens.push({ kind: 'weight', kg: kilos(parseChineseNumber(g.w) ?? 0, g.wu, unit) });
-    else if (g.s) tokens.push({ kind: 'sets', n: parseChineseNumber(g.s) ?? 0 });
-    else if (g.r) tokens.push({ kind: 'reps', n: parseChineseNumber(g.r) ?? 0 });
+    else if (g.so) tokens.push({ kind: 'sets', n: readCount(g.so) }, { kind: 'reps', n: readCount(g.ro) });
+    else if (g.s) tokens.push({ kind: 'sets', n: readCount(g.s) });
+    else if (g.r) tokens.push({ kind: 'reps', n: readCount(g.r) });
     else if (g.m) {
       // Minutes belong to a hold; for anything else they time the whole session
       if (!timed) break;
       tokens.push({ kind: 'reps', n: (parseChineseNumber(g.m) ?? 0) * 60 });
-    } else tokens.push({ kind: 'bare', n: Number(g.n ?? g.last) });
+    } else tokens.push({ kind: 'bare', n: readCount(g.n ?? g.last) });
     at = TOKEN.lastIndex;
     end = at;
   }
@@ -96,11 +105,32 @@ export interface LiftGaps {
   reps?: boolean;
 }
 
+/** In "3组10" the bare number is the reps; in "3组 10 8 6" and "三组，8个，6个，5个" there is one for each set */
+function nameBareReps(tokens: Token[], most: number): Token[] {
+  const out: Token[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    out.push(t);
+    if (t.kind !== 'sets') continue;
+    let run = 0;
+    while (/^(?:bare|reps)$/.test(tokens[i + 1 + run]?.kind ?? '')) run += 1;
+    const next = tokens[i + 1];
+    if (run > 1 && run === t.n) out.pop();
+    else if (next?.kind === 'bare' && next.n >= 1 && next.n <= most) {
+      out.push({ kind: 'reps', n: next.n });
+      i += 1;
+    }
+  }
+  return out;
+}
+
 /** Turn "60kg, 5 sets, 8 reps" in any order into sets */
-function toSets(tokens: Token[], unit: LiftUnit, lift?: Lift): { sets: LiftSet[]; missing: LiftGaps } {
+function toSets(said: Token[], unit: LiftUnit, lift?: Lift): { sets: LiftSet[]; missing: LiftGaps } {
   const usesBody = Boolean(lift && (lift.body || lift.timed || lift.group === '核心'));
+  const saysWeight = said.some((t) => t.kind === 'weight' || (t.kind === 'cross' && t.kg !== undefined));
+  // Without a weight, "3组 60" is more likely sixty kilos than sixty reps
+  const tokens = nameBareReps(said, usesBody ? 300 : saysWeight ? 50 : 20);
   const crosses = tokens.filter((t) => t.kind === 'cross');
-  const saysWeight = tokens.some((t) => t.kind === 'weight' || (t.kind === 'cross' && t.kg !== undefined));
   const out: { kg?: number; reps: number }[] = [];
   let kg: number | undefined;
   let sets: number | undefined;

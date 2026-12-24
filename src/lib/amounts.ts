@@ -83,7 +83,7 @@ const PATTERN = new RegExp(
     `(?<part>大半|小半|多半)(?<partUnit>${COUNT})`,
     `(?<cn>${NUMBER})\\s*(?:来|多)?(?<size>${SIZE})?(?<count>${COUNT})(?<half>半(?![熟糖]))?`,
     `(?<only>超大|特大|大|中|小)(?<onlyUnit>杯|份|碗|盘|包|盒|瓶|桶|把|袋)`,
-    `(?<pair>[俩仨])(?=[^个])`,
+    `(?<pair>[俩仨])(?!个)`,
     `(?<![a-z])(?<en>${DEC}\\s+\\d/\\d|${DEC}\\s*/\\s*${DEC}|${DEC}|${EN_WORDS}(?![a-z]))(?:\\s+of(?=\\s))?\\s*(?<enSize>large|big|medium|small)?\\s*(?<enUnit>${EN_UNITS})(?![a-z])(?:\\s+of\\b)?`,
     `(?<![a-z])(?<loose>${EN_UNITS})\\s+of\\b`,
     `(?<![a-z])(?<cafe>tall|grande|venti)(?![a-z])`,

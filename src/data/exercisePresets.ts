@@ -38,6 +38,15 @@ export const EXERCISE_PRESETS: ExercisePreset[] = [
     tip: '膝盖压力小，适合大体重减脂人群',
   },
   {
+    id: 'elliptical',
+    name: '有氧 / 椭圆机',
+    enName: 'Cardio / Elliptical',
+    category: 'cardio',
+    met: 5.0,
+    defaultMinutes: 30,
+    tip: '落地没有冲击，膝盖不舒服时也能练',
+  },
+  {
     id: 'swimming',
     name: '蛙泳 / 自由泳',
     enName: 'Swimming',

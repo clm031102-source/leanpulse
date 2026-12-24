@@ -51,7 +51,7 @@ const HEAD_FILLER = [
   '奖励自己', '没忍住', '忍不住', '嘴馋', '放纵餐', '欺骗餐', '欺骗日', '起床后', '起床', '回来', '回家', '到家', '睡前', '饭后', '饭前', '餐后', '餐前', '空腹', '顺便', '之后', '以后', '过后', '路上', '期间',
   '今天', '刚刚', '刚才', '后来', '然后', '接着', '最后', '大概', '差不多', '大约', '可能', '应该', '好像', '另外', '一共', '总共', '一起', '我们', '自己', '以及', '还有', '外加', '加上', '记录', '记一下', '记下', '补记',
   '在家里', '在家', '在公司', '在食堂', '在外面', '炒了', '做了', '煮了', '蒸了', '煎了', '烤了', '炖了', '拌了', '弄了', '热了', '叫了', '订了', '拿了', '泡了', '冲了', '煮的', '做的', '吃了', '喝了', '来了', '点了', '买了', '啃了', '嗑了', '炫了', '干了', '造了', '整了', '嗦了', '尝了', '用了', '加了', '配了', '吃的是', '喝的是', '菜是', '主食是', '配菜是', '饮料是', '还是', '就是', '只有', '只是', '吃的', '喝的', '吃', '喝', '来', '点', '买', '啃', '炫', '嗦', '配', '加', '和', '跟', '又', '还', '再', '就', '只', '才', '都', '也', '先', '约', '刚', '我', '有', '是', '的', '了',
-  'i had', 'i ate', 'i drank', 'i', 'had', 'ate', 'drank', 'drink', 'eat', 'in', 'at', 'to', 'on', 'it was', 'then', 'plus', 'also', 'just', 'about', 'some', 'my', 'the', 'and', 'with', 'of', 'for', 'a', 'an',
+  'i had', 'i ate', 'i drank', 'snacked on', 'was', 'i', 'had', 'ate', 'drank', 'drink', 'eat', 'in', 'at', 'to', 'on', 'it was', 'then', 'plus', 'also', 'just', 'about', 'some', 'my', 'the', 'and', 'with', 'of', 'for', 'a', 'an',
 ].sort((a, b) => b.length - a.length);
 /** Where they ate, with nothing about what */
 const PLACE_ONLY =
@@ -224,6 +224,9 @@ export function readFoods(raw: string, catalog: FoodItem[], words?: Map<string, 
   const taught = words?.get(clean(raw)) ?? words?.get(wanted);
   if (taught) return [{ food: taught, exact: true, said: wanted }];
 
+  // With no dish in front, a rice bowl is a boxed meal
+  if (/^盖(?:浇|码)?饭$/.test(wanted)) return [{ food: index.exact.get('盒饭')!, exact: false, said: wanted }].filter((x) => x.food);
+
   const { name, sugar } = drinkNotes(raw);
   if (!name) return [];
   const set = /^(.+?)(?:套餐|\s*(?:combo|meal))$/.exec(stripFiller(name));
@@ -332,7 +335,9 @@ function drinkNotes(raw: string): { name: string; sugar: Sugar | null } {
       name = next;
     }
   }
-  return { name: name.replace(ICE, ' ').replace(/\s+/g, ' ').trim(), sugar };
+  name = name.replace(ICE, ' ').replace(/\s+/g, ' ').trim();
+  // "一杯奶茶，无糖的"
+  return { name: sugar ? name.replace(/^的$/, '') : name, sugar };
 }
 
 function withSugar(food: FoodItem, sugar: Sugar, name: string, index: NameIndex): FoodItem | null {

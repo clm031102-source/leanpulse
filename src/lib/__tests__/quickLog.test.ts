@@ -58,6 +58,21 @@ describe('quick log sentence parser', () => {
     ]);
   });
 
+  it('puts body fat said after a comma with the weight, and does not drop it when there is none', () => {
+    expect(parse('体重 75.5，体脂 21')).toMatchObject([{ kind: 'weight', kg: 75.5, bodyFatPct: 21 }]);
+    expect(parse('体脂 21')).toMatchObject([{ kind: 'unknown' }]);
+  });
+
+  it('shows an amount it has no home for instead of dropping it', () => {
+    expect(parse('两个鸡蛋，一杯')).toMatchObject([{ kind: 'food' }, { kind: 'unknown', raw: '一杯' }]);
+  });
+
+  it('does not take a nap for the night, which it would replace', () => {
+    expect(parse('午睡半小时').filter((i) => i.kind === 'sleep')).toEqual([]);
+    expect(parse('昨晚睡了7小时，中午小睡20分钟')).toMatchObject([{ kind: 'sleep', hours: 7 }]);
+    expect(parse('took a 20 min nap').filter((i) => i.kind !== 'unknown')).toEqual([]);
+  });
+
   it('uses the chosen unit when a weight has none', () => {
     const [w] = parseQuickLog('体重152', { ...at(480), weightUnit: 'jin' });
     expect(w).toMatchObject({ kind: 'weight', kg: 76 });
