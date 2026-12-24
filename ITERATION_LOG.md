@@ -251,6 +251,15 @@
 - On 95 sentences kept aside and never tuned against, 93 are read right and 2 wrong. 3.0 read 20 right and logged 10 wrong.
 - The time box shows, and keeps, the time a meal is saved at.
 
+**One story on every page**
+- Days within target, the change over 30 days, the goal date and the habit ticks are the same wherever they are shown.
+- The verdict and the proposed target speak about the same number. It used to say "no need to change what you eat" beside a button to change it. A change under 100 kcal is noise and is no longer proposed.
+- A burn no higher than lying still means food was not logged. The app says so, instead of asking for less and less.
+- People who hold their weight, or gain on purpose, are no longer told that it has stalled.
+- On the third day habits are measured from the first day, not against 30. After a break there is a welcome back and the date of the last weigh-in, not last month's news.
+- Dinners that were not logged are not calories saved.
+- Small charts side by side share a scale, so a small dip is not drawn as a cliff.
+
 **New**
 - Strength sets by sentence or by form, one session a day, and a card that tells whether strength holds while the weight comes down.
 - Any past entry can be edited as a whole, with undo.
@@ -269,4 +278,4 @@
 - A 3.0 page that is open while 3.1 goes live may need one refresh.
 - Opens on iPhones before iOS 16.4 as well: no regular-expression lookbehind in the source, and a test keeps it that way.
 
-**Tests**: 943, up from 258. All of them pass in Beijing, UTC and Pacific time.
+**Tests**: 988, up from 258. All of them pass in Beijing, UTC and Pacific time.

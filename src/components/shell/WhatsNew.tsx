@@ -29,7 +29,7 @@ export function WhatsNewNotice() {
         <p className="min-w-0 flex-1 basis-64 text-balance">
           {tr(
             locale,
-            `更新到 ${NEWS_VERSION} 了。能记组数和重量，话也可以说得更随便。`,
+            `更新到 ${NEWS_VERSION} 了，能记力量了，话也能随便说。`,
             `Updated to ${NEWS_VERSION}. Log sets and weights, and say things your own way.`,
           )}
         </p>

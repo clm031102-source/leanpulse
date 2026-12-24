@@ -144,6 +144,7 @@ export function Report({
               format={(v) => `${v.toFixed(1)} ${weightUnitLabel(unit)}`}
               axisFormat={(v) => v.toFixed(Number.isInteger(v) ? 0 : 1)}
               pad={0.2}
+              minSpan={show(2)}
             />
           </div>
         )}

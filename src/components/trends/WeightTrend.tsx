@@ -120,6 +120,7 @@ export function WeightTrend({
               format={(v) => `${v.toFixed(1)} ${u}`}
               axisFormat={(v) => v.toFixed(Number.isInteger(v) ? 0 : 1)}
               pad={0.2}
+              minSpan={show(2)}
             />
           )}
         </div>
