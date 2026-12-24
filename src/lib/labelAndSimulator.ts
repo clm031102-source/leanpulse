@@ -140,6 +140,8 @@ export interface WhatIfSimulationResult {
   safetyNoteEn: string | null;
 }
 
+const MAX_DAYS_AHEAD = 730;
+
 /**
  * Projects dual weight-loss curves (Baseline vs What-If) up to 20 weeks.
  */
@@ -154,8 +156,9 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
     refeedDaysPerMonth,
   } = input;
 
-  const baseRate = baselineWeeklyRateKg < -0.05 ? baselineWeeklyRateKg : -0.35;
-  const baseDailyDeficit = Math.abs((baseRate * KCAL_PER_KG) / 7);
+  // Where the weight is really going now, up included
+  const baseRate = baselineWeeklyRateKg;
+  const baseDailyDeficit = -(baseRate * KCAL_PER_KG) / 7;
 
   // Realistic NEAT expenditure: ~40 kcal per 1,000 steps at 70 kg, scaled by weight
   const extraDailyBurnKcal = Math.round(extraDailySteps * 0.04 * (currentWeightKg / 70));
@@ -163,27 +166,27 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
 
   // Social / refeed days bring that day's deficit to ~0 (maintenance)
   const effectiveDeficitDaysRatio = Math.max(0.5, (30 - Math.max(0, Math.min(8, refeedDaysPerMonth))) / 30);
-  const effectiveDailyDeficit = Math.max(0, rawDailyDeficit * effectiveDeficitDaysRatio);
+  const effectiveDailyDeficit = rawDailyDeficit > 0 ? rawDailyDeficit * effectiveDeficitDaysRatio : rawDailyDeficit;
 
   const simulatedWeeklyRateKg = Number((-((effectiveDailyDeficit * 7) / KCAL_PER_KG)).toFixed(2));
   const netDailyDeficitChangeKcal = Math.round(effectiveDailyDeficit - baseDailyDeficit);
 
   const remainingKg = Math.max(0, currentWeightKg - targetWeightKg);
-  const baselineWeeks =
-    remainingKg <= 0.1 ? 0 : Math.min(104, Number((remainingKg / Math.abs(baseRate)).toFixed(1)));
-  const simulatedWeeks =
-    remainingKg <= 0.1
-      ? 0
-      : Math.abs(simulatedWeeklyRateKg) >= 0.05
-        ? Math.min(104, Number((remainingKg / Math.abs(simulatedWeeklyRateKg)).toFixed(1)))
-        : null;
-
-  const baselineEta = baselineWeeks !== null ? addDaysIso(startDateIso, Math.round(baselineWeeks * 7)) : null;
-  const simulatedEta = simulatedWeeks !== null ? addDaysIso(startDateIso, Math.round(simulatedWeeks * 7)) : null;
-  const daysSaved =
-    baselineWeeks !== null && simulatedWeeks !== null
-      ? Math.round((baselineWeeks - simulatedWeeks) * 7)
-      : 0;
+  /** No date for a weight that is not coming down, nor for one further off than anyone can plan */
+  const daysTo = (rate: number): number | null => {
+    if (remainingKg <= 0.1) return 0;
+    if (rate > -0.05) return null;
+    const days = Math.round((remainingKg / -rate) * 7);
+    return days <= MAX_DAYS_AHEAD ? days : null;
+  };
+  const baselineDays = daysTo(baseRate);
+  const simulatedDays = daysTo(simulatedWeeklyRateKg);
+  const weeks = (days: number | null) => (days === null ? null : Number((days / 7).toFixed(1)));
+  const baselineWeeks = weeks(baselineDays);
+  const simulatedWeeks = weeks(simulatedDays);
+  const baselineEta = baselineDays === null ? null : addDaysIso(startDateIso, baselineDays);
+  const simulatedEta = simulatedDays === null ? null : addDaysIso(startDateIso, simulatedDays);
+  const daysSaved = baselineDays !== null && simulatedDays !== null ? baselineDays - simulatedDays : 0;
 
   const horizonWeeks = Math.max(
     8,

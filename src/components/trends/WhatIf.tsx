@@ -31,6 +31,14 @@ export function WhatIf({
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
   const u = weightUnitLabel(unit);
 
+  if (targetKg > weightKg + 0.1) {
+    return (
+      <Card>
+        <p className="font-display text-[28px] leading-tight text-ink">{tr(locale, '你在增重', 'You are gaining')}</p>
+        <p className="mt-2 text-sm text-ink-2">{tr(locale, '这一页算的是怎么减得更快，现在先用不上。', 'This page works out how to lose faster, so there is nothing for it to do now.')}</p>
+      </Card>
+    );
+  }
   if (weightKg <= targetKg + 0.1) {
     return (
       <Card>
@@ -58,21 +66,27 @@ export function WhatIf({
   return (
     <Card>
       <p className="font-display text-[28px] leading-tight text-ink">
-        {sim.simulatedEta
-          ? sim.daysSaved > 0
-            ? tr(locale, `这样能早 ${sim.daysSaved} 天到目标`, `${sim.daysSaved} days sooner`)
-            : sim.daysSaved < 0
-              ? tr(locale, `这样会晚 ${-sim.daysSaved} 天，但更轻松`, `${-sim.daysSaved} days later, and easier`)
-              : tr(locale, '和现在一样快', 'Same pace as now')
-          : tr(locale, '这样到不了目标', 'This would not get there')}
+        {!sim.simulatedEta
+          ? tr(locale, '这样到不了目标', 'This would not get there')
+          : !sim.baselineEta
+            ? tr(locale, '这样走，能到目标', 'This would get you there')
+            : sim.daysSaved > 0
+              ? tr(locale, `这样能早 ${sim.daysSaved} 天到目标`, `${sim.daysSaved} days sooner`)
+              : sim.daysSaved < 0
+                ? tr(locale, `这样会晚 ${-sim.daysSaved} 天，但更轻松`, `${-sim.daysSaved} days later, and easier`)
+                : tr(locale, '和现在一样快', 'Same pace as now')}
       </p>
       <p className="mt-1.5 text-sm text-ink-2">
-        {sim.simulatedEta &&
-          tr(
-            locale,
-            `${sim.simulatedEta} 到 ${formatWeight(targetKg, unit, 1)}，每周约 ${formatWeight(Math.abs(sim.simulatedWeeklyRateKg), unit, 2)}。照现在是 ${sim.baselineEta}。`,
-            `${formatWeight(targetKg, unit, 1)} by ${sim.simulatedEta}, about ${formatWeight(Math.abs(sim.simulatedWeeklyRateKg), unit, 2)} a week. As things stand: ${sim.baselineEta}.`,
-          )}
+        {sim.simulatedEta && tr(
+          locale,
+          `${sim.simulatedEta} 到 ${formatWeight(targetKg, unit, 1)}，每周约 ${formatWeight(Math.abs(sim.simulatedWeeklyRateKg), unit, 2)}。`,
+          `${formatWeight(targetKg, unit, 1)} by ${sim.simulatedEta}, about ${formatWeight(Math.abs(sim.simulatedWeeklyRateKg), unit, 2)} a week. `,
+        )}
+        {sim.baselineEta
+          ? tr(locale, `照现在是 ${sim.baselineEta}。`, `As things stand: ${sim.baselineEta}.`)
+          : weeklyRateKg > -0.05
+            ? tr(locale, '照现在的样子，体重不会往下走。', 'As things stand, the weight is not coming down.')
+            : tr(locale, '照现在的速度，要两年以上。', 'At the present pace it takes more than two years.')}
       </p>
       <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-4">

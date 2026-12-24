@@ -134,8 +134,8 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
                 ? tr(locale, '目标到了。接下来试试保持住。', 'You reached your goal. Next: hold it.')
                 : tr(
                     locale,
-                    `下一站 ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}，还有 ${formatWeight(plan.kgToNextMilestone, unit, 1)}${goalText ? `。照这个速度，${goalText}到目标` : ''}`,
-                    `Next stop ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}, ${formatWeight(plan.kgToNextMilestone, unit, 1)} away${goalText ? `. Goal around ${goalText}` : ''}`,
+                    `下一站 ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}，还有 ${formatWeight(plan.kgToNextMilestone, unit, 1)}${goalText ? `。${adaptive.goalDateByPlan ? '按计划的速度' : '照这个速度'}，${goalText}到目标` : ''}`,
+                    `Next stop ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}, ${formatWeight(plan.kgToNextMilestone, unit, 1)} away${goalText ? `. Goal around ${goalText}${adaptive.goalDateByPlan ? ' if you keep to the plan' : ''}` : ''}`,
                   )}
             </p>
             <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(1)}>

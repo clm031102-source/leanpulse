@@ -60,4 +60,12 @@ describe('one app, one story', () => {
     render(<TodayView />);
     expect(text()).toMatch(/这周到现在多吃235千卡/);
   });
+
+  it('a date worked out from the plan is not called the present pace', () => {
+    render(<TodayView />);
+    expect(text()).toContain('照这个速度，2027 年 3 月中旬到目标');
+    act(() => useHealthStore.setState((x) => ({ weightLogs: x.weightLogs.map((w) => (w.date > '2026-11-20' ? { ...w, weightKg: 77 } : w)) })));
+    expect(text()).not.toContain('照这个速度');
+    expect(text()).toMatch(/按计划的速度，2027 年 \d 月.旬到目标/);
+  });
 });

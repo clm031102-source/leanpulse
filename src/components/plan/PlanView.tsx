@@ -241,7 +241,7 @@ function GoalSection() {
               [tr(locale, '蛋白质', 'Protein'), `${plan.proteinG} g`],
               [tr(locale, '碳水', 'Carbs'), `${plan.carbsG} g`],
               [tr(locale, '脂肪', 'Fat'), `${plan.fatG} g`],
-              ...(adaptive.projectedGoalDate ? [[tr(locale, '大概到目标的日子', 'Goal reached around'), adaptive.projectedGoalDate]] : []),
+              ...(adaptive.projectedGoalDate ? [[adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal reached, to plan') : tr(locale, '大概到目标的日子', 'Goal reached around'), adaptive.projectedGoalDate]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 py-2">
                 <dt className="text-ink-2">{k}</dt>

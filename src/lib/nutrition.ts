@@ -312,6 +312,8 @@ export interface AdaptiveTdeeReport {
   formulaTdee: number;
   avgIntake21d: number | null;
   projectedGoalDate: string | null;
+  /** The date assumes the planned pace, because the present one is unknown or does not lead there */
+  goalDateByPlan: boolean;
   weeksToGoal: number | null;
   weightSeries: DailyWeightPoint[];
   /** Set when the figure is below what the body burns at rest, so it cannot be right */
@@ -429,22 +431,23 @@ export function computeAdaptiveTdee(
   // Goal projection based on observed weekly rate (fallback to planned rate if losing slowly/calibrating)
   let projectedGoalDate: string | null = null;
   let weeksToGoal: number | null = null;
+  let goalDateByPlan = true;
   if (latestPoint) {
     const remainingKg = profile.targetWeightKg - latestPoint.trendKg;
-    const effectiveRate =
-      currentWindow.weeklyRateKg !== null &&
-      ((remainingKg < 0 && currentWindow.weeklyRateKg < -0.05) ||
-        (remainingKg > 0 && currentWindow.weeklyRateKg > 0.05))
-        ? currentWindow.weeklyRateKg
-        : profile.weeklyRateKg;
+    const measured = currentWindow.weeklyRateKg;
+    goalDateByPlan = measured === null || !((remainingKg < 0 && measured < -0.05) || (remainingKg > 0 && measured > 0.05));
+    const effectiveRate = goalDateByPlan ? profile.weeklyRateKg : measured!;
 
     if (Math.abs(remainingKg) <= 0.2) {
       weeksToGoal = 0;
       projectedGoalDate = referenceDateIso;
     } else if ((remainingKg < 0 && effectiveRate < 0) || (remainingKg > 0 && effectiveRate > 0)) {
-      const weeks = Math.min(104, Math.abs(remainingKg / effectiveRate));
-      weeksToGoal = Number(weeks.toFixed(1));
-      projectedGoalDate = addDaysIso(referenceDateIso, Math.round(weeks * 7));
+      const weeks = Math.abs(remainingKg / effectiveRate);
+      // Nobody can say what happens in more than two years
+      if (weeks <= 104.3) {
+        weeksToGoal = Number(weeks.toFixed(1));
+        projectedGoalDate = addDaysIso(referenceDateIso, Math.round(weeks * 7));
+      }
     }
   }
 
@@ -489,6 +492,7 @@ export function computeAdaptiveTdee(
     formulaTdee,
     avgIntake21d: currentWindow.avgIntake,
     projectedGoalDate,
+    goalDateByPlan,
     weeksToGoal,
     weightSeries,
     tooLow,

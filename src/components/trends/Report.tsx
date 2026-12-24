@@ -78,7 +78,7 @@ export function Report({
         [tr(locale, '30 天变化', '30-day change'), points.length > 1 ? formatWeightDelta(trendDeltaOverDays(series, date, 30), unit, 1) : tr(locale, '数据不够', 'Not enough data')],
         [tr(locale, '从开始到现在', 'Since the start'), formatWeightDelta(weightKg - profile.startWeightKg, unit, 1)],
         [tr(locale, '目标', 'Goal'), formatWeight(profile.targetWeightKg, unit, 1)],
-        [tr(locale, '大概到目标的日子', 'Likely goal date'), adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet')],
+        [adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal date to plan') : tr(locale, '大概到目标的日子', 'Likely goal date'), adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet')],
       ],
     },
     {
