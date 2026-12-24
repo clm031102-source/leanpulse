@@ -86,17 +86,17 @@ const CONTAINER = /^[瓶罐听盒袋包杯桶支壶]$/;
 export function portionOf(food: FoodItem, amounts: Amount[], usual?: number): { grams: number; label: string; from: QuickFood['portion'] } {
   const weight = amounts.filter((a) => a.unit === 'g' || a.unit === 'ml').at(-1);
   const count = amounts.filter((a) => a !== weight).at(-1);
-  const done = (grams: number, label: string | null, from: QuickFood['portion']) => {
+  const done = (grams: number, label: string | null, from: QuickFood['portion'], unit = 'g') => {
     // Capsules weigh about a gram; everything else rounds to whole grams
     const g = grams < 5 ? Math.round(grams * 10) / 10 : Math.round(grams);
     const safe = Math.max(0.1, Math.min(5000, g));
-    return { grams: safe, label: label === null ? `${safe}g` : `${label} (${safe}g)`, from };
+    return { grams: safe, label: label === null ? `${safe}${unit}` : `${label} (${safe}${unit})`, from };
   };
   if (weight) {
     // "两瓶500ml的可乐" is a litre, "两个鸡蛋120克" is 120 g
     const times = count && (weight.each || count.times || (CONTAINER.test(count.unit) && weight.n <= 1500)) ? count.n : 1;
     const grams = weight.n * times;
-    return done(grams, times > 1 ? `${show(count!.n)}${count!.unit}` : null, 'said');
+    return done(grams, times > 1 ? `${show(count!.n)}${count!.unit}` : null, 'said', weight.unit);
   }
   if (count) {
     // "鸡胸200" with no unit is a weight; "鸡蛋 2" is a count
@@ -351,9 +351,9 @@ const RAW_MEAT = 0.87;
 const COMPANY = '(?:男朋友|女朋友|朋友|同事|家人|对象|老公|老婆|室友|同学|闺蜜|孩子|客户|领导|老板|亲戚|爸妈|父母|妈妈|爸爸|兄弟)';
 
 /** Things people type that are not a record of anything */
-const CHATTER = /请客|^(?:什么|啥|多少|体重|体脂率?|步数|[腰臀胸臂]围|大?腿围?|睡眠|运动|weight|steps|sleep)$|^休息(?:日|了|一天)?$|^(?:高|低|无|断)?碳水?(?:日|饮食)?$|血糖|状态|体重(?:降|掉|涨|升|没变|不变|稳)|心情|好累|好饿|好困|太饿|太困|不舒服|减肥|加油|醒了?|上床|下班|上班|开会|出差|生理期|姨妈|便秘|失眠|没胃口|断食|禁食|\bfast(?:ed|ing)\b|\btoo much\b|\bstuffed\b/i;
-const DID_NOT = /(?:没有?|不|未|忘(?:了|记)?)(?:怎么|想|打算|来得及|去|再|好好)?(?:吃|喝|练|健身|运动|训练|锻炼|跑|动)|(?:想|馋)(?:吃|喝)|差点(?:儿|就)?(?:吃|喝)|拒绝|戒[了掉]|(?:^|[^没能])忍住|\b(?:skipped|no) (?:breakfast|lunch|dinner)\b|\bdidn'?t (?:eat|have|drink)\b/i;
-const DID = /(?:吃|喝|来|点|炫|啃|练|跑|走|骑|游)了/;
+const CHATTER = /请客|^(?:什么|啥|多少|体重|体脂率?|步数|[腰臀胸臂]围|大?腿围?|睡眠|运动|weight|steps|sleep)$|^休息(?:日|了|一天)?$|^(?:高|低|无|断)?碳水?(?:日|饮食)?$|血糖|状态|体重(?:降|掉|涨|升|没变|不变|稳)|心情|好累|好饿|好困|太饿|太困|不舒服|减肥|加油|醒了?|上床|下班|上班|开会|出差|生理期|姨妈|便秘|失眠|没胃口|断食|禁食|\bfast(?:ed|ing)\b|\btoo much\b|\bstuffed\b|\b(?:rest|cheat) day\b|\bday off\b/i;
+const DID_NOT = /(?:没有?|不|未|忘(?:了|记)?)(?:怎么|想|打算|来得及|去|再|好好)?(?:吃|喝|练|健身|运动|训练|锻炼|跑|动)|(?:想|馋)(?:吃|喝)|差点(?:儿|就)?(?:吃|喝)|拒绝|戒[了掉]|(?:^|[^没能])忍住|\b(?:skipped|missed|no|didn'?t|did not|haven'?t|don'?t)\s+(?:(?:the|my|any|a|go to|do|get)\s+)*(?:breakfast|lunch|dinner|snacks?|alcohol|work(?:ing)? ?outs?|exercis(?:e|ing)|gym|run(?:ning)?|training|walk(?:ing)?|eat(?:ing)?|have|drink(?:ing)?)\b/i;
+const DID = /(?:吃|喝|来|点|炫|啃|练|跑|走|骑|游)了|\b(?:had|ate|drank|ran|walked|just)\b/i;
 
 /** The part of a clause that did happen: "没吃米饭喝了杯牛奶" is a glass of milk */
 function whatHappened(text: string): string | null {

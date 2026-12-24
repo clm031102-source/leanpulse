@@ -220,4 +220,9 @@ describe('quick log sentence parser', () => {
     expect(parse('半小时前喝了杯美式', 15 * 60)).toMatchObject([{ kind: 'food', minutes: 14 * 60 + 30, mealType: 'snack' }]);
     expect(parse('练完30分钟后吃了两个鸡蛋', 15 * 60)).toMatchObject([{ kind: 'food', grams: 110 }]);
   });
+
+  it('labels a drink in millilitres when that is how it was given', () => {
+    const labels = parse('牛奶250ml，鸡胸肉150g，两瓶500ml的可乐').map((i) => (i.kind === 'food' ? i.servingLabel : ''));
+    expect(labels).toEqual(['250ml', '150g', '2瓶 (1000ml)']);
+  });
 });
