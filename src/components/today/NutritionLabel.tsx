@@ -28,7 +28,7 @@ export function NutritionLabel({ data }: { data: DayData }) {
       v: plan.activeTdee,
     },
     { zh: '计划的差额', en: 'Planned gap', v: plan.dailyDeficitOrSurplus, sign: true },
-    ...(plan.cyclingOffset ? [{ zh: '今天的排班', en: "Today's schedule", v: plan.cyclingOffset, sign: true }] : []),
+    ...(plan.cyclingOffset ? [{ zh: '这天的排班', en: 'Schedule for the day', v: plan.cyclingOffset, sign: true }] : []),
     ...(plan.exerciseBonus
       ? [{
           zh: `运动加回 ${Math.round(profile.exerciseEatBackRatio * 100)}%`,
@@ -41,7 +41,7 @@ export function NutritionLabel({ data }: { data: DayData }) {
 
   return (
     <section className="rounded-[6px] border-[2.5px] border-ink px-4 pb-3 pt-3.5 sm:px-5">
-      <PanelTitle zh="今日成分表" en="Nutrition facts" className="text-[28px]" />
+      <PanelTitle zh={data.isToday ? '今日成分表' : '当天成分表'} en="Nutrition facts" className="text-[28px]" />
       <div className="mt-2 h-[7px] bg-ink" />
       <table className="w-full border-collapse text-sm tabular-nums">
         <thead>

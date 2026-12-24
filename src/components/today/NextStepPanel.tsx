@@ -104,6 +104,31 @@ export function NextStepPanel({
     }
   };
 
+  if (data.when === 'ahead') {
+    const planned = data.macros.calories;
+    const left = data.plan.targetCalories - planned;
+    const gap = Math.abs(left).toLocaleString();
+    return (
+      <section>
+        <p className="text-balance font-display text-[30px] leading-[1.2] text-ink">
+          {data.foods.length === 0
+            ? tr(locale, '这天还没到', 'This day is still ahead')
+            : tr(locale, `这天先排了 ${planned.toLocaleString()} 千卡`, `${planned.toLocaleString()} kcal planned`)}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-2">
+          {data.foods.length === 0
+            ? tr(locale, '想提前排好吃什么，可以先记上，到那天再改。', 'Plan a meal now if you like, and change it on the day.')
+            : tr(
+                locale,
+                `${left >= 0 ? `离目标还有 ${gap}` : `比目标多 ${gap}`} 千卡，到那天随时能改。`,
+                `${gap} kcal ${left >= 0 ? 'below' : 'above'} target. You can still change it on the day.`,
+              )}
+        </p>
+        <Button className="mt-4" onClick={() => openQuickLog()}>{tr(locale, '先排一餐', 'Plan a meal')}</Button>
+      </section>
+    );
+  }
+
   if (!data.isToday) {
     const diff = data.macros.calories - data.plan.targetCalories;
     return (

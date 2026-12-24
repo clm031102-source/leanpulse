@@ -141,7 +141,7 @@ export function DayTimeline({
       </div>
       <ol className="mt-3">
         {rows.map((row, i) => {
-          const later = data.isToday && row.at > data.nowMinutes;
+          const later = data.when === 'ahead' || (data.isToday && row.at > data.nowMinutes);
           const last = i === rows.length - 1;
           const meal = row.kind === 'meal' ? dial.meals.find((m) => m.key === row.key)! : null;
           return (
@@ -240,11 +240,11 @@ export function DayTimeline({
                       )}
                     </span>
                     <Button size="sm" variant="subtle" onClick={() => openQuickLog({ mealType: row.mealType })}>
-                      {tr(locale, '记上', 'Log it')}
+                      {data.when === 'ahead' ? tr(locale, '先排上', 'Plan it') : tr(locale, '记上', 'Log it')}
                     </Button>
                     {yesterday.has(row.mealType) && (
                       <Button size="sm" variant="ghost" onClick={() => copyMeal(data.date, row.mealType)}>
-                        {tr(locale, '和昨天一样', 'Same as yesterday')}
+                        {data.isToday ? tr(locale, '和昨天一样', 'Same as yesterday') : tr(locale, '和前一天一样', 'Same as the day before')}
                       </Button>
                     )}
                     {data.isToday && onIdeas && (

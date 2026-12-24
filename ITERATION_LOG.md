@@ -268,6 +268,7 @@
 **Any hour, any week, any year**
 - An evening with nothing logged: breakfast and lunch count as eaten, not as 1,500 kcal for dinner, and can be added with one tap. People who never have them are left alone.
 - After midnight it says good night instead of what is left to eat.
+- Tomorrow can be planned and is not called a day that was forgotten. A day that is over is spoken of as that day, with no advice on what is left to eat. Trends never run into the future.
 - Water is only mentioned to people who log it, and a weigh-in is asked for as often as the app says is enough.
 - Streaks go on past 365 days. The longest run, badges and rest passes no longer expire after 120 days, and a broken streak is not called day one.
 - Coming back to the sample on another day finds it full. As soon as anything in it is theirs, it stays word for word.
@@ -293,4 +294,4 @@
 - A 3.0 page that is open while 3.1 goes live may need one refresh.
 - Opens on iPhones before iOS 16.4 as well: no regular-expression lookbehind in the source, and a test keeps it that way.
 
-**Tests**: 1,057, up from 258. All of them pass in Beijing, UTC and Pacific time.
+**Tests**: 1,070, up from 258. All of them pass in Beijing, UTC and Pacific time.

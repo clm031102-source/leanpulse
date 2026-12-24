@@ -306,7 +306,7 @@ export function HabitsView() {
 
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <HabitChecks date={selectedDate} />
+          <HabitChecks date={selectedDate > today ? today : selectedDate} />
           <Button size="sm" variant="ghost" className="-ml-3.5 mt-3" onClick={() => setManaging((v) => !v)} aria-expanded={managing}>
             {managing ? tr(locale, '改好了', 'Done') : tr(locale, '增加或删除习惯', 'Add or remove habits')}
           </Button>

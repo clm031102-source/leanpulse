@@ -28,6 +28,7 @@ export interface DialSuggestion {
 
 interface Props {
   model: DayDialModel;
+  when: 'past' | 'today' | 'ahead';
   nowMinutes: number | null;
   eatenKcal: number;
   targetKcal: number;
@@ -92,8 +93,19 @@ function MealBar({
   );
 }
 
+/** What the figure in the yolk stands for. A day that is over has nothing left to eat, and one without records says nothing about it */
+function yolk(when: Props['when'], meals: number, eatenKcal: number, targetKcal: number): { zh: string; en: string; kcal: number } {
+  const left = Math.round(targetKcal - eatenKcal);
+  const kcal = Math.abs(left);
+  if (when === 'today') return left < 0 ? { zh: '多吃了', en: 'Over by', kcal } : { zh: '还能吃', en: 'Left today', kcal };
+  if (when === 'ahead') return left < 0 ? { zh: '多排了', en: 'Over by', kcal } : { zh: '能吃', en: 'To eat', kcal };
+  if (meals === 0) return { zh: '目标', en: 'Target', kcal: Math.round(targetKcal) };
+  return left < 0 ? { zh: '比目标多', en: 'Over target', kcal } : { zh: '比目标少', en: 'Under target', kcal };
+}
+
 export function DayDial({
   model,
+  when,
   nowMinutes,
   eatenKcal,
   targetKcal,
@@ -118,8 +130,8 @@ export function DayDial({
     setWobble((w) => w + 1);
   }, [eatenKcal]);
 
-  const left = Math.round(targetKcal - eatenKcal);
-  const over = left < 0;
+  const over = Math.round(targetKcal - eatenKcal) < 0;
+  const center = yolk(when, model.meals.length, eatenKcal, targetKcal);
   const fill = targetKcal > 0 ? Math.min(1, eatenKcal / targetKcal) : 0;
   const level = C + R_YOLK - R_YOLK * 2 * fill;
   const readTo = nowMinutes ?? 1440;
@@ -141,8 +153,8 @@ export function DayDial({
       role="group"
       aria-label={tr(
         locale,
-        `一天的律盘。${over ? `多吃了 ${-left}` : `还能吃 ${left}`} 千卡，记了 ${model.meals.length} 餐。`,
-        `Day dial. ${over ? `${-left} kcal over` : `${left} kcal left`}, ${model.meals.length} meals logged.`,
+        `一天的律盘。${center.zh} ${center.kcal} 千卡，记了 ${model.meals.length} 餐。`,
+        `Day dial. ${center.en}: ${center.kcal} kcal, ${model.meals.length} meals logged.`,
       )}
     >
       <defs>
@@ -272,19 +284,19 @@ export function DayDial({
           strokeLinecap="round"
         />
         <text x={C} y={C - 35} textAnchor="middle" fontSize={18} fontWeight={500} fill="var(--on-yolk)">
-          {over ? tr(locale, '多吃了', 'Over by') : tr(locale, '还能吃', 'Left today')}
+          {tr(locale, center.zh, center.en)}
         </text>
         <text
           x={C}
           y={C + 25}
           textAnchor="middle"
-          fontSize={Math.abs(left) >= 1000 ? 58 : 66}
+          fontSize={center.kcal >= 1000 ? 58 : 66}
           fontWeight={800}
           letterSpacing={-1.5}
           fill="var(--on-yolk)"
           className="tabular-nums"
         >
-          {Math.abs(left).toLocaleString('en-US')}
+          {center.kcal.toLocaleString('en-US')}
         </text>
         <text x={C} y={C + 54} textAnchor="middle" fontSize={17} fontWeight={500} fill="var(--on-yolk)">
           {tr(locale, '千卡', 'kcal')}

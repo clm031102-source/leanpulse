@@ -423,8 +423,8 @@ export function QuickLogSheet() {
                   {kcalHere > 0
                     ? tr(
                         locale,
-                        `千卡，记完${left >= 0 ? '还能吃' : '超出'} ${Math.abs(left).toLocaleString()}`,
-                        `kcal, ${Math.abs(left).toLocaleString()} ${left >= 0 ? 'left after this' : 'over after this'}`,
+                        `千卡，记完${data.isToday ? (left >= 0 ? '还能吃' : '超出') : (left >= 0 ? '比目标少' : '比目标多')} ${Math.abs(left).toLocaleString()}`,
+                        `kcal, ${Math.abs(left).toLocaleString()} ${data.isToday ? (left >= 0 ? 'left after this' : 'over after this') : (left >= 0 ? 'under target after this' : 'over target after this')}`,
                       )
                     : tr(locale, '千卡', 'kcal')}
                 </>

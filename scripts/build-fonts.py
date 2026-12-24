@@ -31,8 +31,8 @@ def title_chars():
     chars = set(ALWAYS)
     for path in glob.glob(os.path.join(ROOT, 'src/**/*.ts*'), recursive=True):
         src = open(path, encoding='utf-8').read()
-        # <PageTitle zh="..."> / <PanelTitle zh="..."> / <Modal ... titleZh="..."> and the nav labels
-        for m in re.finditer(r'(?:Title\b[^>]*?\bzh=|titleZh=)(?:"([^"]+)"|\{`([^`]+)`\})', src, re.S):
+        # <PanelTitle zh="...">, zh={`...`} or zh={cond ? '...' : '...'}, and the nav labels
+        for m in re.finditer(r'(?:Title\b[^>]*?\bzh=|titleZh=)(?:"([^"]+)"|\{([^{}]+)\})', src, re.S):
             chars |= set(m.group(1) or m.group(2))
         for m in re.finditer(r"zh(?:Short)?: '([^']+)'", src) if path.endswith('i18n.ts') else []:
             chars |= set(m.group(1))

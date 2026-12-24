@@ -4,7 +4,7 @@ import { App } from '@/App';
 import type { AppTab } from '@/types/health';
 import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
-import { back, forgetsDinner, gaining, holding, newcomer } from '@/lib/__tests__/fixtures/people';
+import { arrived, back, forgetsDinner, gaining, holding, newcomer, tooLight, twoYears } from '@/lib/__tests__/fixtures/people';
 
 vi.mock('@/components/shell/CloudSyncManager', () => ({ CloudSyncManager: () => null }));
 
@@ -82,6 +82,7 @@ describe('the whole app in English', () => {
   // Their pages say things the sample journey never gets to see
   it.each([
     ['holding their weight', holding], ['gaining on purpose', gaining], ['forgetting dinner', forgetsDinner], ['back after a break', back], ['on their third day', newcomer],
+    ['at their goal', arrived], ['light enough already', tooLight], ['two years in', twoYears],
   ] as const)('shows no Chinese to someone %s', async (_, who) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T09:20:00Z') });
     try {
@@ -92,6 +93,27 @@ describe('the whole app in English', () => {
         render(<App />);
         expect(await sweep(), tab).toEqual([]);
       }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['after midnight', '2026-12-23T16:30:00Z', '2026-12-24'],
+    ['at noon with nothing logged', '2026-12-24T04:00:00Z', '2026-12-24'],
+    ['at ten in the evening with nothing logged', '2026-12-24T14:00:00Z', '2026-12-24'],
+    ['on the day before', '2026-12-24T09:20:00Z', '2026-12-23'],
+    ['on a day still ahead', '2026-12-24T09:20:00Z', '2026-12-25'],
+  ])('shows no Chinese %s', async (_, now, selectedDate) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+    try {
+      const state = holding();
+      act(() => useHealthStore.setState({
+        ...state, preferences: { ...state.preferences, locale: 'en' }, profile: { ...state.profile, name: 'Sam' }, selectedDate, activeTab: 'dashboard',
+        foodLogs: state.foodLogs.filter((f) => f.date < '2026-12-24'), waterLogs: state.waterLogs.filter((w) => w.date < '2026-12-24'),
+      }));
+      render(<App />);
+      expect(await sweep()).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

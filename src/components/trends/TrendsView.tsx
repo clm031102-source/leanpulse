@@ -20,7 +20,10 @@ type Section = 'weight' | 'food' | 'body' | 'whatif';
 
 export function TrendsView() {
   const locale = useLocale();
-  const date = useHealthStore((s) => s.selectedDate);
+  const selected = useHealthStore((s) => s.selectedDate);
+  const today = toLocalIsoDate();
+  // There is no trend to read on a day that is still ahead
+  const date = selected > today ? today : selected;
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const profile = useHealthStore((s) => s.profile);
   const foodLogs = useHealthStore((s) => s.foodLogs);
@@ -37,7 +40,6 @@ export function TrendsView() {
     () => computeAdaptiveTdee(profile, foodLogs, weightLogs, date),
     [profile, foodLogs, weightLogs, date],
   );
-  const today = toLocalIsoDate();
   const pace = useMemo(
     () => readPace({ profile, foodLogs, exerciseLogs, sleepLogs, date, today, unit, adaptive }),
     [profile, foodLogs, exerciseLogs, sleepLogs, date, today, unit, adaptive],

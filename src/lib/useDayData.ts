@@ -30,6 +30,7 @@ export function useDayData() {
 
   const today = toLocalIsoDate(now);
   const isToday = date === today;
+  const when: 'past' | 'today' | 'ahead' = isToday ? 'today' : date > today ? 'ahead' : 'past';
   const nowMinutes = minutesOfDay(now);
   const weightKg = weightAsOf(series, date, profile.startWeightKg);
 
@@ -53,13 +54,13 @@ export function useDayData() {
         waterLogs,
         exerciseLogs: exercises,
         weightLogs,
-        nowMinutes: isToday ? nowMinutes : 1440,
+        nowMinutes: when === 'today' ? nowMinutes : when === 'past' ? 1440 : 0,
       }),
-    [date, foods, waterLogs, exercises, weightLogs, isToday, nowMinutes],
+    [date, foods, waterLogs, exercises, weightLogs, when, nowMinutes],
   );
 
   return {
-    now, date, today, isToday, nowMinutes, profile, series, weightKg, foods, macros, exercises, burned, waterMl, plan, dial,
+    now, date, today, isToday, when, nowMinutes, profile, series, weightKg, foods, macros, exercises, burned, waterMl, plan, dial,
   };
 }
 

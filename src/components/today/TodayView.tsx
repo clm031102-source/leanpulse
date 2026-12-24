@@ -61,6 +61,7 @@ export function TodayView() {
           <div className="mx-auto max-w-[620px]">
             <DayDial
               model={dial}
+              when={data.when}
               nowMinutes={isToday ? nowMinutes : null}
               eatenKcal={macros.calories}
               targetKcal={plan.targetCalories}
@@ -128,28 +129,35 @@ export function TodayView() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
-          <HabitChecks date={data.date} />
+          {data.when !== 'ahead' && <HabitChecks date={data.date} />}
         </div>
-        <div className="lg:col-span-5">
-          <SideNotes data={data} next={next} />
-          <WeekNote pool={next.pool} />
-          <RhythmScore data={data} />
-        </div>
+        {data.when !== 'ahead' && (
+          <div className="lg:col-span-5">
+            <SideNotes data={data} next={next} />
+            <WeekNote data={data} pool={next.pool} />
+            <RhythmScore data={data} />
+          </div>
+        )}
       </div>
 
-      <div className="border-t border-line-2 pt-8">
-        <WeightJourney data={data} adaptive={next.adaptive} />
-      </div>
+      {data.when !== 'ahead' && (
+        <div className="border-t border-line-2 pt-8">
+          <WeightJourney data={data} adaptive={next.adaptive} />
+        </div>
+      )}
     </div>
   );
 }
 
-function WeekNote({ pool }: { pool: ReturnType<typeof useNextSteps>['pool'] }) {
+function WeekNote({ data, pool }: { data: DayData; pool: ReturnType<typeof useNextSteps>['pool'] }) {
   const locale = useLocale();
+  const thisWeek = pool.weekDates.includes(data.today);
   return (
     <div className="border-t border-line-2 py-4">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-ink-2">{tr(locale, '这周到现在', 'This week so far')}</span>
+        <span className="text-sm text-ink-2">{data.isToday
+            ? tr(locale, '这周到现在', 'This week so far')
+            : tr(locale, `${thisWeek ? '这' : '那'}周到这天`, `${thisWeek ? 'This' : 'That'} week up to this day`)}</span>
         <span className="tabular-nums text-ink">
           <strong className="text-[22px] font-bold leading-none">
             {pool.loggedDays === 0 ? '–' : pool.bankedKcal === 0 ? tr(locale, '正好', 'even') : (
@@ -164,7 +172,10 @@ function WeekNote({ pool }: { pool: ReturnType<typeof useNextSteps>['pool'] }) {
           {pool.loggedDays > 0 && pool.bankedKcal !== 0 && <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>}
         </span>
       </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{tr(locale, pool.messageZh, pool.messageEn)}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{/* What to eat for the rest of a week is news for today only */}
+        {data.isToday
+          ? tr(locale, pool.messageZh, pool.messageEn)
+          : tr(locale, `到这天记了 ${pool.loggedDays} 天。`, `${pool.loggedDays} ${pool.loggedDays === 1 ? 'day' : 'days'} logged up to this day.`)}</p>
     </div>
   );
 }

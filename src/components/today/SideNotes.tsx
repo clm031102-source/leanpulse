@@ -126,7 +126,7 @@ export function SideNotes({ data, next }: { data: DayData; next: NextSteps }) {
                 setStepDraft(null);
               }}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              aria-label={tr(locale, '今天的步数', 'Steps today')}
+              aria-label={tr(locale, '这天的步数', 'Steps this day')}
               className="w-24 rounded-md bg-transparent text-right font-bold tabular-nums outline-none hover:bg-ink/8 focus:bg-ink/8"
             />
           }
@@ -136,7 +136,7 @@ export function SideNotes({ data, next }: { data: DayData; next: NextSteps }) {
         </Note>
 
         <Note
-          label={tr(locale, '昨晚睡了', 'Slept')}
+          label={tr(locale, data.isToday ? '昨晚睡了' : '前一晚睡了', 'Slept')}
           value={sleep ? sleep.hours : '–'}
           unit={tr(locale, '小时', 'h')}
         >
@@ -181,7 +181,7 @@ export function SideNotes({ data, next }: { data: DayData; next: NextSteps }) {
                 sleep?.highSodium ? 'bg-brine/22 text-brine-t' : 'bg-ink/8 text-ink-2 hover:bg-ink/14',
               )}
             >
-              {sleep?.highSodium ? tr(locale, '昨晚吃得咸', 'Salty dinner') : tr(locale, '昨晚吃得咸？', 'Salty dinner?')}
+              {tr(locale, `${data.isToday ? '昨晚' : '前一晚'}吃得咸${sleep?.highSodium ? '' : '？'}`, `Salty dinner${sleep?.highSodium ? '' : '?'}`)}
             </button>
           </div>
         </Note>
