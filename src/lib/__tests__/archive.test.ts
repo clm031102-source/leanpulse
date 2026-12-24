@@ -73,4 +73,25 @@ describe('going back while other devices still have the later records', () => {
     expect(ids(mergeHealthStates(back, now, { nowMs: NOON + 200 }))).toEqual(['deleted-later', 'kept']);
     expect(ids(mergeHealthStates(now, back, { nowMs: NOON + 200 }))).toEqual(['deleted-later', 'kept']);
   });
+
+  it('brings back what a record said then, although it was changed later', () => {
+    const then = real([{ ...food('soup'), calories: 300 }, food('same')], 10);
+    const now = real([{ ...food('soup'), calories: 900, updatedAt: NOON + 50 }, food('same')], 20);
+    const back = replaceRecords(now, then, NOON + 100);
+    // Records that did not differ keep their own times
+    expect(back.foodLogs.find((f) => f.id === 'same')).toEqual(then.foodLogs[1]);
+    for (const merged of [mergeHealthStates(back, now, { nowMs: NOON + 200 }), mergeHealthStates(now, back, { nowMs: NOON + 200 })]) {
+      expect(merged.foodLogs.find((f) => f.id === 'soup')!.calories).toBe(300);
+    }
+  });
+
+  it('brings back every kind of record that was deleted later', () => {
+    const drink = { id: 'wa1', date: '2026-12-22', amountMl: 300, timestamp: NOON };
+    const then: HealthDataState = { ...real([], 10), waterLogs: [drink] };
+    const now: HealthDataState = { ...real([], 20), waterLogs: [], deletedIds: { wa1: NOON + 5 } };
+    const back = replaceRecords(now, then, NOON + 100);
+    for (const merged of [mergeHealthStates(back, now, { nowMs: NOON + 200 }), mergeHealthStates(now, back, { nowMs: NOON + 200 })]) {
+      expect(merged.waterLogs).toMatchObject([drink]);
+    }
+  });
 });

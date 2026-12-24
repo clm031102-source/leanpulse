@@ -162,6 +162,8 @@ export interface WaterLogEntry {
   date: string;
   amountMl: number;
   timestamp: number;
+  /** Set when a backup brought it back */
+  updatedAt?: number;
 }
 
 export interface ExercisePreset {
@@ -244,6 +246,8 @@ export interface CheckInRecord {
   previousTarget: number;
   newTarget: number;
   accepted: boolean;
+  /** Set when a backup brought it back */
+  updatedAt?: number;
 }
 
 export interface AppPreferences {

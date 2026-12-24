@@ -1,10 +1,10 @@
-import { EXERCISE_PRESETS } from '@/data/exercisePresets';
+import { EXERCISE_PRESETS, MORE_SPORTS } from '@/data/exercisePresets';
 import type { PlateauDiagnosis } from '@/lib/plateauEngine';
 import type { WeightLogEntry } from '@/types/health';
 
 type Locale = 'zh' | 'en';
 
-const EXERCISE_EN = new Map(EXERCISE_PRESETS.map((e) => [e.name, e.enName]));
+const EXERCISE_EN = new Map([...EXERCISE_PRESETS, ...MORE_SPORTS].map((e) => [e.name, e.enName]));
 
 export function exerciseLabel(name: string, locale: Locale): string {
   if (locale === 'en') return (EXERCISE_EN.get(name) ?? name).split(' / ')[0];

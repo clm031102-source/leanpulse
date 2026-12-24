@@ -3,7 +3,7 @@ import type { FoodItem } from '@/types/health';
 /** Reading "两个", "150g", "一瓶500ml", "half a cup" and turning them into grams. */
 export interface Amount {
   n: number;
-  /** g or ml for a weight, a counting word for a count, empty for a bare number */
+  /** g or ml for a weight, kcal for energy, a counting word for a count, empty for a bare number */
   unit: string;
   size?: string;
   /** "每个 50 克" goes times the count beside it */
@@ -19,6 +19,7 @@ export interface FoundAmount extends Amount {
   end: number;
 }
 
+const PLACE: Record<string, number> = { 十: 10, 百: 100, 千: 1000, 万: 10_000 };
 const DIGIT: Record<string, number> = {
   零: 0, 一: 1, 二: 2, 两: 2, 俩: 2, 三: 3, 仨: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 几: 3,
 };
@@ -41,21 +42,51 @@ export function parseChineseNumber(raw: string): number | null {
   const body = half ? t.slice(0, -1) : t;
   let total = 0;
   let cur: number | null = null;
+  let last = 1;
   for (const ch of body) {
-    if (ch === '百' || ch === '十') {
-      total += (cur ?? 1) * (ch === '百' ? 100 : 10);
+    if (ch in PLACE) {
+      last = PLACE[ch];
+      if (last === 10_000) total = (total + (cur ?? 0) || 1) * last;
+      else total += (cur ?? 1) * last;
       cur = null;
-    } else if (ch in DIGIT) {
+    } else if (ch === '零') last = 1;
+    else if (ch in DIGIT) {
       // "两三个" is somewhere in between
       cur = cur === null ? DIGIT[ch] : (cur + DIGIT[ch]) / 2;
     } else return null;
   }
+  // "一百五" is 150 and "一万二" 12,000, unlike "一百零五"
+  if (cur !== null && last >= 100) cur *= last / 10;
   const value = total + (cur ?? 0) + half;
   return value > 0 ? value : null;
 }
 
+/** Units that follow a decimal but never a time of day */
+const MEASURED = /^\s*(?:个?小时|公里|千米|公斤|千克|毫升|厘米|英里|大卡|千卡|万?步|[升米克斤磅倍]|kg|km|cm|ml|lbs?|l(?![a-z])|%)/i;
+
+/**
+ * "一点五升", "七十一点三公斤" and "一点五碗" as people dictate them, in digits. "八点五十" and
+ * "下午三点五个饺子" are times and stay as they are.
+ */
+export function spokenDecimals(text: string): string {
+  return text.replace(
+    /(早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜里|半夜|凌晨|今早|今晚|昨晚)?(\s*)([零一二两三四五六七八九十百]+)点([零一二三四五六七八九]+)/g,
+    (all: string, part: string | undefined, gap: string, whole: string, digits: string, at: number) => {
+      if (part) return all;
+      const n = whole === '零' ? 0 : (parseChineseNumber(whole) ?? 0);
+      const after = text.slice(at + all.length);
+      const decimal =
+        MEASURED.test(after) || n > 24 ||
+        (digits === '五' && n <= 3 && new RegExp(`^(?:${COUNT})`).test(after)) ||
+        /(?:体重|称了?|空腹|体脂率?|[腰臀胸臂腿]围)(?:是|为|到|:|\s)*$/.test(text.slice(0, at));
+      return decimal ? `${gap}${n}.${[...digits].map((d) => DIGIT[d]).join('')}` : all;
+    },
+  );
+}
+
 const DEC = '\\d+(?:\\.\\d+)?';
-const CN = '[零一二两俩三仨四五六七八九十百半几]+';
+// "五千克" is five kilos either way; 千 on its own begins names like 千张
+const CN = '(?:[零一二两俩三仨四五六七八九十百半几]|(?<=[一二两三四五六七八九几])千(?![克米卡]))+';
 export const NUMBER = `(?:${DEC}\\s*[-~到至]\\s*${DEC}|${DEC}\\s*/\\s*${DEC}|${DEC}|${CN}分之${CN}|${CN})`;
 const COUNT = '个|颗|粒|只|枚|片|块|碗|杯|份|勺|匙|袋|根|支|盒|罐|听|盘|碟|把|串|条|瓶|包|张|笼|屉|贯|瓣|牙|朵|段|套|桶|盆|锅|顿|口(?!气)|角|球|扎|板|格|例|客|打|对|截|卷|壶|斤|两';
 const SIZE = '超大|特大|大|中|小|迷你|整|满';
@@ -74,11 +105,17 @@ const EN_UNIT: [RegExp, string][] = [
 ];
 const EN_UNITS = 'tbsps?|tablespoons?|tsps?|teaspoons?|scoops?|cups?|mugs?|glass(?:es)?|bowls?|plates?|slices?|pieces?|pcs?|cans?|bottles?|handfuls?|servings?|packs?|packets?|bags?|sticks?|strips?|box(?:es)?';
 const EN_WORDS = '(?:half\\s+an?|a\\s+half|a\\s+couple|a\\s+few|a\\s+dozen|half|couple|few|several|dozen|some|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)';
-const WEIGHT = 'kg|公斤|千克|克|毫升|升|盎司|磅|fl\\.?\\s*oz|ounces?|oz|pounds?|lbs?|grams?|ml|cc|g|l|liters?';
+// "medium rare" is about the steak
+const EN_SIZE = 'extra large|large|small|medium(?!\\s+(?:rare|well))';
+const WEIGHT = 'kg|公斤|千克|克|毫升|升|盎司|磅|gallons?|quarts?|pints?|fl\\.?\\s*oz|ounces?|oz|pounds?|lbs?|grams?|ml|cc|g|l|liters?';
+
+/** "350大卡", "1200千焦". Not 卡通, 卡布奇诺 or 卡士 */
+export const ENERGY = '大卡|千卡|卡路里|千焦|kcals?|calories|cals?|kj|卡(?![路通片布士仕其夫曼])';
 
 const PATTERN = new RegExp(
   [
-    `(?<each>每(?:个|块|份|碗|杯|瓶|片|只|包|袋|盒)?\\s*)?(?<wn>${NUMBER})\\s*(?<weight>${WEIGHT})(?![a-z])(?:\\s+of\\b)?`,
+    `(?<kn>${NUMBER})\\s*(?<energy>${ENERGY})(?![a-z])`,
+    `(?<each>每(?:个|块|份|碗|杯|瓶|片|只|包|袋|盒)?\\s*)?(?<wn>${NUMBER})\\s*(?<weight>${WEIGHT})(?![a-z])(?<over>半(?![熟糖]|${COUNT}))?(?:\\s+of\\b)?`,
     `(?<vague>一丢丢|一点点|一点儿?|少许|少量|一些|好几[个块片]|很多|好多|不少|大量|一大堆)`,
     `(?<part>大半|小半|多半)(?<partUnit>${COUNT})`,
     `(?<cn>${NUMBER})\\s*(?:来|多)?(?<size>${SIZE})?(?<count>${COUNT})(?<half>半(?![熟糖]))?`,
@@ -87,7 +124,8 @@ const PATTERN = new RegExp(
     `(?<![a-z])(?<en>${DEC}\\s+\\d/\\d|${DEC}\\s*/\\s*${DEC}|${DEC}|${EN_WORDS}(?![a-z]))(?:\\s+of(?=\\s))?\\s*(?<enSize>large|big|medium|small)?\\s*(?<enUnit>${EN_UNITS})(?![a-z])(?:\\s+of\\b)?`,
     `(?<![a-z])(?<loose>${EN_UNITS})\\s+of\\b`,
     `(?<![a-z])(?<cafe>tall|grande|venti)(?![a-z])`,
-    `(?<![a-z])(?<word>${EN_WORDS})(?:\\s+of)?(?=\\s+[a-z])`,
+    `(?<![a-z])(?<word>${EN_WORDS})(?:\\s+of)?(?:\\s+(?<wordSize>${EN_SIZE}))?(?=\\s+[a-z])`,
+    `(?<![a-z]|\\d\\s)(?<enOnly>${EN_SIZE})(?=\\s+[a-z])`,
     `[x×*✕]\\s*(?<times>${DEC})(?![\\d.])`,
     `(?<timesBefore>${DEC})\\s*[x×✕](?=\\s*[a-z一-龥\\ue000-\\uf8ff])`,
     `(?<![\\d.a-z])(?<bare>${DEC})(?![\\d.%a-z])`,
@@ -98,6 +136,7 @@ const PATTERN = new RegExp(
 const GRAMS: [RegExp, number, 'g' | 'ml'][] = [
   [/^(?:kg|公斤|千克)$/, 1000, 'g'], [/^(?:克|g|grams?)$/, 1, 'g'], [/^(?:毫升|ml|cc)$/, 1, 'ml'],
   [/^(?:升|l|liters?)$/, 1000, 'ml'], [/^fl/, 29.6, 'ml'], [/^(?:盎司|oz|ounces?)$/, 28.35, 'g'], [/^(?:磅|lbs?|pounds?)$/, 453.6, 'g'],
+  [/^gallons?$/, 3785, 'ml'], [/^quarts?$/, 946, 'ml'], [/^pints?$/, 473, 'ml'],
 ];
 
 function enNumber(raw: string): number | null {
@@ -107,16 +146,22 @@ function enNumber(raw: string): number | null {
   return mixed ? Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]) : parseChineseNumber(t);
 }
 
+const enSize = (word: string | undefined) => (!word ? undefined : /large|big/i.test(word) ? '大' : /small/i.test(word) ? '小' : '中');
+
 export function findAmounts(text: string): FoundAmount[] {
   const out: FoundAmount[] = [];
   for (const m of text.matchAll(PATTERN)) {
     const g = m.groups!;
     const span = { at: m.index, end: m.index + m[0].length };
     const add = (a: Amount) => out.push({ ...span, ...a });
-    if (g.weight) {
+    if (g.energy) {
+      const n = (parseChineseNumber(g.kn) ?? 0) / (/千焦|kj/i.test(g.energy) ? 4.184 : 1);
+      if (n >= 1) add({ n: Math.round(n), unit: 'kcal' });
+    } else if (g.weight) {
       const n = parseChineseNumber(g.wn);
       const unit = GRAMS.find(([re]) => re.test(g.weight.toLowerCase()));
-      if (n && unit) add({ n: n * unit[1], unit: unit[2], each: Boolean(g.each) });
+      // "一升半"
+      if (n && unit) add({ n: (n + (g.over ? 0.5 : 0)) * unit[1], unit: unit[2], each: Boolean(g.each) });
     } else if (g.vague) {
       add({ n: /多|量|堆/.test(g.vague) && g.vague !== '少量' ? 1.5 : /些|好几/.test(g.vague) ? 1 : 0.5, unit: '', vague: true });
     } else if (g.part) {
@@ -130,10 +175,10 @@ export function findAmounts(text: string): FoundAmount[] {
       const word = (g.enUnit ?? g.loose).toLowerCase();
       const n = g.enUnit ? enNumber(g.en) : 1;
       const unit = EN_UNIT.find(([re]) => re.test(word));
-      const size = g.enSize && (/large|big/i.test(g.enSize) ? '大' : /small/i.test(g.enSize) ? '小' : '中');
-      if (n && unit) add({ n, unit: unit[1], size: size || undefined });
+      if (n && unit) add({ n, unit: unit[1], size: enSize(g.enSize) });
     } else if (g.cafe) add({ n: { tall: 354, grande: 473, venti: 591 }[g.cafe.toLowerCase()] ?? 473, unit: 'ml' });
-    else if (g.word) add({ n: enNumber(g.word) ?? 1, unit: '', vague: /some/i.test(g.word) });
+    else if (g.word) add({ n: enNumber(g.word) ?? 1, unit: '', vague: /some/i.test(g.word), size: enSize(g.wordSize) });
+    else if (g.enOnly) add({ n: 1, unit: '', size: enSize(g.enOnly) });
     else if (g.times ?? g.timesBefore) add({ n: Number(g.times ?? g.timesBefore), unit: '个', times: true });
     else if (g.bare) add({ n: Number(g.bare), unit: '' });
   }
@@ -184,9 +229,10 @@ export function gramsOf(food: FoodItem, amount: Amount): { grams: number; known:
   if (amount.vague) return { grams: typicalServing(food).grams * n, known: false };
   if (unit === 'g' || unit === 'ml') return { grams: n, known: true };
   if (unit === 'cup') return { grams: n * (food.units?.杯 ?? CUP[food.category] ?? 240), known: true };
-  const sized = food.units?.[size + unit];
+  const sized = food.units?.[size + unit] ?? (size && !unit ? ['份', '杯', '碗', '包', '盒', '桶', '个'].map((u) => food.units?.[size + u]).find(Boolean) : undefined);
   if (sized) return { grams: n * sized, known: true };
-  const factor = SIZE_FACTOR[size] ?? 1;
+  // "large eggs" are the ordinary ones in American shops
+  const factor = !unit && /^(?:protein|dairy)$/.test(food.category) ? 1 : (SIZE_FACTOR[size] ?? 1);
   // "二两牛肉面" counts the dry noodles; two is an ordinary bowl
   if (unit === '两' && !food.units?.两 && /面|粉|米线|抄手/.test(food.name) && /碗/.test(food.defaultServingName)) {
     return { grams: (n * food.defaultServingGrams) / 2, known: true };

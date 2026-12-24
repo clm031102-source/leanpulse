@@ -8,6 +8,45 @@ import type { ExerciseLogEntry, LiftEntry, WeightLogEntry } from '@/types/health
 const show = (text: string, unit: 'kg' | 'lbs' = 'kg') =>
   readLifts(text, unit).lifts.map((l) => `${l.id} ${l.sets.map((s) => `${Math.round(s.kg * 10) / 10}x${s.reps}`).join(' ')}`);
 
+describe('numbers that belong to something else', () => {
+  const read = (text: string) => {
+    const { lifts, rest } = readLifts(text, 'kg');
+    return [lifts.map((l) => `${l.id} ${l.sets.map((x) => `${x.kg}x${x.reps}`).join(' ')}`), rest.replace(/^[\s,，]+|[\s,，]+$/g, '')];
+  };
+
+  it.each([
+    ['30 push-ups, 20 squats', ['push-up 0x30', 'squat 0x20'], ''],
+    ['30 push-ups 20 squats 10 burpees', ['push-up 0x30', 'squat 0x20', 'burpee 0x10'], ''],
+    ['俯卧撑30个，20个波比跳', ['push-up 0x30', 'burpee 0x20'], ''],
+    ['卧推60kg 5x5，20kg哑铃飞鸟 3x12', ['bench-press 60x5 60x5 60x5 60x5 60x5', 'chest-fly 20x12 20x12 20x12'], ''],
+    ['卧推60kg 8个 深蹲80kg 5个', ['bench-press 60x8', 'squat 80x5'], ''],
+    ['卧推60kg 8个，6个 深蹲80kg 5个', ['bench-press 60x8 60x6', 'squat 80x5'], ''],
+  ])('%s', (text, lifts, rest) => {
+    expect(read(text)).toEqual([lifts, rest]);
+  });
+
+  it.each([
+    ['深蹲100个，2个鸡蛋', ['squat 0x100'], '2个鸡蛋'],
+    ['卧推60kg 8个，3个包子', ['bench-press 60x8'], '3个包子'],
+    ['卧推60kg 5x5 2斤苹果', ['bench-press 60x5 60x5 60x5 60x5 60x5'], '2斤苹果'],
+    ['平板支撑3分钟，20分钟跑步', ['plank 0x180'], '20分钟跑步'],
+    ['引体向上10个 一个香蕉', ['pull-up 0x10'], '一个香蕉'],
+  ])('leaves the food and the run in "%s"', (text, lifts, rest) => {
+    expect(read(text)).toEqual([lifts, rest]);
+  });
+
+  it.each([
+    ['卧推60kg 8个很轻松', ['bench-press 60x8']],
+    ['卧推60kg，8个一组，做了3组', ['bench-press 60x8 60x8 60x8']],
+    ['卧推60kg热身，80kg 5个', ['bench-press 80x5']],
+    ['引体向上做了三组，8个，6个，5个', ['pull-up 0x8 0x6 0x5']],
+    ['squatted 100kg for 3 sets of 5', ['squat 100x5 100x5 100x5']],
+    ['benched 60kg 3x8', ['bench-press 60x8 60x8 60x8']],
+  ])('still reads "%s"', (text, lifts) => {
+    expect(read(text)[0]).toEqual(lifts);
+  });
+});
+
 describe('reading sets from a sentence', () => {
   it.each([
     ['卧推60kg 5组8个', 'bench-press 60x8 60x8 60x8 60x8 60x8'],

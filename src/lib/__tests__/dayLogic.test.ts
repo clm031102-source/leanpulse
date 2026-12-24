@@ -168,9 +168,9 @@ describe('store: logging, undo and sync', () => {
         { date: TODAY, mealType: 'lunch', name: '牛肉面', grams: 450, servingLabel: '1碗', calories: 518, protein: 30, carbs: 60, fat: 14, fiber: 3 },
       ],
       waterMl: [{ date: TODAY, ml: 500 }],
-      weight: { date: TODAY, weightKg: 75.6, bodyFatPct: 21 },
-      steps: { date: TODAY, steps: 5200 },
-      sleep: { date: TODAY, hours: 7, quality: 4 },
+      weight: [{ date: TODAY, weightKg: 75.6, bodyFatPct: 21 }],
+      steps: [{ date: TODAY, steps: 5200 }],
+      sleep: [{ date: TODAY, hours: 7, quality: 4 }],
     });
     expect(count).toBe(5);
     expect(get().foodLogs[0].eatenAt).toBe('12:05');

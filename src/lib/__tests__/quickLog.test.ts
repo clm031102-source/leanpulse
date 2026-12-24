@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
-import { parseChineseNumber } from '@/lib/amounts';
+import { parseChineseNumber, spokenDecimals } from '@/lib/amounts';
 import { parseQuickLog, type QuickItem } from '@/lib/quickLog';
 
 const at = (nowMinutes: number) => ({ catalog: BUILTIN_FOODS, date: '2026-12-24', nowMinutes });
@@ -14,6 +14,18 @@ describe('quick log sentence parser', () => {
     expect(parseChineseNumber('十二')).toBe(12);
     expect(parseChineseNumber('一百五十')).toBe(150);
     expect(parseChineseNumber('一半')).toBe(1.5);
+    expect(['一百零五', '一百五', '两百五十', '一千五百', '一千二', '一万二千', '一万二', '两三百', '十五'].map(parseChineseNumber)).toEqual([
+      105, 150, 250, 1500, 1200, 12_000, 12_000, 250, 15,
+    ]);
+  });
+
+  it('tells a decimal said aloud from a time of day', () => {
+    expect(['一点五升水', '零点五公斤', '跑了十点二公里', '两点五碗饭', '体重七十一点三', '六十九点八'].map(spokenDecimals)).toEqual([
+      '1.5升水', '0.5公斤', '跑了10.2公里', '2.5碗饭', '体重71.3', '69.8',
+    ]);
+    for (const time of ['八点五十睡', '下午三点五个饺子', '七点五分起床', '早上八点三个鸡蛋', '九点一杯咖啡', '十二点二十吃饭', '吃了一点米饭']) {
+      expect(spokenDecimals(time)).toBe(time);
+    }
   });
 
   it('splits foods written without separators, amount first or last', () => {

@@ -6,7 +6,7 @@ import { guessMealType } from '@/lib/dayClock';
 import { isOwnEstimate, learnFoods, usualFoodsAt } from '@/lib/foodMemory';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { estimateExerciseBurn, scaleFoodMacros } from '@/lib/nutrition';
-import { parseQuickLog, portionOf, type QuickItem } from '@/lib/quickLog';
+import { macrosFor, parseQuickLog, portionOf, type QuickItem, type QuickUnknown } from '@/lib/quickLog';
 import { useDayData } from '@/lib/useDayData';
 import { cn } from '@/lib/cn';
 import { lastSets, liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
@@ -122,28 +122,33 @@ export function QuickLogSheet() {
     const g = grams[i] ?? p.grams;
     return {
       ...item, kind: 'food', food, grams: g, servingLabel: grams[i] === undefined ? p.label : `${g}g`,
-      macros: scaleFoodMacros(food, g), guess: !pick && item.kind === 'food' && item.guess, portion: grams[i] === undefined ? p.from : 'said',
+      macros: macrosFor(food, g, item, p.grams), guess: !pick && item.kind === 'food' && item.guess, portion: grams[i] === undefined ? p.from : 'said',
     };
   };
   const shown = items.map((item, i) => ({ item: resolve(item, i), i })).filter(({ i }) => !removed.has(i));
+  /** What goes in the two boxes of a dish that is not in the list: typed there, or said in the sentence */
+  const boxes = (item: QuickUnknown, i: number) => ({
+    kcal: manual[i]?.kcal ?? String(item.kcal ?? ''),
+    protein: manual[i]?.protein ?? String(item.stated?.protein ?? ''),
+  });
   const totalKcal = shown.reduce(
-    (s, { item, i }) => s + (item.kind === 'food' ? item.macros.calories : item.kind === 'unknown' ? Number(manual[i]?.kcal) || 0 : 0),
+    (s, { item, i }) => s + (item.kind === 'food' ? item.macros.calories : item.kind === 'unknown' ? Number(boxes(item, i).kcal) || 0 : 0),
     0,
   );
   const left = data.plan.targetCalories - data.macros.calories - totalKcal;
-  const ready = shown.filter(({ item, i }) => item.kind !== 'unknown' || Number(manual[i]?.kcal) > 0);
+  const ready = shown.filter(({ item, i }) => item.kind !== 'unknown' || Number(boxes(item, i).kcal) > 0);
   const unresolved = shown.length - ready.length;
 
   const eatenAt = (item: { minutes: number | null; date: string; mealType: MealType }): Partial<NewFoodLog> =>
     item.minutes !== null ? { eatenAt: toHhMm(item.minutes) } : {};
 
   const save = () => {
-    const batch: QuickLogBatch = { foods: [], waterMl: [], exercises: [], lifts: [] };
+    const batch: Required<QuickLogBatch> = { foods: [], waterMl: [], exercises: [], lifts: [], weight: [], steps: [], sleep: [], measurement: [] };
     for (const { item, i } of ready) {
       switch (item.kind) {
         case 'food':
           if (item.grams <= 0) break;
-          batch.foods!.push({
+          batch.foods.push({
             date: item.date, mealType: item.mealType, name: nameFor(item.said, item.food),
             foodId: isOwnEstimate(item.food) ? undefined : item.food.id,
             grams: item.grams,
@@ -155,37 +160,38 @@ export function QuickLogSheet() {
           // One of it counts as 100 g, so next time "两份" is twice this
           const many = item.amounts.find((a) => a.unit !== 'g' && a.unit !== 'ml' && !a.vague)?.n ?? 1;
           const weight = item.amounts.find((a) => a.unit === 'g' || a.unit === 'ml')?.n;
-          batch.foods!.push({
+          const { kcal, protein } = boxes(item, i);
+          batch.foods.push({
             date: item.date, mealType: item.mealType, name: item.said, grams: Math.round(weight ?? 100 * many),
             servingLabel: tr(locale, '自己估的', 'own estimate'),
-            calories: Math.round(Number(manual[i].kcal)), protein: Math.round(Number(manual[i].protein) || 0),
-            carbs: 0, fat: 0, fiber: 0, ...eatenAt(item),
+            calories: Math.round(Number(kcal)), protein: Math.round(Number(protein) || 0),
+            carbs: item.stated?.carbs ?? 0, fat: item.stated?.fat ?? 0, fiber: 0, ...eatenAt(item),
           });
           break;
         }
         case 'water':
-          batch.waterMl!.push({ date: item.date, ml: item.ml });
+          batch.waterMl.push({ date: item.date, ml: item.ml });
           break;
         case 'exercise':
-          batch.exercises!.push({
+          batch.exercises.push({
             date: item.date, name: item.preset.name, category: item.preset.category, durationMin: item.minutes,
-            met: item.preset.met, caloriesBurned: estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes),
+            met: item.preset.met, caloriesBurned: item.kcal ?? estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes),
           });
           break;
         case 'lift':
-          batch.lifts!.push({ date: item.date, lifts: [item.lift] });
+          batch.lifts.push({ date: item.date, lifts: [item.lift] });
           break;
         case 'weight':
-          batch.weight = { date: item.date, weightKg: item.kg, bodyFatPct: item.bodyFatPct, mood: 'calm' };
+          batch.weight.push({ date: item.date, weightKg: item.kg, bodyFatPct: item.bodyFatPct, mood: 'calm' });
           break;
         case 'steps':
-          batch.steps = { date: item.date, steps: item.steps };
+          batch.steps.push({ date: item.date, steps: item.steps });
           break;
         case 'sleep':
-          batch.sleep = { date: item.date, hours: item.hours, quality: item.hours >= 7 ? 5 : item.hours >= 6 ? 4 : 2 };
+          batch.sleep.push({ date: item.date, hours: item.hours, quality: item.hours >= 7 ? 5 : item.hours >= 6 ? 4 : 2 });
           break;
         case 'measure':
-          batch.measurement = { ...(batch.measurement ?? { date: item.date }), date: item.date, [item.field]: item.cm };
+          batch.measurement.push({ date: item.date, [item.field]: item.cm });
           break;
       }
     }
@@ -210,19 +216,26 @@ export function QuickLogSheet() {
         ];
       case 'lift':
         return [liftLabel(item.lift, locale), setsText(item.lift.sets, liftUnit(weightUnit), locale, liftById(item.lift.id)?.timed)];
-      case 'exercise':
+      case 'exercise': {
+        const burned = item.kcal ?? estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes);
         return [
           exerciseLabel(item.preset.name, locale),
-          tr(locale, `${item.minutes} 分钟，约 ${estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes)} 千卡`, `${item.minutes} min, about ${estimateExerciseBurn(item.preset.met, data.weightKg, item.minutes)} kcal`),
+          item.kcal === undefined
+            ? tr(locale, `${item.minutes} 分钟，约 ${burned} 千卡`, `${item.minutes} min, about ${burned} kcal`)
+            : tr(locale, `${item.minutes} 分钟，${burned} 千卡`, `${item.minutes} min, ${burned} kcal`),
         ];
+      }
     }
   };
+  /** Which day a row goes to, when that is not the day on screen */
+  const dayOf = (item: QuickItem) => (item.date === data.date ? '' : `${item.date.slice(5).replace('-', '/')} `);
 
   /** Where the number came from, and which meal it goes to when that is not the one picked */
   const note = (item: Extract<QuickItem, { kind: 'food' }>): string => {
     const where = item.mealType !== shownMeal || item.date !== data.date
-      ? `${item.date !== data.date ? `${item.date.slice(5).replace('-', '/')} ` : ''}${tr(locale, MEAL_LABEL[item.mealType].zh, MEAL_LABEL[item.mealType].en)}${tr(locale, '，', ', ')}`
+      ? `${dayOf(item)}${tr(locale, MEAL_LABEL[item.mealType].zh, MEAL_LABEL[item.mealType].en)}${tr(locale, '，', ', ')}`
       : '';
+    if (item.kcal !== undefined) return where + tr(locale, '按你说的热量', 'Your own figure');
     if (item.guess) return where + tr(locale, `按「${shortFoodName(item.food.name)}」算的`, `Counted as ${item.food.enName ?? item.food.name}`);
     if (isOwnEstimate(item.food)) return where + tr(locale, '按你上次记的算', 'As you logged it last time');
     if (item.portion === 'usual') return where + tr(locale, '你平时的量', 'Your usual amount');
@@ -317,12 +330,16 @@ export function QuickLogSheet() {
                     </>
                   ) : item.kind === 'unknown' ? (
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-ink">{item.raw}</div>
-                      <div className="text-xs text-brine-t">{tr(locale, '食物库里没有，填一次以后就认识了', 'Not in the list. Enter it once and it will be')}</div>
+                      <div className="truncate text-sm font-medium text-ink">{dayOf(item)}{item.raw}</div>
+                      <div className="text-xs text-brine-t">
+                        {item.kcal !== undefined
+                          ? tr(locale, '按你说的热量', 'Your own figure')
+                          : tr(locale, '食物库里没有，填一次以后就认识了', 'Not in the list. Enter it once and it will be')}
+                      </div>
                     </div>
                   ) : (
                     <>
-                      <div className="min-w-0 flex-1 text-sm font-medium text-ink">{describe(item)[0]}</div>
+                      <div className="min-w-0 flex-1 text-sm font-medium text-ink">{dayOf(item) + describe(item)[0]}</div>
                       <span className="text-sm font-semibold tabular-nums text-ink">{describe(item)[1]}</span>
                     </>
                   )}
@@ -343,7 +360,7 @@ export function QuickLogSheet() {
                           type="number"
                           inputMode="numeric"
                           placeholder="0"
-                          value={manual[i]?.[key] ?? ''}
+                          value={boxes(item, i)[key]}
                           onChange={(e) => setManual((m) => ({ ...m, [i]: { ...m[i], [key]: e.target.value } }))}
                           aria-label={key === 'kcal' ? tr(locale, `${item.raw} 的热量`, `Calories in ${item.raw}`) : tr(locale, `${item.raw} 的蛋白质`, `Protein in ${item.raw}`)}
                           className="lp-inline no-spinner h-8 w-14 bg-transparent pr-1 text-right text-sm font-semibold tabular-nums text-ink outline-none"
@@ -351,12 +368,14 @@ export function QuickLogSheet() {
                         {key === 'kcal' ? tr(locale, '千卡', 'kcal') : tr(locale, '克蛋白质', 'g protein')}
                       </label>
                     ))}
-                    <Button size="sm" variant="subtle" onClick={() => askAi(tr(locale, `帮我估一下「${item.raw}」的热量和蛋白质，并填好记录。`, `Estimate the calories and protein in "${item.raw}" and fill in the entry.`))}>
-                      {tr(locale, '问 AI', 'Ask AI')}
-                    </Button>
+                    {item.kcal === undefined && (
+                      <Button size="sm" variant="subtle" onClick={() => askAi(tr(locale, `帮我估一下「${item.raw}」的热量和蛋白质，并填好记录。`, `Estimate the calories and protein in "${item.raw}" and fill in the entry.`))}>
+                        {tr(locale, '问 AI', 'Ask AI')}
+                      </Button>
+                    )}
                   </div>
                 )}
-                {(item.kind === 'unknown' || (item.kind === 'food' && openRow === i)) && (
+                {((item.kind === 'unknown' && item.kcal === undefined) || (item.kind === 'food' && openRow === i)) && (
                   <NearFoods
                     said={item.said}
                     catalog={catalog}
@@ -402,6 +421,9 @@ export function QuickLogSheet() {
         </>
       ) : (
         <>
+          {text.trim().length > 1 && items.length === 0 && (
+            <p className="mt-4 text-sm text-ink-2">{tr(locale, '这句话里还没看到要记的', 'Nothing to log in this yet')}</p>
+          )}
           {usual.length > 0 && !text.trim() && (
             <div className="mt-5">
               <h3 className="text-sm font-medium text-ink-2">{tr(locale, '你这个点常吃', 'You usually have')}</h3>

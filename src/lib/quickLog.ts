@@ -1,10 +1,11 @@
-import { EXERCISE_PRESETS } from '@/data/exercisePresets';
-import { findAmounts, gramsOf, NUMBER, parseChineseNumber, typicalServing, usualUnit, type Amount } from '@/lib/amounts';
+import { EXERCISE_PRESETS, MORE_SPORTS } from '@/data/exercisePresets';
+import { ENERGY, findAmounts, gramsOf, NUMBER, parseChineseNumber, spokenDecimals, typicalServing, usualUnit, type Amount } from '@/lib/amounts';
 import { addDaysIso } from '@/lib/date';
 import { guessMealType, MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { liftUnit, readLifts, type LiftGaps } from '@/lib/lifts';
 import { isKnownName, isNote, isPlaceOnly, isShop, readFoods, shield, stripFiller } from '@/lib/foodMatch';
 import { scaleFoodMacros } from '@/lib/nutrition';
+import { MEAL_LABEL } from '@/lib/mealLabels';
 import { fromDisplayWeight, type WeightUnit } from '@/lib/units';
 import type { ExercisePreset, FoodItem, LiftEntry, MacroValues, MealType } from '@/types/health';
 
@@ -21,6 +22,10 @@ interface FoodPiece {
   /** Just the name, for learning what this person means by it */
   said: string;
   amounts: Amount[];
+  /** The energy they gave themselves, which beats the list */
+  kcal?: number;
+  /** Grams read off a label */
+  stated?: Partial<Pick<MacroValues, 'protein' | 'carbs' | 'fat'>>;
   mealType: MealType;
   minutes: number | null;
   date: string;
@@ -48,7 +53,7 @@ export type QuickItem =
   | { kind: 'water'; raw: string; ml: number; date: string }
   | { kind: 'weight'; raw: string; kg: number; bodyFatPct?: number; date: string }
   | { kind: 'steps'; raw: string; steps: number; date: string }
-  | { kind: 'exercise'; raw: string; preset: ExercisePreset; minutes: number; date: string }
+  | { kind: 'exercise'; raw: string; preset: ExercisePreset; minutes: number; kcal?: number; date: string }
   | { kind: 'lift'; raw: string; lift: LiftEntry; missing: LiftGaps; date: string }
   | { kind: 'sleep'; raw: string; hours: number; date: string }
   | { kind: 'measure'; raw: string; field: 'waistCm' | 'hipCm' | 'chestCm' | 'armCm' | 'thighCm'; cm: number; date: string };
@@ -105,6 +110,61 @@ function show(n: number): string {
   return n === 0.5 ? '半' : String(Math.round(n * 100) / 100);
 }
 
+const LABEL: [keyof NonNullable<FoodPiece['stated']>, RegExp][] = ([
+  ['protein', '蛋白质', 'protein(?!\\s*(?:bar|powder|shake|drink|cookie|chip))'],
+  ['carbs', '碳水(?:化合物)?', 'carbs?'],
+  ['fat', '脂肪', 'fat'],
+] as const).map(([key, zh, en]) => [
+  key,
+  new RegExp(`(?:含|有)?(?:${zh}|\\b${en}\\b)\\s*(?:约|大约|大概|有|是|:)?\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*(?:g|克)(?![a-z])|(\\d{1,3}(?:\\.\\d+)?)\\s*(?:g|克)\\s*(?:的|of)?\\s*(?:${zh}|\\b${en}\\b)`, 'i'),
+]);
+
+/** Their figure for the energy, with protein, carbs and fat in the proportions of the food */
+export function withEnergy(macros: MacroValues, kcal: number): MacroValues {
+  const k = macros.calories > 0 ? kcal / macros.calories : 0;
+  const part = (n: number) => (k ? Number((n * k).toFixed(1)) : n);
+  return { calories: Math.round(kcal), protein: part(macros.protein), carbs: part(macros.carbs), fat: part(macros.fat), fiber: part(macros.fiber) };
+}
+
+/** What a row comes to at some weight: the list's numbers, with what they stated themselves on top */
+export function macrosFor(food: FoodItem, grams: number, said: Pick<QuickFood, 'kcal' | 'stated'>, saidGrams = grams): MacroValues {
+  const share = saidGrams > 0 ? grams / saidGrams : 1;
+  const listed = scaleFoodMacros(food, grams);
+  const macros = said.kcal === undefined ? listed : withEnergy(listed, said.kcal * share);
+  const label = Object.fromEntries(Object.entries(said.stated ?? {}).map(([key, n]) => [key, Number((n * share).toFixed(1))]));
+  return { ...macros, ...label };
+}
+
+function statedEnergy(item: QuickFood, kcal: number): QuickFood {
+  // With no amount given, more energy means more of it
+  const guessed = item.portion !== 'said' && item.macros.calories > 0;
+  const grams = guessed ? Math.max(1, Math.min(5000, Math.round((item.grams * kcal) / item.macros.calories))) : item.grams;
+  return {
+    ...item, kcal, grams, portion: 'said', servingLabel: guessed ? `${grams}g` : item.servingLabel,
+    macros: macrosFor(item.food, grams, { kcal, stated: item.stated }),
+  };
+}
+
+/** One figure for several things: "米饭和麻辣香锅，一共900大卡" */
+function shareEnergy(items: QuickItem[], at: number[], kcal: number): boolean {
+  const eaten = at.filter((i) => items[i].kind === 'food' || items[i].kind === 'unknown');
+  const strange = eaten.filter((i) => items[i].kind === 'unknown');
+  const sum = eaten.reduce((n, i) => n + (items[i].kind === 'food' ? (items[i] as QuickFood).macros.calories : 0), 0);
+  if (!eaten.length || strange.length > 1 || (strange.length === 1 ? kcal <= sum : sum <= 0)) return false;
+  if (strange.length === 1) {
+    items[strange[0]] = { ...(items[strange[0]] as QuickUnknown), kcal: Math.round(kcal - sum) };
+    return true;
+  }
+  let left = Math.round(kcal);
+  eaten.forEach((i, n) => {
+    const food = items[i] as QuickFood;
+    const share = n === eaten.length - 1 ? left : Math.round((food.macros.calories * kcal) / sum);
+    left -= share;
+    items[i] = statedEnergy(food, share);
+  });
+  return true;
+}
+
 // ---------------------------------------------------------------- cutting a sentence into foods
 
 const SEPARATOR = new RegExp(
@@ -122,10 +182,11 @@ const SEPARATOR = new RegExp(
 interface Piece {
   name: string;
   amounts: Amount[];
+  kcal?: number;
   raw: string;
 }
 
-type Token = { start: number; end: number; text?: string; amount?: Amount; only?: boolean };
+type Token = { start: number; end: number; text?: string; amount?: Amount; kcal?: number };
 
 /** Pair up names and amounts, whichever comes first: "两个鸡蛋一杯豆浆", "鸡蛋两个 豆浆一杯" */
 function pairUp(text: string, restore: (s: string) => string, catalog: FoodItem[]): Piece[] {
@@ -162,6 +223,15 @@ function pairUp(text: string, restore: (s: string) => string, catalog: FoodItem[
     const aside = /的$/.test(said) && names[i + 1] !== undefined && !isKnownName(said, catalog);
     if (!t.text || aside || isPlaceOnly(said) || !stripFiller(said) || (names.length > 1 && isShop(said))) tokens.splice(tokens.indexOf(t), 1);
   });
+  // "三明治350大卡", "350大卡的三明治": energy goes to the name before it, or after when that one has some
+  const energy = tokens.filter((t) => t.amount?.unit === 'kcal');
+  for (const e of energy) {
+    const free = (t: Token) => t.text !== undefined && t.kcal === undefined;
+    const before = tokens.slice(0, tokens.indexOf(e)).reverse().find((t) => t.text !== undefined);
+    const owner = before && free(before) ? before : tokens.slice(tokens.indexOf(e)).find(free);
+    if (owner) owner.kcal = e.amount!.n;
+    tokens.splice(tokens.indexOf(e), 1);
+  }
   if (!tokens.length) return [];
 
   const amountFirst = Boolean(tokens[0].amount);
@@ -172,7 +242,7 @@ function pairUp(text: string, restore: (s: string) => string, catalog: FoodItem[
   tokens.forEach((t, i) => {
     if (t.text !== undefined) {
       const start = held[0]?.start ?? t.start;
-      out.push({ name: t.text, amounts: held.map((h) => h.amount!), raw: '', start, end: t.end });
+      out.push({ name: t.text, amounts: held.map((h) => h.amount!), kcal: t.kcal, raw: '', start, end: t.end });
       held = [];
       return;
     }
@@ -193,7 +263,7 @@ function pairUp(text: string, restore: (s: string) => string, catalog: FoodItem[
       last.end = h.end;
     }
   }
-  return out.map((p) => ({ name: p.name, amounts: p.amounts, raw: text.slice(p.start, p.end) }));
+  return out.map((p) => ({ name: p.name, amounts: p.amounts, kcal: p.kcal, raw: text.slice(p.start, p.end) }));
 }
 
 /** What is left of a text once the amounts are taken out */
@@ -207,14 +277,20 @@ const EXERCISE_WORDS: [id: string, words: RegExp, minutesPerKm?: number][] = [
   ['jogging', /慢跑|跑步机(?!.*(?:走|爬坡))|跑步(?!机)|跑了|晨跑|夜跑|\bjog(?:ging|ged)?\b|\bran\b|\brun(?:ning)?\b/i, 6.5],
   ['strength-training', /力量训练|力量|无氧|撸铁|举铁|器械|健身房|健身(?!餐|饭|食)|卧推|深蹲|硬拉|推举|推肩|引体|划船|弯举|下拉|俯卧撑|仰卧起坐|卷腹|平板支撑|臀推|腿举|练了?.{0,8}?(?:胸|背|腿|肩|臀|手臂|胳膊|核心|腹)|私教课?|\b(?:(?:went to|hit|at) )?(?:the )?gym\b|\blift(?:ing|ed)?\b|\bweights\b|\bworked out\b|\bworkout\b|\b(?:leg|push|pull|chest|back|arm|shoulder|upper|lower)(?: body)? day\b|\bsquat(?:s|ted)?\b|\bdeadlifts?\b|\bbench(?: press)?\b/i],
   ['cycling', /动感单车|单车|骑车|骑行|骑了|\bcycling\b|\bbik(?:e|ed|ing)\b(?: rides?\b)?/i, 3.5],
-  ['elliptical', /椭圆机|爬楼机|登山机|太空漫步机|(?<!无)有氧(?:运动|训练|器械|操)?|跳舞|跳操|广场舞|\belliptical\b|\bstair ?master\b|\bcardio\b|\bzumba\b|\bdanc(?:e|ed|ing)\b/i],
+  ['elliptical', /椭圆机|爬楼梯?机|登山机|太空漫步机|(?<!无)有氧(?:运动|训练|器械|操)?|跳操|\belliptical\b|\bstair ?master\b|\bcardio\b/i],
   ['swimming', /游泳|游了|\bsw(?:im|am|imming)\b/i, 25],
   ['hiit-home', /帕梅拉|燃脂操|健身操|周六野|\bhiit\b/i],
   ['jump-rope', /跳绳|\bjump(?:ed)? rope\b/i],
-  ['badminton', /羽毛球|乒乓球|网球|篮球|足球|排球|打球|(?:\bplay(?:ed|ing)? )?\b(?:badminton|tennis|basketball|soccer)\b/i],
-  ['pilates-yoga', /普拉提|瑜伽|拉伸|(?:\bdid )?\b(?:yoga|pilates|stretch(?:ing|ed)?)\b/i],
-  ['brisk-walk', /快走|散步|散了?个?步|走路|爬坡|遛弯|遛狗|徒步|爬山|走了|(?:\btreadmill )?(?:\bincline )?\bwalk(?:ing|ed)?\b(?: (?:the|my) dog)?|\bhik(?:e|ed|ing)\b/i, 12],
+  ['badminton', /羽毛球|\b(?:play(?:ed|ing)? )?badminton\b/i],
+  ['pilates-yoga', /普拉提|(?:\bdid )?\bpilates\b/i],
+  ['brisk-walk', /快走|走路|爬坡|走了|(?:\btreadmill )?(?:\bincline )?\bwalk(?:ing|ed)?\b/i, 12],
 ];
+/** A named sport comes first: "划船机" is not the lift, and a game of basketball is not "打球" */
+const SPORTS: [id: string, words: RegExp, minutesPerKm?: number][] = [
+  ...MORE_SPORTS.map((s): [string, RegExp, number?] => [s.id, s.words, { hiking: 15, strolling: 14 }[s.id]]),
+  ...EXERCISE_WORDS,
+];
+const SPORT_BY_ID = new Map<string, ExercisePreset>([...EXERCISE_PRESETS, ...MORE_SPORTS].map((p) => [p.id, p]));
 
 const MEAL_WORDS: [MealType, RegExp][] = [
   ['breakfast', /早餐|早饭|早点|\bbreakfast\b/i],
@@ -246,8 +322,20 @@ const RAW = /生重|生的|未煮|煮前|下锅前|(?<![一-龥])生(?=[鸡牛�
 const RAW_MEAT = 0.87;
 
 /** Things people type that are not a record of anything */
-const CHATTER = /请客|^(?:什么|啥|多少|体重|体脂率?|步数|[腰臀胸臂]围|大?腿围?|睡眠|运动|weight|steps|sleep)$|^休息(?:日|了|一天)?$|^(?:高|低|无|断)?碳水?(?:日|饮食)?$|血糖|体重(?:降|掉|涨|升|没变|不变|稳)|心情|好累|好饿|好困|太饿|太困|不舒服|减肥|加油|下班|上班|开会|出差|生理期|姨妈|便秘|失眠|没胃口/;
-const DID_NOT = /(?:没有?|不|未|忘了?)(?:怎么|想|打算|来得及|去|再|好好)?(?:吃|喝|练|健身|运动|训练|锻炼|跑|动)|\b(?:skipped|no) (?:breakfast|lunch|dinner)\b|\bdidn'?t (?:eat|have|drink)\b/i;
+const CHATTER = /请客|^(?:什么|啥|多少|体重|体脂率?|步数|[腰臀胸臂]围|大?腿围?|睡眠|运动|weight|steps|sleep)$|^休息(?:日|了|一天)?$|^(?:高|低|无|断)?碳水?(?:日|饮食)?$|血糖|体重(?:降|掉|涨|升|没变|不变|稳)|心情|好累|好饿|好困|太饿|太困|不舒服|减肥|加油|下班|上班|开会|出差|生理期|姨妈|便秘|失眠|没胃口|断食|禁食|\bfast(?:ed|ing)\b|\btoo much\b|\bstuffed\b/i;
+const DID_NOT = /(?:没有?|不|未|忘(?:了|记)?)(?:怎么|想|打算|来得及|去|再|好好)?(?:吃|喝|练|健身|运动|训练|锻炼|跑|动)|(?:想|馋)(?:吃|喝)|差点(?:儿|就)?(?:吃|喝)|拒绝|戒[了掉]|(?<!没|没能)忍住|\b(?:skipped|no) (?:breakfast|lunch|dinner)\b|\bdidn'?t (?:eat|have|drink)\b/i;
+const DID = /(?:吃|喝|来|点|炫|啃|练|跑|走|骑|游)了/;
+
+/** The part of a clause that did happen: "没吃米饭喝了杯牛奶" is a glass of milk */
+function whatHappened(text: string): string | null {
+  const no = DID_NOT.exec(text);
+  if (!no) return text;
+  const before = text.slice(0, no.index);
+  const after = text.slice(no.index + no[0].length);
+  const yes = DID.exec(after);
+  const kept = `${DID.test(before) ? before : ' '} ${yes ? after.slice(yes.index) : ''}`;
+  return kept.trim() ? ` ${kept} ` : null;
+}
 
 function readClock(text: string): { minutes: number; rest: string } | null {
   const m =
@@ -283,13 +371,13 @@ function takeMinutes(text: string): { minutes: number; rest: string } | null {
   return null;
 }
 
-const ACTIVITY = new RegExp(`${EXERCISE_WORDS.map(([, re]) => re.source).join('|')}|睡了?|\\bsle(?:pt|ep)\\b`, 'gi');
+const ACTIVITY = new RegExp(`${SPORTS.map(([, re]) => re.source).join('|')}|睡了?|\\bsle(?:pt|ep)\\b`, 'gi');
 const SPELL = /分钟|小时|钟头|公里|千米|\d\s*(?:km|k|mins?|minutes?|h|hrs?|hours?|miles?)\b/i;
 
 /** "快走40分钟睡了7小时" says how long for each. Cut so that every number stays beside its own activity. */
 function oneSportEach(clause: string): string[] {
   const words = [...clause.matchAll(ACTIVITY)].map((m) => ({
-    at: m.index, end: m.index + m[0].length, kind: EXERCISE_WORDS.find(([, re]) => re.test(m[0]))?.[0] ?? 'sleep',
+    at: m.index, end: m.index + m[0].length, kind: SPORTS.find(([, re]) => re.test(m[0]))?.[0] ?? 'sleep',
   }));
   if (!SPELL.test(clause) || new Set(words.map((w) => w.kind)).size < 2) return [clause];
   // "40分钟快走 30分钟力量" has the numbers first
@@ -340,14 +428,25 @@ function readDay(text: string, today: string): { offset: number; night: boolean;
     const offset = week[1] ? -(((dow + 6) % 7) + 7) + ((want + 6) % 7) : -((dow - want + 7) % 7);
     return { offset, night: false, rest: text.replace(week[0], ' ') };
   }
+  if (/周末/.test(text)) {
+    const dow = new Date(base).getUTCDay();
+    return { offset: dow === 6 ? 0 : -dow, night: false, rest: text.replace(/上?周末/, ' ') };
+  }
   return null;
 }
 
 /** Words around an amount that name nothing */
-const AROUND_AMOUNT = /大概|大约|差不多|左右|一共|总共|[用耗]时|花了|[吃喝用]了|[约共就只才有了的吧啊]|\babout\b|\baround\b|\broughly\b/gi;
+const AROUND_AMOUNT = /大概|大约|差不多|左右|一共|总共|估计|应该|可能|[用耗]时|花了|[吃喝用]了|[约共就只才有了的吧啊]|\babout\b|\baround\b|\broughly\b/gi;
+const TOTAL = /一共|总共|合计|共计|加起来|全部|总热量|[吃喝]了|摄入|\btotal\b|\baltogether\b/i;
+const AROUND_ENERGY = /合计|共计|加起来|全部|总热量|热量|摄入|消耗|燃烧|\btotal\b|\baltogether\b|\bburn(?:ed|t)?\b/gi;
 const NOT_A_THING = new RegExp([...MEAL_WORDS, ...DAY_PARTS].map(([, re]) => re.source).join('|'), 'gi');
 const hasNumber = (s: string) => /\d/.test(s) || findAmounts(s).length > 0;
 const isTime = (s: string) => /小时|钟头|分钟|\d\s*(?:mins?|minutes?|h|hrs?|hours?)\b/i.test(s);
+
+const energyIn = (s: string) => findAmounts(s).find((a) => a.unit === 'kcal');
+/** "估计吃了1500大卡", "中午800大卡" */
+const isEnergyOnly = (s: string) =>
+  energyIn(s) !== undefined && !/[a-z一-龥]/i.test(cut(s, findAmounts(s)).replace(AROUND_ENERGY, ' ').replace(NOT_A_THING, ' ').replace(AROUND_AMOUNT, ' '));
 
 function isAmountOnly(clause: string): boolean {
   const plain = clause
@@ -369,7 +468,7 @@ function rejoinAmounts(clauses: string[]): string[] {
     // "两个包子，豆沙的" says what kind. Sugar changes the numbers, so that one is read
     if (before !== undefined && /^[一-龥]{1,6}的$/.test(clause) && !/糖|冰/.test(clause)) continue;
     const named = before !== undefined && /[a-z一-龥]/i.test(before.replace(NOT_A_THING, ' ').replace(AROUND_AMOUNT, ' '));
-    if (!isAmountOnly(clause)) {
+    if (!isAmountOnly(clause) || isEnergyOnly(clause)) {
       out.push(`${ahead}${clause}`);
       ahead = '';
     } else if (named && (!hasNumber(before) || (isTime(clause) && !isTime(before)))) out[out.length - 1] = `${before} ${clause}`;
@@ -382,10 +481,29 @@ function rejoinAmounts(clauses: string[]): string[] {
 
 // ---------------------------------------------------------------- the sentence
 
+/** "1. 鸡蛋 2个", "① 鸡蛋两个": the number of a line in a list is not an amount */
+function withoutNumbering(input: string): string {
+  const oneLine = /(?:^|\s)1\s*[.、)）．]\s*[^\d\s][\s\S]*\s2\s*[.、)）．]\s*[^\d\s]/.test(input);
+  return input
+    .replace(/[①-⑳]\s*/g, '\n')
+    .replace(/(^|[\n;；])[ \t]*[(（]?(?:[12]?\d|30)\s*[.、)）．][ \t]*(?=[^\d\s])/g, '$1')
+    .replace(oneLine ? /(?:^|\s)(?:[12]?\d|30)\s*[.、)）．]\s*(?=[^\d\s])/g : /(?!)/, '\n')
+    .replace(/第[一二三四五六七八\d]+[餐顿]\s*[:：]?/g, ' ');
+}
+
+const inDigits = (_: string, before: string, n: string) => `${before}${parseChineseNumber(n) ?? n}`;
+
+/** Meals named after how they were cooked, when the list says what was in them: counting both is counting twice */
+const MADE_OF: Record<string, RegExp> = {
+  'bbq-skewers': /串|烤|板筋|脆骨|腰子|生蚝|韭菜|鸡胗|鸡翅|鸡爪|茄子/,
+  'korean-bbq': /五花|牛舌|牛肋|肥牛|牛小排|梅花肉|猪颈|烤/,
+  'spicy-hotpot': /毛肚|百叶|肥牛|肥羊|牛肉|羊肉|虾滑|丸|黄喉|鸭血|鸭肠|午餐肉|冻豆腐|豆皮|宽粉|金针菇|藕|肉卷/,
+  'hotpot-beef-clear': /毛肚|百叶|肥牛|肥羊|牛肉|羊肉|虾滑|丸|黄喉|鸭血|午餐肉|冻豆腐|豆皮|宽粉|金针菇|藕|肉卷/,
+};
+
 export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] {
   const unit = ctx.weightUnit ?? 'kg';
-  const text = input
-    .normalize('NFKC')
+  const text = spokenDecimals(withoutNumbering(input).normalize('NFKC'))
     .replace(/⁄/g, '/')
     .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, '')
     .replace(/[()[\]{}【】「」『』<>《》]/g, ' ')
@@ -395,6 +513,15 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
     // "火锅：肥牛200g 毛肚100g" lists what was in it
     .replace(/(?:火锅|烧烤|烤肉|麻辣烫|冒菜|麻辣香锅|沙拉|外卖|自助餐?):(?=\s*\S)/g, ' ')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    // "一万两千三百步", "体重一百四十二斤"
+    .replace(/()([一二两三四五六七八九十][零一二两三四五六七八九十百千万]+)(?=多?\s*步)/g, inDigits)
+    .replace(/((?:体重|称了?|上秤|空腹)[是为到了:\s]*)([一二三四五六七八九十百零两]{2,})/g, inDigits)
+    .replace(/()([一二三四五六七八九][零一二两三四五六七八九十百]{2,})(?=\s*(?:斤|公斤|千克|kg))/gi, inDigits)
+    .replace(/(?:都|全)?(?:做到|练到|直到|到|至)?力竭/g, ' ')
+    .replace(/(?:[一二两三四五\d]+|几)?顿(?:饭|正餐|大餐)/g, ' ')
+    // "热量350", and "米饭和麻辣香锅一共900大卡"
+    .replace(new RegExp(`热量\\s*(?:大概|大约|约|是|有|:)?\\s*(\\d{2,4})(?![\\d.]|\\s*(?:${ENERGY}))`, 'gi'), '$1大卡')
+    .replace(new RegExp(`(?<=[^\\s,;。!])\\s*(?=(?:一共|总共|合计|共计|加起来|总热量)[^,;。\\d]{0,6}\\d+\\s*(?:${ENERGY}))`, 'gi'), ',')
     // "昨晚11点睡，早上7点起" is one night. A nap is not: it would replace the night in the diary
     .replace(/(点(?:半|\d{1,2}分?)?[^,;。]{0,3}(?:睡|上床)[^,;。]{0,3})[,;]\s*(?=[^,;。]{0,8}点(?:半|\d{1,2}分?)?[^,;。]{0,3}(?:起|醒))/g, '$1 ')
     .replace(new RegExp(`(?:中午|下午)?(?:睡了?个?)?(?:午睡|午觉|小睡|打了?个?盹)了?(?:大概|约|会儿?)?(?:\\s*${NUMBER}\\s*个?半?\\s*(?:小时|分钟|分))?`, 'g'), ' ')
@@ -408,6 +535,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
     .replace(/(早餐|早点|早饭)(?:店|铺|摊子?|车)(?:里|上|那)?(?:买|吃|点)?的?/g, '$1 ')
     // "美式一杯，加奶": a splash of it, not a glass
     .replace(/((?:咖啡|美式|红茶)[^,;。]*)[,;]\s*(?=加(?:了|点|一点)*(?:牛|鲜)?奶(?:[,;。\s]|$))/g, '$1 ')
+    .replace(/\b(half )?(?:an? |one )?(?=(?:gallons?|quarts?|pints?)\b)/gi, (all: string, half?: string) => (half ? '0.5 ' : all ? '1 ' : ''))
     .replace(/\bhalf an hour\b/gi, '30 min')
     .replace(/\b(\d+)\s*h(?:rs?)?\s*(\d{1,2})\s*m\b/gi, '$1 h $2 min')
     .replace(/\b(?:an|one) hour and a half\b/gi, '90 min')
@@ -423,6 +551,8 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
   let mealType: MealType = ctx.mealType ?? guessMealType(ctx.minutes ?? ctx.nowMinutes);
   let minutes: number | null = ctx.minutes ?? null;
   const items: QuickItem[] = [];
+  /** Where the foods of the latest clause that had any begin */
+  let lastEaten = 0;
   const near = (kg: number) => (ctx.lastWeightKg ? Math.abs(kg - ctx.lastWeightKg) / ctx.lastWeightKg < 0.12 : false);
 
   // Sets come out first: commas and spaces separate them, and would cut them up below
@@ -441,7 +571,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
 
   // Cut before each meal word so "早餐鸡蛋午餐牛肉面" becomes two clauses
   const cutUp = withoutLifts
-    .split(/[,;；。!\n]+|\.(?=\s|$)|(?=早餐|早饭|午餐|午饭|中饭|晚餐|晚饭|加餐|夜宵|宵夜|下午茶|体重|喝水|步数)|(?<=\S)(?=(?:早上|中午|下午|晚上)(?:吃|喝|又|还|来))/)
+    .split(/[,;；。!\n]+|\.(?=\s|$)|(?<!没有?|不|未|忘[了记]?|怎么|想)(?=早餐|早饭|午餐|午饭|中饭|晚餐|晚饭|加餐|夜宵|宵夜|下午茶|体重|喝水|步数)|(?<=\S)(?=(?:早上|中午|下午|晚上)(?:吃|喝|又|还|来))/)
     .map((c) => c.trim())
     .filter(Boolean);
 
@@ -464,7 +594,27 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       date = ctx.date;
       lastNight = false;
     }
-    if (DID_NOT.test(rest)) continue;
+    const did = whatHappened(rest);
+    if (did === null) continue;
+    rest = did;
+
+    const figure = isEnergyOnly(clause) ? energyIn(clause)!.n : null;
+    if (figure !== null) {
+      const latest = items.at(-1);
+      if (latest?.kind === 'exercise') {
+        items[items.length - 1] = { ...latest, kcal: figure };
+        continue;
+      }
+      // For the thing just said, or for the whole meal: whichever the figure fits better
+      const eaten = items.flatMap((x, i) => ((x.kind === 'food' || x.kind === 'unknown') && x.kcal === undefined ? [i] : []));
+      const newest = eaten.length ? (items[eaten.at(-1)!] as QuickFood) : undefined;
+      const meal = eaten.filter((i) => (items[i] as QuickFood).mealType === newest!.mealType && (items[i] as QuickFood).date === newest!.date);
+      const last = eaten.filter((i) => i >= lastEaten);
+      const sum = (at: number[]) => at.reduce((n, i) => n + (items[i].kind === 'food' ? (items[i] as QuickFood).macros.calories : NaN), 0);
+      const off = (at: number[]) => Math.abs(Math.log(figure / sum(at)));
+      const whole = TOTAL.test(clause) || off(meal) < off(last);
+      if (shareEnergy(items, whole ? meal : last, figure)) continue;
+    }
 
     // --- Body and activity first: they carry their own keywords
     const fat = take(/体脂率?\s*(?:是|为|:)?\s*(\d{1,2}(?:\.\d+)?)\s*%?/) ?? take(/\b(\d{1,2}(?:\.\d+)?)\s*%?\s*body ?fat\b/i);
@@ -491,11 +641,15 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       else items.push({ kind: 'unknown', raw: fat[0].trim(), said: fat[0].trim(), amounts: [], mealType, minutes, date });
     }
 
-    for (let measure; (measure = take(/(腰围|臀围|胸围|臂围|大腿围?|腿围|\bwaist|\bhips?|\bchest|\barm|\bthigh)\s*(?:是|为|:)?\s*(\d{2,3}(?:\.\d+)?)\s*(cm|厘米|in(?:ch(?:es)?)?)?(?![\d个gk克])/i)); ) {
-      const key = measure[1].toLowerCase();
+    for (let measure; (measure = take(/(?:左|右|\bleft |\bright )?(腰围|臀围|胸围|臂围?|(?:手|大|上)臂围?|大腿围?|腿围|\bwaist|\bhips?|\bchest|\barm|\bthigh)\s*(?:是|为|:)?\s*(\d{2,3}(?:\.\d+)?)\s*(cm|厘米|in(?:ch(?:es)?)?)?(?![\d个gk克])/i)); ) {
+      const key = measure[1].toLowerCase().replace(/^[手大上](?=臂)/, '');
       const field = ({ 腰: 'waistCm', 臀: 'hipCm', 胸: 'chestCm', 臂: 'armCm', w: 'waistCm', h: 'hipCm', c: 'chestCm', a: 'armCm' } as const)[key[0] as '腰'] ?? 'thighCm';
       const cm = Number(measure[2]) * (/^in/i.test(measure[3] ?? '') ? 2.54 : 1);
-      items.push({ kind: 'measure', raw: measure[0].trim(), field, cm: Math.round(cm * 10) / 10, date });
+      const twin = items.findIndex((x) => x.kind === 'measure' && x.field === field && x.date === date);
+      const other = items[twin];
+      // "左臂35 右臂36": one figure for both
+      if (other?.kind === 'measure') items[twin] = { ...other, raw: `${other.raw} ${measure[0].trim()}`, cm: Math.round((other.cm + cm) * 5) / 10 };
+      else items.push({ kind: 'measure', raw: measure[0].trim(), field, cm: Math.round(cm * 10) / 10, date });
     }
 
     const steps =
@@ -529,39 +683,47 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
         hours = Number(plain[1]);
         rest = rest.replace(plain[0], ' ');
       }
-      rest = rest.replace(/睡得(?:不太?|很|挺|比较|特别|有点)?(?:好|差|香|浅|沉|晚|早|少|够|踏实)|睡眠|睡觉|睡了|入睡|睡|\bslept\b|\bsleep\b/gi, ' ');
+      rest = rest.replace(/睡得(?:不太?|很|挺|比较|特别|有点)?(?:好|差|香|浅|沉|晚|早|少|够|踏实)|(?:睡眠|睡觉)(?:时间|时长)?|睡了|入睡|睡|\bslept\b|\bsleep\b/gi, ' ');
       if (hours > 0 && hours <= 16) {
         // A night belongs to the morning it ends on, and says nothing about the next clause
-        items.push({ kind: 'sleep', raw: clause, hours, date: day && day.offset < 0 ? addDaysIso(date, 1) : date });
+        items.push({ kind: 'sleep', raw: clause, hours: Math.round(hours * 100) / 100, date: day && day.offset < 0 ? addDaysIso(date, 1) : date });
         if (day) date = ctx.date;
       }
     }
 
     // "练完", "健身后": when they ate, not another session
+    const burn = take(new RegExp(`(?:总|共|约)?(?:消耗|燃烧|燃脂|烧了|\\bburn(?:ed|t)?)(?:了|约|大约|大概|差不多|:|\\s)*(${NUMBER})\\s*(?:${ENERGY})?(?![a-z])`, 'i'));
     rest = rest
       .replace(/(?:平均|最大|最高)?心率\S*|配速\S*|消耗\S*|[用耗]时/g, ' ')
       .replace(/(?:健身|运动|训练|练|跑步?|游泳|锻炼)(?:完了?|后|前|结束)(?!.{0,6}(?:分钟|小时|公里))/g, ' ')
       .replace(/\b(?:before|after|pre|post)[- ]?(?:(?:the|my|a|an) )?(?:gym|work(?:ing)? ?outs?|training|run(?:ning)?|swim(?:ming)?|walk(?:ing)?|exercis(?:e|ing)|lifting)\b/gi, ' ');
-    const sport = EXERCISE_WORDS.find(([, re]) => re.test(rest));
+    const sport = SPORTS.find(([, re]) => re.test(rest));
     if (sport) {
       const [id, words, perKm] = sport;
-      const preset = EXERCISE_PRESETS.find((p) => p.id === id)!;
+      const preset = SPORT_BY_ID.get(id)!;
       const spell = takeMinutes(rest);
       if (spell) rest = spell.rest;
-      const far = take(new RegExp(`(${NUMBER})\\s*(公里|千米|km|k(?![a-z])|英里|miles?|mi(?![a-z]))`, 'i'));
+      const far = take(new RegExp(`(${NUMBER})\\s*(公里|千米|km|k(?![a-z])|英里|miles?|mi(?![a-z]))(半)?`, 'i'));
       const metres = !far && perKm ? take(/(\d{2,5})\s*(?:米|m(?![a-z]))/i) : null;
-      const km = far ? (parseChineseNumber(far[1]) ?? 0) * (/英里|mi/i.test(far[2]) ? 1.61 : 1) : metres ? Number(metres[1]) / 1000 : 0;
+      const km = far ? ((parseChineseNumber(far[1]) ?? 0) + (far[3] ? 0.5 : 0)) * (/英里|mi/i.test(far[2]) ? 1.61 : 1) : metres ? Number(metres[1]) / 1000 : 0;
       const jumps = id === 'jump-rope' ? take(/(\d{2,5})\s*(?:个|下|次)/) : null;
+      // "一节瑜伽课" is about an hour, "两场篮球" two games
+      const times = take(new RegExp(`(${NUMBER})?\\s*([节堂场])`));
+      const each = times?.[2] === '场' ? preset.defaultMinutes : 60;
+      const spent = energyIn(rest);
+      if (spent) rest = cut(rest, [spent]);
+      const kcal = burn ? (parseChineseNumber(burn[1]) ?? undefined) : spent?.n;
       const word = take(words);
-      const mins = spell?.minutes ?? (km && perKm ? km * perKm : jumps ? Number(jumps[1]) / 110 : preset.defaultMinutes);
+      const mins = spell?.minutes ?? (km && perKm ? km * perKm : jumps ? Number(jumps[1]) / 110 : times ? each * (parseChineseNumber(times[1] ?? '一') ?? 1) : preset.defaultMinutes);
       // The walk in "走了8000步", "散步8000步" is already counted as steps
       // and "练胸" beside sets names the session those sets make up
-      const counted = /^(?:走了|骑了|游了)$/.test(word?.[0] ?? '') || (id === 'brisk-walk' && Boolean(steps));
+      const counted = /^(?:走了|骑了|游了)$/.test(word?.[0] ?? '') || (/^(?:brisk-walk|strolling)$/.test(id) && Boolean(steps));
       const real = spell || km || jumps || !(counted || (id === 'strength-training' && liftedOn.has(date)));
       if (real && mins > 0 && mins <= 600) {
-        items.push({ kind: 'exercise', raw: clause, preset, minutes: Math.max(1, Math.round(mins)), date });
+        items.push({ kind: 'exercise', raw: clause, preset, minutes: Math.max(1, Math.round(mins)), date, ...(kcal && kcal >= 5 && kcal <= 5000 ? { kcal } : {}) });
       }
-      for (const [, re] of EXERCISE_WORDS) rest = rest.replace(re, ' ');
+      for (const [, re] of SPORTS) rest = rest.replace(re, ' ');
+      rest = rest.replace(/课程?|(?:上|练|做|打|踢|去|参加)了?(?=\s)/g, ' ');
     }
 
     // --- When
@@ -580,9 +742,18 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
 
     // --- What
     const before = items.length;
-    const some = take(/(?:只|就)?[吃喝]了(?:大概|差不多)?(一半|大半|小半|[二三四五六八十]分之[一二三四五])|剩了?(一半)|\bate (half)\b/i);
+    const stated: FoodPiece['stated'] = {};
+    // "30g protein" on its own is a scoop of powder; beside an energy figure it is off a label
+    if (/蛋白质|碳水|脂肪/.test(rest) || energyIn(text)) {
+      for (const [key, re] of LABEL) {
+        const m = take(re);
+        if (m) stated[key] = Number(m[1] ?? m[2]);
+      }
+    }
+    const some = take(/(?:只|就)?[吃喝]了(?:大概|差不多)?(一半|大半|小半|[二三四五六八十]分之[一二三四五])|剩了?(一半)|的(一半|大半|小半|[二三四五六八十]分之[一二三四五])(?=\s|$)|\bate (half)\b/i);
     rest = rest
       .replace(/(?:和|跟)?(?:朋友|同事|家人|对象|老公|老婆|男朋友|女朋友|室友|同学)们?(?:一起)?/g, ' ')
+      .replace(/(?:别人|老板|客户|领导|朋友|同事|室友)请(?:我|我们)?(?:客)?(?=[吃喝\s])/g, ' ')
       .replace(/[一两三四五六七八九十\d]+个?人/g, ' ')
       .replace(/[吃喝]得(?:比较|很|挺|有点|特别|非常|超|太|不)?(?:清淡|健康|简单|少|多|饱|油腻|油|咸|随便|开心|爽|好|差|晚|早)(?:了|就是|就|只有|只)?/g, ' ')
       .replace(/\b(with|and) (?:an )?((?:fried|boiled|poached) )?egg\b/gi, '$1 an $2egg')
@@ -597,12 +768,15 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
     // "喝了杯奶茶", "加个蛋": one of them
     const counted = hidden.text.replace(/((?<![\d十百几一两半])[吃喝来点加买要整炫啃嗦配尝](?:了|过)?|[炒做煮蒸煎烤炖拌弄热叫订泡冲拿]了|^\s*)(?=(?:大|小)?[个杯碗份盘块片根盒瓶包袋串条张只笼勺罐听颗粒口支桶](?![子面饭心装]))/g, '$1一');
     for (const part of counted.split(SEPARATOR)) {
-      const late = part ? findAmounts(part) : [];
+      const said = part ? findAmounts(part) : [];
+      const late = said.filter((a) => a.unit !== 'kcal');
       const f = items.at(-1);
-      if (late.length && f?.kind === 'food' && items.length > before && !f.amounts.length && !/[a-z一-龥\ue000-\uf8ff]/i.test(cut(part, late))) {
-        // "红烧肉吃了三块": the amount came after the verb
-        const p = portionOf(f.food, late, ctx.usual?.get(f.food.id));
-        items[items.length - 1] = { ...f, amounts: late, grams: p.grams, servingLabel: p.label, macros: scaleFoodMacros(f.food, p.grams), portion: p.from };
+      if (said.length && f?.kind === 'food' && items.length > before && (!f.amounts.length || !late.length) && !/[a-z一-龥\ue000-\uf8ff]/i.test(cut(part, said).replace(AROUND_AMOUNT, ' '))) {
+        // "红烧肉吃了三块", "火锅吃了大概1500大卡": the amount came after the verb
+        const p = late.length ? portionOf(f.food, late, ctx.usual?.get(f.food.id)) : { grams: f.grams, label: f.servingLabel, from: f.portion };
+        const next: QuickFood = { ...f, amounts: late.length ? late : f.amounts, grams: p.grams, servingLabel: p.label, macros: scaleFoodMacros(f.food, p.grams), portion: p.from };
+        const own = said.find((a) => a.unit === 'kcal');
+        items[items.length - 1] = own ? statedEnergy(next, own.n) : next;
         continue;
       }
       for (const piece of pairUp(part?.trim() ?? '', hidden.restore, ctx.catalog)) {
@@ -616,7 +790,8 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
           const [again] = last?.kind === 'food' ? readFoods(`${last.said} ${name}`, ctx.catalog, ctx.words) : [];
           if (last?.kind === 'food' && again) {
             const p = portionOf(again.food, last.amounts, ctx.usual?.get(again.food.id));
-            items[items.length - 1] = { ...last, food: again.food, said: again.said, grams: p.grams, servingLabel: p.label, macros: scaleFoodMacros(again.food, p.grams) };
+            const next: QuickFood = { ...last, food: again.food, said: again.said, grams: p.grams, servingLabel: p.label, macros: scaleFoodMacros(again.food, p.grams), portion: p.from };
+            items[items.length - 1] = last.kcal === undefined ? next : statedEnergy(next, last.kcal);
           }
           continue;
         }
@@ -628,9 +803,10 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
         const base = { raw, said, amounts: piece.amounts, mealType, minutes, date };
         const found = readFoods(name, ctx.catalog, ctx.words);
         if (!found.length) {
-          if ((said.length >= 2 || /[肉鸭鹅鱼蟹菜瓜果豆酒糕饼粥面饭汤茶奶枣梨桃饺串]/.test(said)) && !CHATTER.test(said)) items.push({ kind: 'unknown', ...base });
+          if ((said.length >= 2 || /[肉鸭鹅鱼蟹菜瓜果豆酒糕饼粥面饭汤茶奶枣梨桃饺串]/.test(said)) && !CHATTER.test(said)) items.push({ kind: 'unknown', ...base, ...(piece.kcal ? { kcal: piece.kcal } : {}) });
           continue;
         }
+        const first = items.length;
         // An amount beside several names belongs to the nearest one
         const amountAt = piece.amounts.length && raw.startsWith(name) ? found.length - 1 : 0;
         found.forEach((hit, i) => {
@@ -646,7 +822,20 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
             guess: !hit.exact, portion: p.from,
           });
         });
+        if (piece.kcal) shareEnergy(items, found.map((_, i) => first + i), piece.kcal);
       }
+    }
+    if (Object.keys(stated).length) {
+      const at = items.map((x) => x.kind === 'food' || x.kind === 'unknown').lastIndexOf(true);
+      const eaten = items[at];
+      if (eaten?.kind === 'food') items[at] = { ...eaten, stated: { ...eaten.stated, ...stated }, macros: { ...eaten.macros, ...stated } };
+      else if (eaten?.kind === 'unknown') items[at] = { ...eaten, stated: { ...eaten.stated, ...stated } };
+      else items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], stated, mealType, minutes, date });
+    }
+    if (figure !== null && items.length === sofar) {
+      // "中午800大卡", with nothing about what it was
+      const label = MEAL_LABEL[mealType][/[一-龥]/.test(clause) ? 'zh' : 'en'];
+      items.push({ kind: 'unknown', raw: clause, said: label, amounts: [], kcal: figure, mealType, minutes, date });
     }
     // "两个鸡蛋，一杯": a cup of what?
     if (cutUp.length > 1 && items.length === sofar && isAmountOnly(clause)) items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], mealType, minutes, date });
@@ -662,10 +851,16 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
         items[at] = { ...f, grams, servingLabel: `${grams}g`, macros: scaleFoodMacros(f.food, grams), portion: 'said' };
       }
     }
+    if (items.slice(sofar).some((x) => x.kind === 'food' || x.kind === 'unknown')) lastEaten = sofar;
   }
   // "肯德基，一个汉堡": the shop goes once there is food to show for it, wherever the comma is
   const ate = items.some((i) => i.kind === 'food');
-  return ate ? items.filter((i) => i.kind !== 'unknown' || !isShop(i.said)) : items;
+  const listed = (whole: QuickFood, at: number) => {
+    const parts = MADE_OF[whole.food.id];
+    return parts !== undefined && !whole.amounts.length && whole.kcal === undefined && items.some((x, i) =>
+      i > at && (x.kind === 'food' || x.kind === 'unknown') && x.mealType === whole.mealType && x.date === whole.date && parts.test(x.said));
+  };
+  return ate ? items.filter((i, at) => (i.kind === 'unknown' ? !isShop(i.said) : i.kind !== 'food' || !listed(i, at))) : items;
 }
 
 /** Where an item with no stated time should sit on the dial */

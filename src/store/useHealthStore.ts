@@ -64,10 +64,11 @@ export interface QuickLogBatch {
   exercises?: NewExercise[];
   /** Sets done on a day; they join that day's strength session */
   lifts?: LiftedOn[];
-  weight?: Omit<WeightLogEntry, 'id' | 'createdAt'>;
-  steps?: { date: string; steps: number };
-  sleep?: Omit<SleepLogEntry, 'id'>;
-  measurement?: Omit<BodyMeasurementEntry, 'id'>;
+  weight?: Omit<WeightLogEntry, 'id' | 'createdAt'>[];
+  /** One figure a day for these three. "昨天8000步，今天12000步" is two */
+  steps?: { date: string; steps: number }[];
+  sleep?: Omit<SleepLogEntry, 'id'>[];
+  measurement?: Omit<BodyMeasurementEntry, 'id'>[];
 }
 
 interface HealthStore extends HealthDataState {
@@ -473,13 +474,17 @@ export const useHealthStore = create<HealthStore>()(
         ].map((e) => ({ ...e, id: uid('ex'), timestamp: now.getTime() }));
         const resumed = training.sessions.flatMap(({ prev, next }) => (prev ? [{ prev, next: { ...prev, ...next, updatedAt: stamp } }] : []));
         const lifts = lifted.flatMap((l) => l.lifts);
-        const weight: WeightLogEntry | null = batch.weight
-          ? { ...batch.weight, id: uid('wt'), createdAt: now.getTime() }
-          : null;
-        const sleep: SleepLogEntry | null = batch.sleep ? { ...batch.sleep, id: uid('slp'), updatedAt: stamp } : null;
+        const weights: WeightLogEntry[] = (batch.weight ?? []).map((w, i) => ({ ...w, id: uid('wt'), createdAt: now.getTime() + i }));
+        const byDay = <T extends { date: string }>(list: T[] = []) =>
+          [...list.reduce((days, x) => days.set(x.date, { ...days.get(x.date), ...x }), new Map<string, T>()).values()];
+        const sleeps: SleepLogEntry[] = byDay(batch.sleep).map((x) => ({ ...x, id: uid('slp'), updatedAt: stamp }));
+        const steps = byDay(batch.steps);
+        const measurements: BodyMeasurementEntry[] = byDay(batch.measurement).map((m) => ({
+          ...before.bodyMeasurements.find((x) => x.date === m.date), ...m, id: uid('bm'), updatedAt: stamp,
+        }));
         const count =
-          foods.length + waters.length + (batch.exercises?.length ?? 0) + lifts.length + (weight ? 1 : 0) + (sleep ? 1 : 0) +
-          (batch.steps ? 1 : 0) + (batch.measurement ? 1 : 0);
+          foods.length + waters.length + (batch.exercises?.length ?? 0) + lifts.length + weights.length +
+          (batch.sleep?.length ?? 0) + (batch.steps?.length ?? 0) + (batch.measurement?.length ?? 0);
         if (count === 0) return 0;
 
         const fast = closeFastOnMeal(before.fastingSessions, foods);
@@ -490,8 +495,8 @@ export const useHealthStore = create<HealthStore>()(
           message = isEn ? `Logged ${foodLabel(foods[0], 'en')}, ${kcal} kcal` : `记下了：${foodLabel(foods[0], 'zh', true)}，${kcal} 千卡`;
         } else if (count === 1 && waters.length === 1) {
           message = isEn ? `Water +${waters[0].amountMl} ml` : `喝水 +${waters[0].amountMl} 毫升`;
-        } else if (count === 1 && weight) {
-          const shown = formatWeight(weight.weightKg, before.preferences.weightUnit ?? 'kg', 1);
+        } else if (count === 1 && weights.length === 1) {
+          const shown = formatWeight(weights[0].weightKg, before.preferences.weightUnit ?? 'kg', 1);
           message = isEn ? `Weight logged: ${shown}` : `体重记下了：${shown}`;
         } else if (count === 1 && lifts.length === 1) {
           const { locale, weightUnit } = before.preferences;
@@ -503,8 +508,8 @@ export const useHealthStore = create<HealthStore>()(
           message = isEn
             ? `Logged ${exerciseLabel(exercises[0].name, 'en')}, ${exercises[0].caloriesBurned} kcal burned`
             : `记下了：${exerciseLabel(exercises[0].name, 'zh')}，消耗约 ${exercises[0].caloriesBurned} 千卡`;
-        } else if (count === 1 && sleep) {
-          message = isEn ? `Sleep logged: ${sleep.hours} h` : `睡眠记下了：${sleep.hours} 小时`;
+        } else if (count === 1 && sleeps.length === 1) {
+          message = isEn ? `Sleep logged: ${sleeps[0].hours} h` : `睡眠记下了：${sleeps[0].hours} 小时`;
         } else {
           message = isEn
             ? `Logged ${count} records${kcal > 0 ? `, ${kcal} kcal eaten` : ''}`
@@ -516,14 +521,12 @@ export const useHealthStore = create<HealthStore>()(
             : `。断食到此结束，共 ${fast.closedHours.toFixed(1)} 小时`;
         }
 
-        const prevSteps = batch.steps ? before.dailySteps[batch.steps.date] : undefined;
-        const prevSleep = sleep ? before.sleepLogs.filter((x) => x.date === sleep.date) : [];
-        const prevMeasure = batch.measurement
-          ? before.bodyMeasurements.filter((x) => x.date === batch.measurement!.date)
-          : [];
-        const measurement: BodyMeasurementEntry | null = batch.measurement
-          ? { ...prevMeasure[0], ...batch.measurement, id: uid('bm'), updatedAt: stamp }
-          : null;
+        const slept = new Set(sleeps.map((x) => x.date));
+        const measuredOn = new Set(measurements.map((x) => x.date));
+        const prevSleep = before.sleepLogs.filter((x) => slept.has(x.date));
+        const prevMeasure = before.bodyMeasurements.filter((x) => measuredOn.has(x.date));
+        const inOrder = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+        const bodyFat = [...weights].sort(inOrder).filter((w) => w.bodyFatPct && w.bodyFatPct > 3).at(-1)?.bodyFatPct;
         const prevBodyFat = before.profile.bodyFatPct;
 
         const undo = () =>
@@ -532,14 +535,12 @@ export const useHealthStore = create<HealthStore>()(
               ...foods.map((f) => f.id),
               ...waters.map((w) => w.id),
               ...exercises.map((e) => e.id),
-              ...(weight ? [weight.id] : []),
-              ...(sleep ? [sleep.id] : []),
-              ...(measurement ? [measurement.id] : []),
+              ...[...weights, ...sleeps, ...measurements].map((x) => x.id),
             ]);
-            const steps = { ...curr.dailySteps };
-            if (batch.steps) {
-              if (prevSteps === undefined) delete steps[batch.steps.date];
-              else steps[batch.steps.date] = prevSteps;
+            const dailySteps = { ...curr.dailySteps };
+            for (const { date } of steps) {
+              if (before.dailySteps[date] === undefined) delete dailySteps[date];
+              else dailySteps[date] = before.dailySteps[date];
             }
             return {
               ...withoutFoods(curr, ids),
@@ -551,19 +552,19 @@ export const useHealthStore = create<HealthStore>()(
                   return was ? { ...was, updatedAt: Date.now() } : e;
                 }),
               weightLogs: curr.weightLogs.filter((w) => !ids.has(w.id)),
-              ...(weight?.bodyFatPct ? { profile: { ...curr.profile, bodyFatPct: prevBodyFat } } : {}),
-              ...(sleep
+              ...(bodyFat !== undefined ? { profile: { ...curr.profile, bodyFatPct: prevBodyFat } } : {}),
+              ...(sleeps.length
                 ? { sleepLogs: [...curr.sleepLogs.filter((x) => !ids.has(x.id)), ...prevSleep.map((x) => revive(x, 'slp'))] }
                 : {}),
-              ...(measurement
+              ...(measurements.length
                 ? {
                     bodyMeasurements: [
                       ...curr.bodyMeasurements.filter((x) => !ids.has(x.id)),
                       ...prevMeasure.map((x) => revive(x, 'bm')),
-                    ].sort((a, b) => (a.date < b.date ? -1 : 1)),
+                    ].sort(inOrder),
                   }
                 : {}),
-              ...(batch.steps ? { dailySteps: steps } : {}),
+              ...(steps.length ? { dailySteps } : {}),
               toast: null,
             };
           });
@@ -574,21 +575,14 @@ export const useHealthStore = create<HealthStore>()(
           ...(exercises.length || resumed.length
             ? { exerciseLogs: [...exercises, ...s.exerciseLogs.map((e) => resumed.find((r) => r.prev.id === e.id)?.next ?? e)] }
             : {}),
-          ...(weight ? { weightLogs: [...s.weightLogs, weight] } : {}),
-          ...(weight?.bodyFatPct && weight.bodyFatPct > 3
-            ? { profile: { ...s.profile, bodyFatPct: weight.bodyFatPct } }
+          ...(weights.length ? { weightLogs: [...s.weightLogs, ...weights] } : {}),
+          ...(bodyFat !== undefined ? { profile: { ...s.profile, bodyFatPct: bodyFat } } : {}),
+          ...(sleeps.length ? { sleepLogs: [...s.sleepLogs.filter((x) => !slept.has(x.date)), ...sleeps] } : {}),
+          ...(measurements.length
+            ? { bodyMeasurements: [...s.bodyMeasurements.filter((x) => !measuredOn.has(x.date)), ...measurements].sort(inOrder) }
             : {}),
-          ...(sleep ? { sleepLogs: [...s.sleepLogs.filter((x) => x.date !== sleep.date), sleep] } : {}),
-          ...(measurement
-            ? {
-                bodyMeasurements: [
-                  ...s.bodyMeasurements.filter((x) => x.date !== measurement.date),
-                  measurement,
-                ].sort((a, b) => (a.date < b.date ? -1 : 1)),
-              }
-            : {}),
-          ...(batch.steps
-            ? { dailySteps: { ...s.dailySteps, [batch.steps.date]: Math.max(0, Math.round(batch.steps.steps)) } }
+          ...(steps.length
+            ? { dailySteps: { ...s.dailySteps, ...Object.fromEntries(steps.map((x) => [x.date, Math.max(0, Math.round(x.steps))])) } }
             : {}),
           ...(fast.closedHours !== null ? { fastingSessions: fast.sessions } : {}),
           toast: { id: uid('toast'), message, undo, mealReceipt: source === 'chat' },
@@ -730,7 +724,7 @@ export const useHealthStore = create<HealthStore>()(
       },
 
       addWeightLog: (entry) => {
-        get().commitQuickLog({ weight: entry });
+        get().commitQuickLog({ weight: [entry] });
       },
 
       updateWeightMood: (id, mood) =>

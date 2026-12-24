@@ -14,7 +14,7 @@ export interface Lift {
 type Row = [id: string, zh: string, en: string, group: Lift['group'], aka: string, extra?: Partial<Pick<Lift, 'body' | 'timed'>>];
 
 const ROWS: Row[] = [
-  ['bench-press', '卧推', 'Bench Press', '胸', '杠铃卧推,平板卧推,平卧推,史密斯卧推,bench,bp,barbell bench'],
+  ['bench-press', '卧推', 'Bench Press', '胸', '杠铃卧推,平板卧推,平卧推,史密斯卧推,bench,benched,bp,barbell bench,bench pressed'],
   ['incline-bench-press', '上斜卧推', 'Incline Bench Press', '胸', '上斜杠铃卧推,史密斯上斜卧推,incline bench,incline press'],
   ['db-bench-press', '哑铃卧推', 'Dumbbell Bench Press', '胸', '平板哑铃卧推,db bench,dumbbell bench,dumbbell press,db press'],
   ['incline-db-press', '上斜哑铃卧推', 'Incline Dumbbell Press', '胸', '上斜哑铃,哑铃上斜卧推,上斜哑铃推胸,上斜哑铃推举,哑铃上斜推举,incline db press,incline dumbbell bench'],
@@ -22,7 +22,7 @@ const ROWS: Row[] = [
   ['chest-fly', '夹胸', 'Chest Fly', '胸', '飞鸟,哑铃飞鸟,绳索夹胸,龙门架夹胸,蝴蝶机夹胸,蝴蝶机,cable fly,pec deck,fly,flys,flyes'],
   ['dip', '双杠臂屈伸', 'Dip', '胸', '双杠,臂屈伸,负重双杠,负重臂屈伸,dips,weighted dips', { body: 1 }],
   ['push-up', '俯卧撑', 'Push-Up', '胸', '伏地挺身,跪姿俯卧撑,push up,pushup,push-ups,push ups,pushups', { body: 0.64 }],
-  ['deadlift', '硬拉', 'Deadlift', '背', '传统硬拉,相扑硬拉,六角杠硬拉,deadlifts,dl,sumo deadlift,trap bar deadlift'],
+  ['deadlift', '硬拉', 'Deadlift', '背', '传统硬拉,相扑硬拉,六角杠硬拉,deadlifts,deadlifted,dl,sumo deadlift,trap bar deadlift'],
   ['romanian-deadlift', '罗马尼亚硬拉', 'Romanian Deadlift', '腿', '罗硬,直腿硬拉,哑铃硬拉,哑铃罗马尼亚硬拉,rdl,rdls,stiff leg deadlift'],
   ['barbell-row', '杠铃划船', 'Barbell Row', '背', '俯身划船,俯身杠铃划船,bent over row,barbell rows,pendlay row'],
   ['db-row', '哑铃划船', 'Dumbbell Row', '背', '单臂哑铃划船,单臂划船,db row,dumbbell rows,one arm row'],
@@ -32,7 +32,7 @@ const ROWS: Row[] = [
   ['straight-arm-pulldown', '直臂下压', 'Straight-Arm Pulldown', '背', '直臂下拉,straight arm pulldown'],
   ['pull-up', '引体向上', 'Pull-Up', '背', '引体,负重引体向上,负重引体,正手引体,反手引体,辅助引体,pull up,pullup,pull-ups,pull ups,pullups,chin up,chin-up,chin ups,chin-ups,chinups', { body: 1 }],
   ['back-extension', '山羊挺身', 'Back Extension', '背', '背伸展,罗马椅挺身,back extensions,hyperextension'],
-  ['squat', '深蹲', 'Squat', '腿', '杠铃深蹲,史密斯深蹲,高杠深蹲,低杠深蹲,后蹲,squats,back squat,back squats'],
+  ['squat', '深蹲', 'Squat', '腿', '杠铃深蹲,史密斯深蹲,高杠深蹲,低杠深蹲,后蹲,squats,squatted,air squat,air squats,back squat,back squats'],
   ['front-squat', '前蹲', 'Front Squat', '腿', '颈前深蹲,front squats'],
   ['goblet-squat', '高脚杯深蹲', 'Goblet Squat', '腿', '哑铃深蹲,壶铃深蹲,goblet squats'],
   ['hack-squat', '哈克深蹲', 'Hack Squat', '腿', '哈克机深蹲,hack squats'],

@@ -53,14 +53,14 @@ const TOKEN = new RegExp(
     `(?<w>${NUMBER})\\s*(?<wu>${WEIGHT})(?![a-z])`,
     `(?<so>${COUNT})\\s*sets?\\s*of\\s*(?<ro>${RANGE}|${COUNT})(?:\\s*reps?(?![a-z]))?`,
     `(?<s>${COUNT})\\s*(?:组|sets?(?![a-z]))`,
-    `(?<r>${COUNT})\\s*(?:个|次|下|秒钟?|reps?(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
+    `(?<r>${COUNT})\\s*(?<ru>个|次|下|秒钟?|reps?(?![a-z])|s(?:ec(?:onds)?)?(?![a-z]))`,
     `(?<m>${NUMBER})\\s*(?:分钟|min(?:utes?)?(?![a-z]))`,
     `(?<n>${RANGE})(?![\\d.]|\\s*[a-z一-龥%])`,
     '(?<last>\\d+)$',
   ].join('|'),
   'y',
 );
-const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|每边|单边|单只|单手|每只|各|做了|练了|的|用|x(?=\s*\d)|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
+const BETWEEN = /(?:[\s,，、/:：;·@+]|每组|一组|每边|单边|单只|单手|每只|各|做了|练了|热身|的|用|x(?=\s*\d)|at(?![a-z])|for(?![a-z])|of(?![a-z])|with(?![a-z])|then(?![a-z]))*/y;
 
 const kilos = (n: number, unit: string | undefined, fallback: LiftUnit) => {
   if (!unit) return fallback === 'lbs' ? n * LB : n;
@@ -68,9 +68,22 @@ const kilos = (n: number, unit: string | undefined, fallback: LiftUnit) => {
   return /lb|pound|磅/.test(unit) ? n * LB : n;
 };
 
-/** Read set notation from `from` until something else begins */
-function readTokens(text: string, from: number, unit: LiftUnit, timed: boolean): { tokens: Token[]; end: number } {
-  const tokens: Token[] = [];
+/** After a count, these say how it went. Anything else is what was counted: "2个鸡蛋", "20分钟跑步" */
+const HOW_IT_WENT =
+  /^(?:[^一-龥]|$|很|太|有点|比较|感觉|然后|接着|后来|再|又|还|和|跟|加|吃|喝|来|左右|一共|共|到|之后|以后|后|完|休息|间|不|没|最|第|都|就|左|右|每|各|力竭|轻松|累|吃力|标准|以上|多|正好|刚好|是|做|练|的|了|组|热身|正式|递减|超级|慢|离心|顶峰|停顿|减|为|算|大重量|也|只|才|但|用|[一二两三四五六七八九十]+\s*(?:组|个|次|下))/;
+
+interface Said {
+  token: Token;
+  at: number;
+  end: number;
+  /** A comma came before it */
+  apart: boolean;
+}
+
+/** Read set notation between `from` and `to`, until something else begins */
+function readTokens(sentence: string, from: number, to: number, unit: LiftUnit, timed: boolean): Said[] {
+  const text = sentence.slice(0, to);
+  const said: Said[] = [];
   let end = from;
   let at = from;
   for (;;) {
@@ -80,6 +93,10 @@ function readTokens(text: string, from: number, unit: LiftUnit, timed: boolean):
     const m = TOKEN.exec(text);
     if (!m) break;
     const g = m.groups!;
+    const tokens: Token[] = [];
+    // Up to the name of the next lift; whose number that is gets decided later
+    const follows = text.slice(TOKEN.lastIndex).trimStart();
+    if ((g.ru === '个' || g.m || g.wu === '斤') && !HOW_IT_WENT.test(follows)) break;
     if (g.a) {
       const parts = [Number(g.a), Number(g.b), ...(g.c ? [Number(g.c)] : [])];
       const kg = g.au ? kilos(parts[0], g.au, unit) : g.cu ? kilos(parts[2], g.cu, unit) : undefined;
@@ -93,10 +110,12 @@ function readTokens(text: string, from: number, unit: LiftUnit, timed: boolean):
       if (!timed) break;
       tokens.push({ kind: 'reps', n: (parseChineseNumber(g.m) ?? 0) * 60 });
     } else tokens.push({ kind: 'bare', n: readCount(g.n ?? g.last) });
+    const apart = /[,，、;；]/.test(text.slice(end, at));
+    for (const token of tokens) said.push({ token, at, end: TOKEN.lastIndex, apart: apart && token === tokens[0] });
     at = TOKEN.lastIndex;
     end = at;
   }
-  return { tokens, end };
+  return said;
 }
 
 /** What a sentence left out, to be filled from last time */
@@ -224,26 +243,51 @@ export function readLifts(input: string, unit: LiftUnit): { lifts: LiftEntry[]; 
   }
   found.sort((a, b) => a.at - b.at);
 
+  /** Counts written right before a name: "3 sets of 8 bench", "20个波比跳" */
+  const leadOf = (i: number, free: number): Said[] => {
+    const f = found[i];
+    for (let from = free; from < f.at; from += 1) {
+      if (!/[\d一二两三四五六七八九十]/.test(text[from]) || /[\d.一二两三四五六七八九十]/.test(text[from - 1] ?? '')) continue;
+      const lead = readTokens(text, from, f.at, unit, false);
+      BETWEEN.lastIndex = lead.at(-1)?.end ?? f.at;
+      if (lead.length && BETWEEN.lastIndex + (BETWEEN.exec(text)?.[0].length ?? 0) >= f.at) return lead;
+    }
+    return [];
+  };
+
+  // From the last to the first, because "20" in "30 push-ups, 20 squats" is only the squats'
+  // when the squats have no numbers of their own after them
+  const own = found.map((f, i) => readTokens(text, f.end, found[i + 1]?.at ?? text.length, unit, Boolean(f.lift?.timed)));
+  for (let i = found.length - 2; i >= 0; i -= 1) {
+    const mine = own[i];
+    const last = mine.at(-1);
+    if (!last || /[^\s的]/.test(text.slice(last.end, found[i + 1].at))) continue;
+    const next = own[i + 1].map((x) => x.token.kind);
+    if (last.token.kind === 'weight') {
+      if (last.apart && !own[i + 1].some((x) => x.token.kind === 'weight' || (x.token.kind === 'cross' && x.token.kg !== undefined))) mine.pop();
+    } else if (!next.length) {
+      const cut = mine.map((x) => x.apart).lastIndexOf(true);
+      if (cut >= 0) mine.splice(cut);
+      else if (leadOf(i, found[i - 1]?.end ?? 0).length) mine.length = 0;
+    }
+  }
+
   let lifts: LiftEntry[] = [];
   const gaps = new Map<string, LiftGaps>();
   const cuts: [number, number][] = [];
   let free = 0;
   found.forEach((f, i) => {
-    const stop = found[i + 1]?.at ?? text.length;
-    const after = readTokens(text.slice(0, stop), f.end, unit, Boolean(f.lift?.timed));
-    let tokens = after.tokens;
+    let tokens = own[i].map((x) => x.token);
     let start = f.at;
-    if (!tokens.some((t) => t.kind !== 'weight' && t.kind !== 'bare')) {
-      // "3 sets of 8 bench at 60kg", "5组卧推"
-      for (let from = free; from < f.at; from += 1) {
-        if (!/[\d一二两三四五六七八九十]/.test(text[from]) || /[\d.一二两三四五六七八九十]/.test(text[from - 1] ?? '')) continue;
-        const lead = readTokens(text.slice(0, f.at), from, unit, false);
-        BETWEEN.lastIndex = lead.end;
-        if (lead.tokens.length && lead.end + (BETWEEN.exec(text)?.[0].length ?? 0) >= f.at) {
-          tokens = [...lead.tokens.map((t) => (t.kind === 'bare' ? { kind: 'reps' as const, n: t.n } : t)), ...tokens];
-          start = from;
-          break;
-        }
+    const end = own[i].at(-1)?.end ?? f.end;
+    const counted = tokens.some((t) => t.kind !== 'weight' && t.kind !== 'bare');
+    const weighed = tokens.some((t) => t.kind === 'weight' || t.kind === 'bare' || (t.kind === 'cross' && (t.kg !== undefined || t.parts.length > 2)));
+    if (!counted || !weighed) {
+      // "3 sets of 8 bench at 60kg", "5组卧推", "20kg哑铃飞鸟 3x12"
+      const lead = leadOf(i, free);
+      if (lead.length && (!counted || lead.every((x) => x.token.kind === 'weight'))) {
+        tokens = [...lead.map(({ token: t }) => (t.kind === 'bare' ? { kind: 'reps' as const, n: t.n } : t)), ...tokens];
+        start = lead[0].at;
       }
     }
     const { sets, missing } = toSets(tokens, unit, f.lift);
@@ -251,8 +295,8 @@ export function readLifts(input: string, unit: LiftUnit): { lifts: LiftEntry[]; 
     const id = f.lift?.id ?? OWN + f.name;
     if (!lifts.some((l) => l.id === id)) gaps.set(id, missing);
     lifts = mergeLifts(lifts, [{ id, ...(f.lift ? {} : { name: f.name }), sets }]);
-    cuts.push([start, after.end]);
-    free = after.end;
+    cuts.push([start, end]);
+    free = end;
   });
   let rest = input.normalize('NFKC');
   for (const [a, b] of cuts.reverse()) rest = `${rest.slice(0, a)} ${rest.slice(b)}`;

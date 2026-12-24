@@ -148,17 +148,20 @@ const ROW_KEYS = [
 
 /**
  * Makes `next` stand in for `current` on every synced device. Without this a restore only
- * lasted until the next merge: records added since then flowed back in, and records
- * deleted since then were deleted again.
+ * lasted until the next merge: records added since then flowed back in, records deleted
+ * since then were deleted again, and records changed since then changed back.
  */
 export function replaceRecords(current: HealthDataState, next: HealthDataState, now = Date.now()): HealthDataState {
   const gone = current.deletedIds ?? {};
   const kept = new Set<string>();
   const lists: Record<string, Row[]> = {};
   for (const key of ROW_KEYS) {
+    const latest = new Map(((current[key] ?? []) as Row[]).map((row) => [row.id, row]));
     lists[key] = ((next[key] ?? []) as Row[]).map((row) => {
       kept.add(row.id);
-      return row.id in gone ? { ...row, updatedAt: now } : row;
+      const other = latest.get(row.id);
+      const changed = other !== undefined && other !== row && JSON.stringify(other) !== JSON.stringify(row);
+      return row.id in gone || changed ? { ...row, updatedAt: now } : row;
     });
   }
   const deletedIds: Record<string, number> = {};

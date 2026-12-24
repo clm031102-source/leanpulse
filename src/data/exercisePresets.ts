@@ -92,3 +92,48 @@ export const EXERCISE_PRESETS: ExercisePreset[] = [
     tip: '改善体态与腰腹紧致度，缓解久坐肩颈疲劳',
   },
 ];
+
+type Sport = ExercisePreset & { words: RegExp };
+const sport = (
+  id: string, name: string, enName: string, category: ExercisePreset['category'], met: number, defaultMinutes: number, words: RegExp,
+): Sport => ({ id, name, enName, category, met, defaultMinutes, tip: '', words });
+
+/**
+ * Sports people name in a sentence. They are not offered as buttons, but someone who played
+ * basketball should not find badminton in the diary. MET values are the general or moderate
+ * ones from the 2011 Compendium of Physical Activities.
+ */
+export const MORE_SPORTS: Sport[] = [
+  sport('table-tennis', '乒乓球', 'Table Tennis', 'sport', 4, 45, /乒乓球?|\b(?:play(?:ed|ing)? )?(?:table tennis|ping[- ]?pong)\b/i),
+  sport('basketball', '篮球', 'Basketball', 'sport', 6.5, 60, /篮球|\b(?:play(?:ed|ing)? )?basketball\b/i),
+  sport('soccer', '足球', 'Soccer', 'sport', 7, 60, /足球|踢了?(?:一?场)?球|\b(?:play(?:ed|ing)? )?soccer\b/i),
+  sport('pickleball', '匹克球', 'Pickleball', 'sport', 4.5, 60, /匹克球|\b(?:play(?:ed|ing)? )?pickle ?ball\b/i),
+  sport('squash', '壁球', 'Squash', 'sport', 7.3, 45, /壁球|\bplay(?:ed|ing)? squash\b|\bracquetball\b/i),
+  sport('tennis', '网球', 'Tennis', 'sport', 7.3, 60, /网球|\b(?:play(?:ed|ing)? )?tennis\b/i),
+  sport('volleyball', '排球', 'Volleyball', 'sport', 4, 60, /排球|\b(?:play(?:ed|ing)? )?volleyball\b/i),
+  sport('golf', '高尔夫', 'Golf', 'sport', 4.8, 120, /高尔夫球?|\b(?:play(?:ed|ing)? )?golf(?:ed|ing)?\b/i),
+  sport('baseball', '棒球', 'Baseball', 'sport', 5, 60, /棒球|垒球|\b(?:play(?:ed|ing)? )?(?:baseball|softball)\b/i),
+  sport('frisbee', '飞盘', 'Frisbee', 'sport', 5, 60, /飞盘|\b(?:play(?:ed|ing)? )?frisbee\b/i),
+  sport('bowling', '保龄球', 'Bowling', 'sport', 3.8, 60, /保龄球|\bbowling\b/i),
+  sport('ball-game', '打球', 'Ball Game', 'sport', 5.8, 60, /打(?:了?会儿?|了?一?场|了)?球/),
+  sport('skiing', '滑雪', 'Skiing', 'sport', 5.3, 120, /滑雪|单板|双板|\bski(?:ed|ing)?\b|\bsnowboard(?:ed|ing)?\b/i),
+  sport('ice-skating', '滑冰', 'Ice Skating', 'sport', 7, 60, /滑冰|溜冰|\bice[- ]skat(?:ed|ing)\b/i),
+  sport('roller-skating', '轮滑', 'Roller Skating', 'sport', 7, 60, /轮滑|旱冰|\broller ?(?:skat|blad)(?:ed|ing)\b/i),
+  sport('skateboarding', '滑板', 'Skateboarding', 'sport', 5, 45, /滑板|\bskateboard(?:ed|ing)?\b/i),
+  sport('stairs', '爬楼梯', 'Stairs', 'cardio', 6, 10, /爬楼(?!梯?机)梯?|走楼梯|\bclimb(?:ed|ing) (?:the )?stairs\b|\bstairs\b/i),
+  sport('climbing', '攀岩', 'Climbing', 'sport', 5.8, 60, /攀岩|抱石|\b(?:rock )?climb(?:ed|ing)\b|\bboulder(?:ed|ing)\b/i),
+  sport('tai-chi', '太极', 'Tai Chi', 'sport', 3, 30, /太极拳?|八段锦|\btai ?chi\b/i),
+  sport('boxing', '拳击', 'Boxing', 'hiit', 6, 45, /拳击|搏击|泰拳|散打|打拳|\b(?:kick)?boxing\b/i),
+  sport('martial-arts', '武术', 'Martial Arts', 'sport', 6, 60, /跆拳道|空手道|柔道|柔术|武术|\b(?:taekwondo|karate|judo|jiu[- ]?jitsu|bjj|martial arts)\b/i),
+  sport('rowing-machine', '划船机', 'Rowing Machine', 'cardio', 6, 20, /划船机|\browing machine\b|\browed\b/i),
+  sport('hiking', '徒步', 'Hiking', 'walking', 5.3, 120, /徒步|爬了?山|登山(?!机)|\bhik(?:e|ed|ing)\b/i),
+  sport('yoga', '瑜伽', 'Yoga', 'strength', 3, 60, /瑜伽|\b(?:did )?yoga\b/i),
+  sport('stretching', '拉伸', 'Stretching', 'strength', 2.3, 15, /拉伸|泡沫轴|\bstretch(?:ing|ed)?\b|\bfoam roll(?:ing|ed)?\b/i),
+  sport('dancing', '跳舞', 'Dancing', 'cardio', 5, 45, /跳舞|广场舞|街舞|\bzumba\b|\bdanc(?:e|ed|ing)\b/i),
+  sport('strolling', '散步', 'Stroll', 'walking', 3, 30, /散步|散了?个?步|遛弯|遛狗|\bstroll(?:ed|ing)?\b|\bwalk(?:ed|ing)? (?:the|my) dog\b/i),
+  sport('surfing', '冲浪', 'Surfing', 'sport', 3, 60, /冲浪|\bsurf(?:ed|ing)\b/i),
+  sport('paddling', '划艇', 'Paddling', 'sport', 5, 60, /桨板|皮划艇|\bkayak(?:ed|ing)?\b|\bpaddle ?board(?:ed|ing)?\b/i),
+  sport('horse-riding', '骑马', 'Horse Riding', 'sport', 5.5, 60, /骑马|马术|\bhorse(?:back)? riding\b/i),
+  sport('housework', '做家务', 'Housework', 'walking', 3.3, 30, /(?:做|干)了?(?:会儿?)?家务|家务|大扫除|打扫(?:了?(?:卫生|房间|屋子))?|拖地|\bhousework\b|\bchores\b/i),
+  sport('moving-house', '搬东西', 'Moving Things', 'strength', 5.8, 60, /搬家|搬东西/),
+];

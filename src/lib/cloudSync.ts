@@ -413,7 +413,7 @@ export function mergeHealthStates(
     local.waterLogs ?? [],
     remote.waterLogs ?? [],
     deletedIds,
-    (w) => w.timestamp ?? 0,
+    editTime,
     prefer,
   ).sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
 
@@ -454,7 +454,7 @@ export function mergeHealthStates(
     local.checkInHistory ?? [],
     remote.checkInHistory ?? [],
     deletedIds,
-    () => 1,
+    (x) => x.updatedAt ?? 1,
     prefer,
   ).sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
 

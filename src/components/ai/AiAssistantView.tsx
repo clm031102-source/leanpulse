@@ -202,18 +202,18 @@ function ActionConfirmCard({
       foods,
       weight:
         includeWeight && draft.weight
-          ? { date: selectedDate, weightKg: draft.weight.weightKg, bodyFatPct: draft.weight.bodyFatPct, mood: draft.weight.mood ?? 'calm', note: draft.weight.note }
-          : undefined,
-      measurement: includeMeasurements && draft.measurements ? { date: selectedDate, ...draft.measurements } : undefined,
-      steps: includeSteps && draft.steps ? { date: selectedDate, steps: draft.steps } : undefined,
+          ? [{ date: selectedDate, weightKg: draft.weight.weightKg, bodyFatPct: draft.weight.bodyFatPct, mood: draft.weight.mood ?? 'calm', note: draft.weight.note }]
+          : [],
+      measurement: includeMeasurements && draft.measurements ? [{ date: selectedDate, ...draft.measurements }] : [],
+      steps: includeSteps && draft.steps ? [{ date: selectedDate, steps: draft.steps }] : [],
       exercises: includeEx
         ? draft.exercises.map((ex) => ({ date: selectedDate, name: ex.name, category: ex.category, durationMin: ex.durationMin, met: 5, caloriesBurned: ex.caloriesBurned }))
         : [],
       waterMl: includeWater && draft.waterMl ? [{ date: selectedDate, ml: draft.waterMl }] : [],
       sleep:
         includeSleep && draft.sleep
-          ? { date: selectedDate, hours: draft.sleep.hours, quality: draft.sleep.quality, highSodium: draft.sleep.highSodium }
-          : undefined,
+          ? [{ date: selectedDate, hours: draft.sleep.hours, quality: draft.sleep.quality, highSodium: draft.sleep.highSodium }]
+          : [],
     });
     onCommitted(messageId, {
       ...draft, foods: picked,
