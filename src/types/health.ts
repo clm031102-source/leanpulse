@@ -84,6 +84,7 @@ export interface FoodItem {
   defaultServingGrams: number;
   tags: string[];
   isCustom?: boolean;
+  updatedAt?: number;
 }
 
 export interface MealTemplateItem {
@@ -104,6 +105,7 @@ export interface MealTemplate {
   description?: string;
   mealType: MealType;
   items: MealTemplateItem[];
+  updatedAt?: number;
 }
 
 export interface FoodLogEntry {
@@ -122,6 +124,8 @@ export interface FoodLogEntry {
   timestamp: number;
   /** Local time the food was eaten, 'HH:mm'. Absent on records from before v3. */
   eatenAt?: string;
+  /** Set when the record is changed after it was made, so the later edit wins between devices */
+  updatedAt?: number;
 }
 
 export interface WeightLogEntry {
@@ -132,6 +136,7 @@ export interface WeightLogEntry {
   mood?: 'great' | 'calm' | 'tired' | 'bloated';
   note?: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface BodyMeasurementEntry {
@@ -142,6 +147,7 @@ export interface BodyMeasurementEntry {
   chestCm?: number;
   armCm?: number;
   thighCm?: number;
+  updatedAt?: number;
 }
 
 export interface WaterLogEntry {
@@ -171,6 +177,7 @@ export interface ExerciseLogEntry {
   caloriesBurned: number;
   notes?: string;
   timestamp: number;
+  updatedAt?: number;
 }
 
 export interface SleepLogEntry {
@@ -180,6 +187,7 @@ export interface SleepLogEntry {
   quality: 1 | 2 | 3 | 4 | 5;
   highSodium?: boolean;
   note?: string;
+  updatedAt?: number;
 }
 
 export interface HabitDefinition {
@@ -190,6 +198,7 @@ export interface HabitDefinition {
   color: string;
   targetPerWeek: number;
   archived?: boolean;
+  updatedAt?: number;
 }
 
 export interface FastingSession {

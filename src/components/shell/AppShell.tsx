@@ -25,6 +25,7 @@ import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
+import { downloadText } from '@/lib/download';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
 const NAV: { id: AppTab; icon: React.ElementType }[] = [
@@ -120,6 +121,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
   const noticeHidden = useHealthStore((s) => s.demoNoticeHidden);
   const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
+  const storageProblem = useHealthStore((s) => s.storageProblem);
+  const exportJsonBackup = useHealthStore((s) => s.exportJsonBackup);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
   const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
@@ -293,6 +296,23 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
             </div>
           </div>
         </header>
+
+        {storageProblem && (
+          <div role="alert" className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-chili/14 px-5 py-3 text-sm text-ink">
+              <p className="min-w-0 flex-1 basis-64">
+                {tr(
+                  locale,
+                  '这台设备存不下了，刚记的还没有存住，关掉就会丢。先导出备份，再清出一点空间。',
+                  'This device is out of space. What you just logged is not saved and will be lost on closing. Export a backup, then free some space.',
+                )}
+              </p>
+              <Button size="sm" onClick={() => downloadText(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json')}>
+                {tr(locale, '导出备份', 'Export backup')}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {isDemo && !noticeHidden && (
           <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">

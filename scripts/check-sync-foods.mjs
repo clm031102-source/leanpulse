@@ -1,7 +1,7 @@
 // Run with node --test scripts/check-sync-foods.mjs. Uses only in-memory, synthetic records.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyPatchToState, applyRecordPatch } from './sync-cli.mjs';
+import { applyPatchToState, applyRecordPatch, decryptEnvelope, encryptState } from './sync-cli.mjs';
 
 const now = Date.parse('2026-12-20T16:10:00Z'); // 00:10 Beijing time on Dec 21
 const minute = 60_000;
@@ -95,4 +95,19 @@ test('push-file and unrelated patches never replay historical meals', () => {
   const withSteps = applyRecordPatch(merged, { dailySteps: { '2026-12-21': 1234 } }, now);
   assert.deepEqual(withSteps.fastingSessions, [active]);
   assert.equal(withSteps.dailySteps['2026-12-21'], 1234);
+});
+
+test('a vault too big for the server is compressed, and both kinds read back', async () => {
+  const small = { ...base, foodLogs: [{ ...meal, name: '米饭' }] };
+  const plain = await encryptState(small, 'test-pass');
+  assert.equal(plain.compression, undefined);
+  assert.deepEqual(await decryptEnvelope(plain, 'test-pass'), small);
+
+  const big = { ...base, foodLogs: Array.from({ length: 6000 }, (_, i) => ({
+    ...meal, id: `fl-${i}`, date: '2026-12-21', name: '香煎/水煮鸡胸肉', servingLabel: '1块 (150g)', mealType: 'lunch', timestamp: now + i,
+  })) };
+  const packed = await encryptState(big, 'test-pass');
+  assert.equal(packed.compression, 'gzip');
+  assert.ok(JSON.stringify(packed).length < 950_000);
+  assert.deepEqual(await decryptEnvelope(packed, 'test-pass'), big);
 });

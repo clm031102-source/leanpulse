@@ -1,4 +1,5 @@
 import type { HealthDataState } from '@/types/health';
+import { say } from '@/lib/say';
 import {
   decryptBackupJson,
   encryptBackupJson,
@@ -17,6 +18,9 @@ export const CLOUD_SYNC_SESSION_PASS_KEY = 'leanpulse-cloud-sync-session-pass-v1
 const PBKDF2_ITERATIONS = 150_000;
 const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** The server refuses bodies over 950,000 bytes. Leave room for the revision and device name. */
+const MAX_ENVELOPE_BYTES = 930_000;
+
 export interface CloudSyncConfig {
   enabled: boolean;
   serverUrl: string;
@@ -27,6 +31,16 @@ export interface CloudSyncConfig {
   lastSyncedRev: number;
   lastSyncedAt: string | null;
   lastSyncedBy: string | null;
+  /**
+   * `updatedAt` of the records the cloud is known to have. If the app is closed before an
+   * edit is uploaded, this is how the next start knows there is something left to send.
+   */
+  syncedUpdatedAt?: number;
+}
+
+/** Whether this device has records the cloud has not confirmed */
+export function hasUnsentRecords(cfg: CloudSyncConfig, state: HealthDataState): boolean {
+  return !state.preferences?.showDemoBanner && (state.updatedAt ?? 0) !== cfg.syncedUpdatedAt;
 }
 
 export interface DerivedVaultCredentials {
@@ -74,14 +88,14 @@ export function detectDefaultDeviceName(): string {
   }
   const win = window as Window & { leanpulseDesktop?: { platform?: string } };
   if (win.leanpulseDesktop) {
-    return win.leanpulseDesktop.platform === 'darwin' ? 'macOS 桌面端' : 'Windows 桌面端';
+    return win.leanpulseDesktop.platform === 'darwin' ? say('macOS 桌面端', 'Mac app') : say('Windows 桌面端', 'Windows app');
   }
   const ua = navigator.userAgent || '';
-  if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone 客户端';
-  if (/Android/i.test(ua)) return 'Android 手机';
-  if (/Windows/i.test(ua)) return 'Windows 网页版';
-  if (/Mac/i.test(ua)) return 'Mac 网页版';
-  return 'Web 客户端';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone';
+  if (/Android/i.test(ua)) return say('Android 手机', 'Android phone');
+  if (/Windows/i.test(ua)) return say('Windows 网页版', 'Windows browser');
+  if (/Mac/i.test(ua)) return say('Mac 网页版', 'Mac browser');
+  return say('网页版', 'Browser');
 }
 
 export function normalizeServerUrl(url: string): string {
@@ -127,6 +141,7 @@ export function loadCloudSyncConfig(): CloudSyncConfig {
       lastSyncedRev: typeof parsed.lastSyncedRev === 'number' ? parsed.lastSyncedRev : 0,
       lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : null,
       lastSyncedBy: typeof parsed.lastSyncedBy === 'string' ? parsed.lastSyncedBy : null,
+      syncedUpdatedAt: typeof parsed.syncedUpdatedAt === 'number' ? parsed.syncedUpdatedAt : undefined,
     };
   } catch {
     return { ...fallback, passphrase: sessionPass };
@@ -172,6 +187,7 @@ export function clearCloudSyncPassphrase(): CloudSyncConfig {
     lastSyncedRev: 0,
     lastSyncedAt: null,
     lastSyncedBy: null,
+    syncedUpdatedAt: undefined,
   };
   saveCloudSyncConfig(next);
   try {
@@ -194,7 +210,7 @@ async function derivePbkdf2Hex(
   iterations = PBKDF2_ITERATIONS,
 ): Promise<string> {
   if (typeof crypto === 'undefined' || !crypto.subtle) {
-    throw new Error('当前运行环境不支持 WebCrypto 加密');
+    throw new Error(say('这个浏览器不支持加密，同步用不了', 'This browser cannot encrypt, so sync is unavailable'));
   }
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
@@ -217,6 +233,9 @@ async function derivePbkdf2Hex(
   return bytesToHex(new Uint8Array(bits));
 }
 
+/** Last credentials worked out. Polling every 45 s must not run 300,000 hash rounds each time. */
+let derived: { key: string; result: Promise<DerivedVaultCredentials> } | null = null;
+
 /**
  * Derive domain-separated vaultId and authProof purely on the client.
  * Neither the passphrase nor plaintext data is ever transmitted to the server.
@@ -227,14 +246,21 @@ export async function deriveVaultCredentials(
 ): Promise<DerivedVaultCredentials> {
   const cleanPass = passphrase.trim();
   if (cleanPass.length < 4) {
-    throw new Error('同步加密口令至少需要 4 位字符');
+    throw new Error(say('同步口令至少 4 位', 'The sync passphrase needs at least 4 characters'));
   }
   const cleanNs = (namespace.trim() || 'default').toLowerCase();
-  const [vaultId, authProof] = await Promise.all([
-    derivePbkdf2Hex(cleanPass, `leanpulse-vault-id-v1:${cleanNs}`),
-    derivePbkdf2Hex(cleanPass, `leanpulse-vault-auth-v1:${cleanNs}`),
-  ]);
-  return { vaultId, authProof };
+  const key = `${cleanNs}\n${cleanPass}`;
+  if (derived?.key !== key) {
+    const result = Promise.all([
+      derivePbkdf2Hex(cleanPass, `leanpulse-vault-id-v1:${cleanNs}`),
+      derivePbkdf2Hex(cleanPass, `leanpulse-vault-auth-v1:${cleanNs}`),
+    ]).then(([vaultId, authProof]) => ({ vaultId, authProof }));
+    derived = { key, result };
+    result.catch(() => {
+      if (derived?.result === result) derived = null;
+    });
+  }
+  return derived.result;
 }
 
 function pruneTombstones(
@@ -254,6 +280,9 @@ function pruneTombstones(
   }
   return merged;
 }
+
+/** When a record last changed. Records from before 3.1 only know when they were made. */
+const editTime = (x: { timestamp?: number; updatedAt?: number }) => x.updatedAt ?? x.timestamp ?? 0;
 
 function mergeById<T extends { id: string }>(
   localItems: T[],
@@ -286,7 +315,8 @@ function mergeById<T extends { id: string }>(
   return Array.from(byId.values()).map((entry) => entry.item);
 }
 
-function mergeByDate<T extends { id: string; date: string }>(
+/** One record per day. The one written later wins; without times, the newer device's. */
+function mergeByDate<T extends { id: string; date: string; updatedAt?: number }>(
   localItems: T[],
   remoteItems: T[],
   deletedIds: Record<string, number>,
@@ -296,11 +326,11 @@ function mergeByDate<T extends { id: string; date: string }>(
   const first = prefer === 'local' ? remoteItems : localItems;
   const second = prefer === 'local' ? localItems : remoteItems;
 
-  for (const item of first) {
-    if (!deletedIds[item.id]) byDate.set(item.date, item);
-  }
-  for (const item of second) {
-    if (!deletedIds[item.id]) byDate.set(item.date, item);
+  for (const item of [...first, ...second]) {
+    const at = item.updatedAt ?? 0;
+    if (deletedIds[item.id] && deletedIds[item.id] >= at) continue;
+    const other = byDate.get(item.date);
+    if (!other || at >= (other.updatedAt ?? 0)) byDate.set(item.date, item);
   }
   return Array.from(byDate.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
@@ -359,7 +389,7 @@ export function mergeHealthStates(
     local.foodLogs ?? [],
     remote.foodLogs ?? [],
     deletedIds,
-    (f) => f.timestamp ?? 0,
+    editTime,
     prefer,
   ).sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
 
@@ -367,7 +397,7 @@ export function mergeHealthStates(
     local.exerciseLogs ?? [],
     remote.exerciseLogs ?? [],
     deletedIds,
-    (e) => e.timestamp ?? 0,
+    editTime,
     prefer,
   ).sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
 
@@ -375,7 +405,7 @@ export function mergeHealthStates(
     local.weightLogs ?? [],
     remote.weightLogs ?? [],
     deletedIds,
-    (w) => w.createdAt ?? 0,
+    (w) => w.updatedAt ?? w.createdAt ?? 0,
     prefer,
   ).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt ?? 0) - (b.createdAt ?? 0)));
 
@@ -391,7 +421,7 @@ export function mergeHealthStates(
     local.customFoods ?? [],
     remote.customFoods ?? [],
     deletedIds,
-    () => 1,
+    (x) => x.updatedAt ?? 1,
     prefer,
   );
 
@@ -399,7 +429,7 @@ export function mergeHealthStates(
     local.mealTemplates ?? [],
     remote.mealTemplates ?? [],
     deletedIds,
-    () => 1,
+    (x) => x.updatedAt ?? 1,
     prefer,
   );
 
@@ -407,7 +437,7 @@ export function mergeHealthStates(
     local.habits ?? [],
     remote.habits ?? [],
     deletedIds,
-    () => 1,
+    (x) => x.updatedAt ?? 1,
     prefer,
   );
 
@@ -478,7 +508,7 @@ export function mergeHealthStates(
     favoriteFoodIds: dedupeStrings(
       prefer === 'local' ? (local.favoriteFoodIds ?? []) : (remote.favoriteFoodIds ?? []),
       prefer === 'local' ? (remote.favoriteFoodIds ?? []) : (local.favoriteFoodIds ?? []),
-    ).filter((id) => !deletedIds[id]),
+    ).filter((id) => !deletedIds[id] || customFoods.some((f) => f.id === id)),
     customFoods,
     mealTemplates,
     foodLogs,
@@ -524,7 +554,7 @@ export async function checkCloudSyncHealth(
     const data = (await res.json()) as { ok?: boolean; service?: string };
     return { ok: Boolean(data.ok), service: data.service };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : '网络不可达' };
+    return { ok: false, error: err instanceof Error ? err.message : say('网络不通', 'no network') };
   }
 }
 
@@ -549,14 +579,14 @@ export async function pullCloudVault(
     return { status: 'not_found', rev: 0 };
   }
   if (res.status === 401) {
-    throw new Error('云端同步口令校验失败，请核对口令或空间名称');
+    throw new Error(say('口令对不上，检查一下有没有输错', 'That passphrase does not match. Check it for typos'));
   }
   if (res.status === 429) {
     const body = (await res.json().catch(() => ({}))) as { retryAfterSec?: number };
-    throw new Error(`尝试过于频繁，请等待 ${body.retryAfterSec ?? 60} 秒后重试`);
+    throw new Error(say(`试得太频繁了，${body.retryAfterSec ?? 60} 秒后再来`, `Too many tries. Wait ${body.retryAfterSec ?? 60} seconds`));
   }
   if (!res.ok) {
-    throw new Error(`云端拉取失败 (HTTP ${res.status})`);
+    throw new Error(say(`服务器没给数据（${res.status}）`, `The server did not answer (${res.status})`));
   }
 
   const data = (await res.json()) as {
@@ -578,13 +608,13 @@ export async function pullCloudVault(
   }
 
   if (!data.envelope) {
-    throw new Error('云端返回数据为空');
+    throw new Error(say('服务器返回的是空的', 'The server sent nothing back'));
   }
 
   const decryptedRaw = await decryptBackupJson(JSON.stringify(data.envelope), config.passphrase.trim());
   const parsed = JSON.parse(decryptedRaw) as HealthDataState;
   if (!parsed || !parsed.profile || !Array.isArray(parsed.foodLogs)) {
-    throw new Error('云端解密后的备份结构无效');
+    throw new Error(say('云端那份数据不完整', 'The cloud copy is incomplete'));
   }
 
   return {
@@ -604,7 +634,7 @@ export async function pushCloudVault(
 ): Promise<CloudPushResult> {
   const { vaultId, authProof } = await deriveVaultCredentials(config.passphrase, config.namespace);
   const sanitized = sanitizeExportJson(JSON.stringify(state));
-  const envelopeStr = await encryptBackupJson(sanitized, config.passphrase.trim());
+  const envelopeStr = await encryptBackupJson(sanitized, config.passphrase.trim(), { maxBytes: MAX_ENVELOPE_BYTES });
   const envelope = JSON.parse(envelopeStr) as EncryptedBackupEnvelope;
 
   const url = `${normalizeServerUrl(config.serverUrl)}/v1/vault/${vaultId}`;
@@ -646,16 +676,16 @@ export async function pushCloudVault(
   }
 
   if (res.status === 401) {
-    throw new Error('云端同步口令不匹配，无法写入');
+    throw new Error(say('口令对不上，没有写入', 'That passphrase does not match. Nothing was written'));
   }
   if (res.status === 413) {
-    throw new Error('加密数据超过 950 KB 限制');
+    throw new Error(say('记录太多，这台设备的系统又太旧，压缩不了。更新系统后再同步', 'Too many records for this older system to compress. Update it, then sync again'));
   }
   if (res.status === 429) {
-    throw new Error('请求过于频繁，请稍后再试');
+    throw new Error(say('试得太频繁了，过一会儿再来', 'Too many tries. Come back in a while'));
   }
   if (!res.ok) {
-    throw new Error(`云端写入失败 (HTTP ${res.status})`);
+    throw new Error(say(`服务器没收下（${res.status}）`, `The server did not accept it (${res.status})`));
   }
 
   const okBody = (await res.json()) as {
@@ -682,7 +712,7 @@ export async function deleteCloudVault(
     headers: { Authorization: `Bearer ${authProof}` },
   });
   if (!res.ok) {
-    throw new Error(`清空云端密文库失败 (HTTP ${res.status})`);
+    throw new Error(say(`云端没删掉（${res.status}）`, `Could not delete the cloud copy (${res.status})`));
   }
   return true;
 }
@@ -712,7 +742,7 @@ export async function syncCloudVault(params: {
         rev: pulled.rev,
         updatedAt: pulled.updatedAt ?? config.lastSyncedAt,
         updatedBy: pulled.updatedBy ?? config.lastSyncedBy,
-        message: `已是云端最新版本 (v${pulled.rev})`,
+        message: say('已经是最新的', 'Already up to date'),
       };
     }
 
@@ -724,7 +754,7 @@ export async function syncCloudVault(params: {
           rev: 0,
           updatedAt: null,
           updatedBy: null,
-          message: '云端尚无此口令档案，且当前为 84 天示范数据；请先点「创建我的个人档案」后再同步上云',
+          message: say('这个口令下还没有记录。现在看的是示范数据，先点“开始我的记录”再同步', 'Nothing is stored under this passphrase yet. This is the sample, so tap “Start mine” first'),
         };
       }
       const pushed = await pushCloudVault(config, localState, 0, fetchImpl);
@@ -735,7 +765,7 @@ export async function syncCloudVault(params: {
           rev: pushed.rev,
           updatedAt: pushed.updatedAt,
           updatedBy: pushed.updatedBy,
-          message: `已初始化加密云端库 (v${pushed.rev})`,
+          message: say('同步开好了，记录已加密上传', 'Sync is on. Your records are uploaded, encrypted'),
         };
       }
       if (pushed.remoteState) {
@@ -749,11 +779,11 @@ export async function syncCloudVault(params: {
             updatedAt: retry.updatedAt,
             updatedBy: retry.updatedBy,
             nextState: merged,
-            message: `已与云端智能合并并同步 (v${retry.rev})`,
+            message: say('和云端合并好了', 'Merged with the cloud'),
           };
         }
       }
-      throw new Error('云端并发冲突，请点击立即同步重试');
+      throw new Error(say('另一台设备也在同步，再点一次就好', 'Another device is syncing too. Try once more'));
     }
 
     // Cloud has a vault (pulled.status === 'ok')
@@ -765,9 +795,9 @@ export async function syncCloudVault(params: {
         action: 'pulled',
         rev: pulled.rev,
         updatedAt: pulled.updatedAt ?? new Date().toISOString(),
-        updatedBy: pulled.updatedBy ?? '云端',
+        updatedBy: pulled.updatedBy ?? say('云端', 'the cloud'),
         nextState: adopted,
-        message: `已从云端拉取你的真实档案 (v${pulled.rev})`,
+        message: say('你的记录取回来了', 'Your records are back'),
       };
     }
 
@@ -788,15 +818,20 @@ export async function syncCloudVault(params: {
         action: 'pulled',
         rev: pulled.rev,
         updatedAt: pulled.updatedAt ?? new Date().toISOString(),
-        updatedBy: pulled.updatedBy ?? '云端',
+        updatedBy: pulled.updatedBy ?? say('云端', 'the cloud'),
         nextState: adopted,
-        message: `已自动同步云端新记录 (v${pulled.rev})`,
+        message: say(`收到${pulled.updatedBy ?? '另一台设备'}的新记录`, `New records from ${pulled.updatedBy ?? 'another device'}`),
       };
     }
 
     // Merge real local + real remote
+    // On first contact the side with more history knows the person better. A new phone's
+    // quick set-up must not replace a goal and burn rate worked out over months.
+    const firstContact = config.lastSyncedRev === 0;
     const merged = mergeHealthStates(localState, remoteState, {
-      preferProfile: mode === 'connect' && !localDirty ? 'remote' : undefined,
+      preferProfile: firstContact
+        ? (remoteState.foodLogs?.length ?? 0) >= (localState.foodLogs?.length ?? 0) ? 'remote' : 'local'
+        : mode === 'connect' && !localDirty ? 'remote' : undefined,
     });
     if (statesSemanticallyEqual(merged, remoteState)) {
       return {
@@ -804,9 +839,9 @@ export async function syncCloudVault(params: {
         action: 'pulled',
         rev: pulled.rev,
         updatedAt: pulled.updatedAt ?? new Date().toISOString(),
-        updatedBy: pulled.updatedBy ?? '云端',
+        updatedBy: pulled.updatedBy ?? say('云端', 'the cloud'),
         nextState: merged,
-        message: `已同步云端最新档案 (v${pulled.rev})`,
+        message: say('同步好了', 'Synced'),
       };
     }
 
@@ -819,7 +854,7 @@ export async function syncCloudVault(params: {
         updatedAt: pushed.updatedAt,
         updatedBy: pushed.updatedBy,
         nextState: merged,
-        message: `已双向合并并上传云端 (v${pushed.rev})`,
+        message: say('两边的记录合到一起了', 'Records from both sides joined'),
       };
     }
     if (pushed.remoteState) {
@@ -833,11 +868,11 @@ export async function syncCloudVault(params: {
           updatedAt: retry.updatedAt,
           updatedBy: retry.updatedBy,
           nextState: reMerged,
-          message: `已解决并发冲突并同步 (v${retry.rev})`,
+          message: say('两边的记录合到一起了', 'Records from both sides joined'),
         };
       }
     }
-    throw new Error('云端同步冲突，请稍后重试');
+    throw new Error(say('几台设备同时在改，过一会儿会再试', 'Several devices are writing at once. It will try again shortly'));
   }
 
   // 2. Push mode (local edits debounced push)
@@ -848,7 +883,7 @@ export async function syncCloudVault(params: {
       rev: config.lastSyncedRev,
       updatedAt: config.lastSyncedAt,
       updatedBy: config.lastSyncedBy,
-      message: '当前处于示范数据模式，不会自动覆盖云端档案',
+      message: say('现在看的是示范数据，不会上传', 'This is the sample. It is never uploaded'),
     };
   }
 
@@ -860,7 +895,7 @@ export async function syncCloudVault(params: {
       rev: pushed.rev,
       updatedAt: pushed.updatedAt,
       updatedBy: pushed.updatedBy,
-      message: `已加密同步至云端 (v${pushed.rev})`,
+      message: say('同步好了', 'Synced'),
     };
   }
 
@@ -876,10 +911,10 @@ export async function syncCloudVault(params: {
         updatedAt: retry.updatedAt,
         updatedBy: retry.updatedBy,
         nextState: merged,
-        message: `检测到其他端更新，已自动合并同步 (v${retry.rev})`,
+        message: say('和另一台设备的记录合好了', 'Joined with records from another device'),
       };
     }
   }
 
-  throw new Error('云端版本冲突，请点击立即同步');
+  throw new Error(say('几台设备同时在改，再点一次同步就好', 'Several devices are writing at once. Sync once more'));
 }

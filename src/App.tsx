@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { useFollowMidnight } from '@/lib/useNow';
+import { keepCopy } from '@/lib/archive';
+import { setSayLocale } from '@/lib/say';
 import { AppShell } from '@/components/shell/AppShell';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
 import { UndoToast } from '@/components/shell/UndoToast';
@@ -55,6 +57,8 @@ export function App() {
   const today = useFollowMidnight();
   const activeTab = useHealthStore((s) => s.activeTab);
   const theme = useHealthStore((s) => s.preferences.theme);
+  const locale = useHealthStore((s) => s.preferences.locale);
+  setSayLocale(locale);
   const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
   const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
   const quickLogOpen = useHealthStore((s) => s.quickLog.open);
@@ -70,6 +74,11 @@ export function App() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', theme === 'dark' ? '#1f1120' : '#eff3e6');
   }, [theme]);
+
+  // The first look at each day keeps a copy of how the last one ended
+  useEffect(() => {
+    void keepCopy(useHealthStore.getState().getHealthDataSnapshot(), 'daily');
+  }, [today]);
 
   return (
     <>

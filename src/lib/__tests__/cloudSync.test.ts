@@ -168,6 +168,26 @@ describe('cloudSync E2EE & multi-device merge', () => {
     expect(mergeHealthStates(corrected, completed).fastingSessions).toEqual(completed.fastingSessions);
   });
 
+  it('keeps the later edit of a record, whichever device it was made on', () => {
+    const base = createFreshHealthState();
+    const food = { id: 'f', date: '2026-12-02', mealType: 'lunch' as const, name: '米饭', servingLabel: '1碗', calories: 170, protein: 4, carbs: 38, fat: 0, fiber: 0, timestamp: 1000 };
+    const edited = { ...base, updatedAt: 3000, foodLogs: [{ ...food, grams: 250, updatedAt: 2500 }] };
+    // This device logged water afterwards, so its records as a whole are newer
+    const other = { ...base, updatedAt: 9000, foodLogs: [{ ...food, grams: 150 }] };
+    expect(mergeHealthStates(other, edited).foodLogs[0].grams).toBe(250);
+    expect(mergeHealthStates(edited, other).foodLogs[0].grams).toBe(250);
+    const slept = (hours: number, updatedAt?: number) => ({ id: `s${hours}`, date: '2026-12-02', hours, quality: 4 as const, updatedAt });
+    expect(mergeHealthStates({ ...other, sleepLogs: [slept(6)] }, { ...edited, sleepLogs: [slept(8, 2500)] }).sleepLogs[0].hours).toBe(8);
+  });
+
+  it('brings a habit back on devices that already deleted it', () => {
+    const base = createFreshHealthState();
+    const [habit, ...rest] = base.habits;
+    const undone = { ...base, habits: [{ ...habit, updatedAt: 5000 }, ...rest], deletedIds: {} };
+    const heard = { ...base, habits: rest, deletedIds: { [habit.id]: 4000 } };
+    expect(mergeHealthStates(undone, heard, { nowMs: 6000 }).habits.map((h) => h.id)).toContain(habit.id);
+  });
+
   it('encrypts end-to-end, strips API keys, and resolves 409 conflicts via merge-retry', async () => {
     const store = new Map<string, { rev: number; updatedAt: string; updatedBy: string; envelope: unknown }>();
     let lastUploadedBody = '';

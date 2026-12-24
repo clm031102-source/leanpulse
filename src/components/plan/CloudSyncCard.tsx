@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import {
   checkCloudSyncHealth,
-  clearCloudSyncPassphrase,
   DEFAULT_CLOUD_SYNC_URL,
   loadCloudSyncConfig,
   saveCloudSyncConfig,
@@ -13,6 +12,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 import { Badge, Button, Card, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
+import { stopCloudSync } from '@/lib/stopSync';
 
 function formatSyncTime(iso: string | null, locale: 'zh' | 'en'): string {
   if (!iso) return '';
@@ -27,6 +27,13 @@ function formatSyncTime(iso: string | null, locale: 'zh' | 'en'): string {
   }
 }
 
+/** 12 random characters (about 59 bits), leaving out the ones people mix up: 0 o 1 l i */
+function makePassphrase(): string {
+  const letters = '23456789abcdefghjkmnpqrstuvwxyz';
+  const pick = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => letters[n % letters.length]);
+  return [0, 4, 8].map((i) => pick.slice(i, i + 4).join('')).join('-');
+}
+
 export function CloudSyncCard() {
   const locale = useLocale();
   const [cfg, setCfg] = useState<CloudSyncConfig>(() => loadCloudSyncConfig());
@@ -34,6 +41,7 @@ export function CloudSyncCard() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [healthHint, setHealthHint] = useState<string | null>(null);
 
+  const cloudSyncEnabled = useHealthStore((s) => s.cloudSyncEnabled);
   const cloudSyncStatus = useHealthStore((s) => s.cloudSyncStatus);
   const cloudSyncAt = useHealthStore((s) => s.cloudSyncAt);
   const cloudSyncBy = useHealthStore((s) => s.cloudSyncBy);
@@ -45,6 +53,11 @@ export function CloudSyncCard() {
   const activeAt = cloudSyncAt || cfg.lastSyncedAt;
   const activeBy = cloudSyncBy || cfg.lastSyncedBy;
   const storageError = tr(locale, '本机未能保存同步配置，请检查存储权限后重试', 'Could not save sync settings. Check storage permissions and try again.');
+
+  // Clearing the records elsewhere on this page stops the sync as well
+  useEffect(() => {
+    if (!cloudSyncEnabled) setCfg((prev) => (prev.enabled ? loadCloudSyncConfig() : prev));
+  }, [cloudSyncEnabled]);
 
   const handleConnectAndSync = () => {
     const cleanPass = cfg.passphrase.trim();
@@ -84,21 +97,11 @@ export function CloudSyncCard() {
   };
 
   const handleDisconnect = () => {
-    clearCloudSyncPassphrase();
-    const cleared = loadCloudSyncConfig();
-    if (cleared.enabled || cleared.passphrase) {
+    if (!stopCloudSync()) {
       showToast(storageError);
       return;
     }
-    setCfg(cleared);
-    setCloudSyncMeta({
-      cloudSyncEnabled: false,
-      cloudSyncStatus: 'off',
-      cloudSyncRev: 0,
-      cloudSyncAt: null,
-      cloudSyncBy: null,
-      cloudSyncError: null,
-    });
+    setCfg(loadCloudSyncConfig());
     showToast(tr(locale, '停了。云端那份加密数据还在，填回口令就能继续', 'Stopped. The encrypted copy is still there'));
   };
 
@@ -164,6 +167,18 @@ export function CloudSyncCard() {
           : isConnected && activeAt
             ? tr(locale, `上次同步 ${formatSyncTime(activeAt, locale)}（北京时间）${activeBy ? `，来自${activeBy}` : ''}`, `Last synced ${formatSyncTime(activeAt, locale)} (UTC+8)${activeBy ? ` from ${activeBy}` : ''}`)
             : tr(locale, '口令只有你知道，忘了就解不开云端那份。新设备填上就能取回记录。', 'Only you know it, and it cannot be recovered. Enter it on a new device to get your records.')}
+        {!isConnected && !cfg.passphrase && (
+          <button
+            type="button"
+            onClick={() => {
+              setCfg((prev) => ({ ...prev, passphrase: makePassphrase() }));
+              setShowPass(true);
+            }}
+            className="ml-1 cursor-pointer text-ink underline decoration-line-2 underline-offset-4 hover:decoration-ink"
+          >
+            {tr(locale, '帮我想一个', 'Make one for me')}
+          </button>
+        )}
       </p>
 
       {cloudSyncError && <p className="mt-3 rounded-2xl bg-brine/16 px-4 py-3 text-sm text-brine-t">{cloudSyncError}</p>}

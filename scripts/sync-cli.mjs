@@ -18,10 +18,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beijingDateTimeMs, formatBeijingTime, toLocalIsoDate } from '../src/lib/date.ts';
 import { closeFastOnMeal } from '../src/lib/mealFasting.ts';
+import { gunzip, gzip } from '../src/lib/gzip.ts';
 
 const DEFAULT_SERVER_URL = 'https://leanpulse.equilibrium1208.com';
 const DEFAULT_CONFIG_PATH = 'F:/个人/leanpulse-data/.sync-config.json';
 const PBKDF2_ITERATIONS = 150_000;
+// Same limit as src/lib/cloudSync.ts: compress only a vault the server would refuse.
+const MAX_ENVELOPE_BYTES = 930_000;
 
 function parseArgs(argv) {
   const positional = [];
@@ -155,19 +158,21 @@ function sanitizeState(state) {
   return copy;
 }
 
-async function encryptState(state, passphrase) {
-  const cleanJson = JSON.stringify(sanitizeState(state));
+export async function encryptState(state, passphrase) {
+  const text = new TextEncoder().encode(JSON.stringify(sanitizeState(state)));
+  const squeeze = Math.ceil(((text.length + 16) * 4) / 3) + 500 > MAX_ENVELOPE_BYTES;
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveAesKey(passphrase, salt, PBKDF2_ITERATIONS);
   const encrypted = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
-    new TextEncoder().encode(cleanJson),
+    squeeze ? await gzip(text) : text,
   );
   return {
     format: 'leanpulse-encrypted-backup',
-    version: 1,
+    version: squeeze ? 2 : 1,
+    ...(squeeze ? { compression: 'gzip' } : {}),
     algorithm: 'AES-GCM-256',
     kdf: 'PBKDF2-SHA256',
     iterations: PBKDF2_ITERATIONS,
@@ -179,14 +184,15 @@ async function encryptState(state, passphrase) {
   };
 }
 
-async function decryptEnvelope(envelope, passphrase) {
+export async function decryptEnvelope(envelope, passphrase) {
   const salt = new Uint8Array(Buffer.from(envelope.saltBase64, 'base64'));
   const iv = new Uint8Array(Buffer.from(envelope.ivBase64, 'base64'));
   const ciphertext = new Uint8Array(Buffer.from(envelope.ciphertextBase64, 'base64'));
   const iterations = typeof envelope.iterations === 'number' ? envelope.iterations : PBKDF2_ITERATIONS;
   const key = await deriveAesKey(passphrase, salt, iterations);
   const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-  return JSON.parse(new TextDecoder().decode(decrypted));
+  const bytes = new Uint8Array(decrypted);
+  return JSON.parse(new TextDecoder().decode(envelope.compression === 'gzip' ? await gunzip(bytes) : bytes));
 }
 
 async function pullVault(cfg) {

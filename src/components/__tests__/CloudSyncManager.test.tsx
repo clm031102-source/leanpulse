@@ -113,6 +113,56 @@ describe('cloud sync with in-flight meal edits', () => {
     expect(sync).toHaveBeenCalledTimes(3);
   });
 
+  it('sends what was logged just before the app was closed', async () => {
+    sync.mockResolvedValueOnce(outcome(5));
+    const first = render(<CloudSyncManager />);
+    await act(async () => {});
+    expect(loadCloudSyncConfig().syncedUpdatedAt).toBe(snapshot().updatedAt);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(logMeal);
+    first.unmount(); // closed inside the 1.8 s wait
+
+    const next = deferredSync();
+    render(<CloudSyncManager />);
+    // Pulling without this flag took the cloud's copy as it was, and the meal was gone
+    expect(sync.mock.calls[1][0]).toMatchObject({ localDirty: true });
+    expect(sync.mock.calls[1][0].localState.foodLogs).toHaveLength(1);
+    await act(async () => next(outcome(6, 'pushed')));
+    expect(loadCloudSyncConfig().syncedUpdatedAt).toBe(snapshot().updatedAt);
+  });
+
+  it('uploads at once when the app goes to the background', async () => {
+    sync.mockResolvedValue(outcome(5));
+    render(<CloudSyncManager />);
+    await act(async () => {});
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(logMeal);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(sync.mock.calls[1][0].mode).toBe('push');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a change from another window to that window, and sends it only if nobody does', async () => {
+    sync.mockResolvedValue(outcome(5));
+    render(<CloudSyncManager />);
+    await act(async () => {});
+    const theirs = { ...snapshot(), dailySteps: { [store().selectedDate]: 900 }, updatedAt: Date.now() + 1 };
+    act(() => store().adoptLocalState(theirs));
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(sync).toHaveBeenCalledTimes(1);
+    saveCloudSyncConfig({ ...loadCloudSyncConfig(), lastSyncedRev: 6, syncedUpdatedAt: theirs.updatedAt });
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(sync).toHaveBeenCalledTimes(1);
+
+    act(() => store().adoptLocalState({ ...theirs, updatedAt: theirs.updatedAt + 50 }));
+    await act(() => vi.advanceTimersByTimeAsync(10_500));
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(sync.mock.calls[1][0].mode).toBe('push');
+  });
+
   it('ignores pending results after disconnecting', async () => {
     const complete = deferredSync();
     render(<><CloudSyncManager /><CloudSyncCard /></>);

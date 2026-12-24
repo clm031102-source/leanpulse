@@ -3,10 +3,13 @@
  * and AES-256-GCM Encrypted Cross-Device Backup (strictly excluding API keys).
  */
 
+import { canGzip, gunzip, gzip } from './gzip.ts';
+import { say } from './say.ts';
+
 const IDB_NAME = 'LeanPulseVaultDB';
 const IDB_VERSION = 1;
-const IDB_STORE = 'snapshots';
-const MAIN_SNAPSHOT_KEY = 'leanpulse-health-os-v2';
+export const IDB_STORE = 'snapshots';
+export const MAIN_SNAPSHOT_KEY = 'leanpulse-health-os-v2';
 
 export interface VaultStatus {
   storageMode: 'local-only';
@@ -17,7 +20,9 @@ export interface VaultStatus {
 
 export interface EncryptedBackupEnvelope {
   format: 'leanpulse-encrypted-backup';
-  version: 1;
+  version: 1 | 2;
+  /** Version 2 only: the text was compressed before it was encrypted */
+  compression?: 'gzip';
   algorithm: 'AES-GCM-256';
   kdf: 'PBKDF2-SHA256';
   iterations: number;
@@ -45,7 +50,7 @@ function base64ToBytes(base64: string): Uint8Array {
   return out;
 }
 
-function openVaultDb(): Promise<IDBDatabase | null> {
+export function openVaultDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
@@ -147,30 +152,6 @@ export async function inspectVaultStatus(): Promise<VaultStatus> {
 }
 
 /**
- * Restore localStorage from IndexedDB mirror if localStorage was accidentally cleared
- * (e.g. iOS Safari cache sweep), BEFORE Zustand hydrates.
- */
-export async function bootstrapLocalVaultRecovery(): Promise<boolean> {
-  void requestOsPersistentStorage();
-  try {
-    const current = window.localStorage.getItem(MAIN_SNAPSHOT_KEY);
-    if (current && current.length > 50) {
-      // Refresh mirror asynchronously so IndexedDB is always up to date
-      void mirrorSnapshotToIndexedDb(current);
-      return false;
-    }
-    const mirrored = await readSnapshotFromIndexedDb();
-    if (mirrored?.rawJson) {
-      window.localStorage.setItem(MAIN_SNAPSHOT_KEY, mirrored.rawJson);
-      return true;
-    }
-  } catch {
-    // ignore restricted storage contexts
-  }
-  return false;
-}
-
-/**
  * Strip any accidental secret/apiKey fields defensively before exporting.
  */
 export function sanitizeExportJson(rawJson: string): string {
@@ -204,20 +185,27 @@ async function deriveAesKey(passphrase: string, salt: Uint8Array, iterations: nu
   );
 }
 
+/** Base64 of the ciphertext is 4/3 of the text, plus the few fields around it */
+const envelopeBytes = (plainBytes: number) => Math.ceil(((plainBytes + 16) * 4) / 3) + 500;
+
 /**
  * Encrypt a LeanPulse JSON backup with AES-256-GCM + PBKDF2-SHA256.
  * Strictly strips any API keys before encryption so backup files can be safely
  * transferred across Windows / Android / iPhone devices.
+ *
+ * `maxBytes` compresses first, but only when the plain envelope would not fit. Versions
+ * before 3.1 cannot read a compressed one, so small vaults stay readable everywhere.
  */
 export async function encryptBackupJson(
   plainJson: string,
   passphrase: string,
+  { maxBytes = Infinity }: { maxBytes?: number } = {},
 ): Promise<string> {
   if (!passphrase || passphrase.trim().length < 4) {
-    throw new Error('加密口令至少需要 4 位字符');
+    throw new Error(say('口令至少 4 位', 'Use a passphrase of at least 4 characters'));
   }
   if (typeof crypto === 'undefined' || !crypto.subtle) {
-    throw new Error('当前环境不支持 WebCrypto 加密，请使用 HTTPS 或原生桌面/手机版');
+    throw new Error(say('这个浏览器不支持加密，换成 https 地址或安装版', 'This browser cannot encrypt here. Use the https address or the installed app'));
   }
 
   const sanitized = sanitizeExportJson(plainJson);
@@ -226,16 +214,19 @@ export async function encryptBackupJson(
   const iterations = 150000;
   const key = await deriveAesKey(passphrase, salt, iterations);
 
-  const encoded = new TextEncoder().encode(sanitized);
+  const text = new TextEncoder().encode(sanitized);
+  const squeeze = envelopeBytes(text.length) > maxBytes && canGzip();
+  const encoded = squeeze ? await gzip(text) : text;
   const encrypted = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: iv as unknown as BufferSource },
     key,
-    encoded,
+    encoded as unknown as BufferSource,
   );
 
   const envelope: EncryptedBackupEnvelope = {
     format: 'leanpulse-encrypted-backup',
-    version: 1,
+    version: squeeze ? 2 : 1,
+    ...(squeeze ? { compression: 'gzip' as const } : {}),
     algorithm: 'AES-GCM-256',
     kdf: 'PBKDF2-SHA256',
     iterations,
@@ -269,10 +260,10 @@ export async function decryptBackupJson(
     !envelope.ivBase64 ||
     !envelope.ciphertextBase64
   ) {
-    throw new Error('不是有效的 LeanPulse 加密备份文件');
+    throw new Error(say('这不是轻律的加密备份', 'This is not a LeanPulse encrypted backup'));
   }
   if (typeof crypto === 'undefined' || !crypto.subtle) {
-    throw new Error('当前环境不支持 WebCrypto 解密');
+    throw new Error(say('这个浏览器不支持解密', 'This browser cannot decrypt'));
   }
 
   const salt = base64ToBytes(envelope.saltBase64);
@@ -281,14 +272,21 @@ export async function decryptBackupJson(
   const iterations = typeof envelope.iterations === 'number' ? envelope.iterations : 150000;
   const key = await deriveAesKey(passphrase, salt, iterations);
 
+  let bytes: Uint8Array;
   try {
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv as unknown as BufferSource },
-      key,
-      ciphertext as unknown as BufferSource,
+    bytes = new Uint8Array(
+      await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv as unknown as BufferSource },
+        key,
+        ciphertext as unknown as BufferSource,
+      ),
     );
-    return new TextDecoder().decode(decrypted);
   } catch {
-    throw new Error('解密失败：口令不正确或备份文件已损坏');
+    throw new Error(say('解密失败：口令不对，或者文件坏了', 'Could not decrypt: wrong passphrase or a damaged file'));
   }
+  if (envelope.compression === 'gzip') {
+    if (!canGzip()) throw new Error(say('这台设备的系统太旧，读不了压缩过的数据，先更新系统或浏览器', 'This system is too old to read compressed records. Update it first'));
+    bytes = await gunzip(bytes);
+  }
+  return new TextDecoder().decode(bytes);
 }

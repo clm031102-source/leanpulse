@@ -35,6 +35,8 @@ import { scaleEntryToGrams } from '@/lib/foodEntry';
 import { formatWeight } from '@/lib/units';
 import { getProtocolHours } from '@/lib/nutrition';
 import type { CloudSyncRuntimeStatus } from '@/lib/cloudSync';
+import { keepCopy, losesRecords, replaceRecords } from '@/lib/archive';
+import { vaultStorage } from '@/lib/vaultStorage';
 
 export interface ToastNotice {
   id: string;
@@ -87,6 +89,10 @@ interface HealthStore extends HealthDataState {
   cloudSyncError: string | null;
   cloudSyncTriggerTick: number;
   cloudSyncApplyingRemote: boolean;
+  /** Goes up each time records saved by another window of this app are taken over */
+  adoptedTick: number;
+  /** The latest records could not be saved on this device */
+  storageProblem: boolean;
 
   // Navigation & UI actions
   setActiveTab: (tab: AppTab) => void;
@@ -177,6 +183,11 @@ interface HealthStore extends HealthDataState {
   loadDemoData: () => void;
   resetToFreshProfile: (overrides?: Partial<UserProfile>) => void;
   importJsonBackup: (raw: string) => { ok: boolean; error?: string };
+  /** Go back to a kept copy of the records */
+  restoreCopy: (copy: HealthDataState, message: string) => void;
+  /** Take over records saved by another window */
+  adoptLocalState: (state: HealthDataState) => void;
+  setStorageProblem: (storageProblem: boolean) => void;
   exportJsonBackup: () => string;
   getHealthDataSnapshot: () => HealthDataState;
   setCloudSyncMeta: (patch: CloudSyncMetaPatch) => void;
@@ -243,6 +254,18 @@ function withoutFoods(state: HealthDataState, ids: Set<string>) {
   };
 }
 
+/** Records in the shape the app expects, whatever version wrote them */
+function readRecords(state: HealthDataState): Partial<HealthDataState> {
+  const out: Partial<HealthDataState> = { version: state.version, preferences: state.preferences };
+  for (const key of DATA_KEYS) if (state[key] !== undefined) (out as Record<string, unknown>)[key] = state[key];
+  return {
+    ...out,
+    foodLogs: normalizeMealTimes(state.foodLogs ?? []),
+    deletedIds: state.deletedIds ?? {},
+    updatedAt: state.updatedAt ?? 0,
+  };
+}
+
 const initialSeed = createDemoHealthState();
 
 export const useHealthStore = create<HealthStore>()(
@@ -281,8 +304,9 @@ export const useHealthStore = create<HealthStore>()(
             undo: () =>
               set((curr) => {
                 const now = [...(curr[key] as { id: string }[])];
-                // Habits are referenced by id from check-ins, so they come back as themselves
-                const back = key === 'habits' ? target : revive(target, prefix);
+                // Habits are referenced by id from check-ins, so they come back as themselves.
+                // The new edit time outlives the deletion on devices that already heard of it.
+                const back = key === 'habits' ? { ...target, updatedAt: Date.now() } : revive(target, prefix);
                 now.splice(Math.min(at, now.length), 0, back);
                 return {
                   ...put(now),
@@ -316,6 +340,8 @@ export const useHealthStore = create<HealthStore>()(
       cloudSyncError: null,
       cloudSyncTriggerTick: 0,
       cloudSyncApplyingRemote: false,
+      adoptedTick: 0,
+      storageProblem: false,
       deletedIds: {},
       updatedAt: 0,
 
@@ -436,7 +462,7 @@ export const useHealthStore = create<HealthStore>()(
         const weight: WeightLogEntry | null = batch.weight
           ? { ...batch.weight, id: uid('wt'), createdAt: now.getTime() }
           : null;
-        const sleep: SleepLogEntry | null = batch.sleep ? { ...batch.sleep, id: uid('slp') } : null;
+        const sleep: SleepLogEntry | null = batch.sleep ? { ...batch.sleep, id: uid('slp'), updatedAt: stamp } : null;
         const count =
           foods.length + waters.length + exercises.length + (weight ? 1 : 0) + (sleep ? 1 : 0) +
           (batch.steps ? 1 : 0) + (batch.measurement ? 1 : 0);
@@ -476,7 +502,7 @@ export const useHealthStore = create<HealthStore>()(
           ? before.bodyMeasurements.filter((x) => x.date === batch.measurement!.date)
           : [];
         const measurement: BodyMeasurementEntry | null = batch.measurement
-          ? { ...prevMeasure[0], ...batch.measurement, id: uid('bm') }
+          ? { ...prevMeasure[0], ...batch.measurement, id: uid('bm'), updatedAt: stamp }
           : null;
         const prevBodyFat = before.profile.bodyFatPct;
 
@@ -547,13 +573,13 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => {
           const wanted = new Set(ids);
           return {
-            foodLogs: s.foodLogs.map((f) => (wanted.has(f.id) ? { ...f, eatenAt: toHhMm(minutes) } : f)),
+            foodLogs: s.foodLogs.map((f) => (wanted.has(f.id) ? { ...f, eatenAt: toHhMm(minutes), updatedAt: Date.now() } : f)),
           };
         }),
 
       setFoodGrams: (id, grams) =>
         set((s) => ({
-          foodLogs: s.foodLogs.map((f) => (f.id === id ? scaleEntryToGrams(f, grams) : f)),
+          foodLogs: s.foodLogs.map((f) => (f.id === id ? { ...scaleEntryToGrams(f, grams), updatedAt: Date.now() } : f)),
         })),
 
       deleteFoodLog: (id) => {
@@ -638,7 +664,7 @@ export const useHealthStore = create<HealthStore>()(
       updateCustomFood: (id, patch) =>
         set((s) => ({
           customFoods: s.customFoods.map((f) =>
-            f.id === id ? { ...f, ...patch, id: f.id, isCustom: true } : f,
+            f.id === id ? { ...f, ...patch, id: f.id, isCustom: true, updatedAt: Date.now() } : f,
           ),
         })),
 
@@ -655,7 +681,7 @@ export const useHealthStore = create<HealthStore>()(
             message: say(`删掉了${target.name}`, `Removed ${target.name}`),
             undo: () =>
               set((curr) => ({
-                customFoods: [target, ...curr.customFoods],
+                customFoods: [{ ...target, updatedAt: Date.now() }, ...curr.customFoods],
                 deletedIds: withoutTombstone(curr.deletedIds, id),
                 updatedAt: Date.now(),
                 toast: null,
@@ -670,7 +696,7 @@ export const useHealthStore = create<HealthStore>()(
 
       updateWeightMood: (id, mood) =>
         set((s) => ({
-          weightLogs: s.weightLogs.map((w) => (w.id === id ? { ...w, mood } : w)),
+          weightLogs: s.weightLogs.map((w) => (w.id === id ? { ...w, mood, updatedAt: Date.now() } : w)),
         })),
 
       deleteWeightLog: (id) => removeFrom('weightLogs', id, 'wt', say('这次称重删掉了', 'Weigh-in removed')),
@@ -679,7 +705,7 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           bodyMeasurements: [
             ...s.bodyMeasurements.filter((b) => b.date !== entry.date),
-            { ...entry, id: uid('bm') },
+            { ...entry, id: uid('bm'), updatedAt: Date.now() },
           ].sort((a, b) => (a.date < b.date ? -1 : 1)),
           toast: { id: uid('toast'), message: say('围度记下了', 'Measurements saved') },
         })),
@@ -715,7 +741,7 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           sleepLogs: [
             ...s.sleepLogs.filter((x) => x.date !== entry.date),
-            { ...entry, id: uid('slp') },
+            { ...entry, id: uid('slp'), updatedAt: Date.now() },
           ],
           toast: { id: uid('toast'), message: say(`睡眠记下了：${entry.hours} 小时`, `Sleep logged: ${entry.hours} h`) },
         })),
@@ -1023,25 +1049,39 @@ export const useHealthStore = create<HealthStore>()(
       },
 
       loadDemoData: () => {
+        const before = get().getHealthDataSnapshot();
+        void keepCopy(before, 'clear');
         const freshDemo = createDemoHealthState(toLocalIsoDate());
         set((s) => ({
           ...freshDemo,
           preferences: { ...freshDemo.preferences, ...s.preferences, showDemoBanner: true },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
-          toast: { id: uid('toast'), message: say('示范数据来了', 'Sample loaded') },
+          toast: {
+            id: uid('toast'),
+            message: say('示范数据来了', 'Sample loaded'),
+            ...(before.preferences.showDemoBanner ? {} : { undo: () => set({ ...readRecords(before), toast: null }) }),
+          },
         }));
       },
 
       resetToFreshProfile: (overrides) => {
+        const before = get().getHealthDataSnapshot();
+        void keepCopy(before, 'clear');
         const fresh = createFreshHealthState(overrides);
         set((s) => ({
           ...fresh,
+          deletedIds: {},
+          updatedAt: Date.now(),
           preferences: { ...fresh.preferences, ...s.preferences, showDemoBanner: false },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           onboardingOpen: false,
-          toast: { id: uid('toast'), message: say('好了，从这顿开始记吧', 'All set. Log your next meal') },
+          toast: {
+            id: uid('toast'),
+            message: say('好了，从这顿开始记吧', 'All set. Log your next meal'),
+            ...(before.preferences.showDemoBanner ? {} : { undo: () => set({ ...readRecords(before), toast: null }) }),
+          },
         }));
       },
 
@@ -1063,26 +1103,50 @@ export const useHealthStore = create<HealthStore>()(
             }
             (clean as Record<string, unknown>)[key] = value;
           }
-          clean.profile = { ...seed.profile, ...parsed.profile };
-          clean.foodLogs = normalizeMealTimes(parsed.foodLogs);
-          set((s) => ({
-            ...s,
+          const before = get().getHealthDataSnapshot();
+          const wasSample = before.preferences.showDemoBanner;
+          const next: HealthDataState = {
+            ...before,
             ...clean,
+            profile: { ...seed.profile, ...parsed.profile },
+            foodLogs: normalizeMealTimes(parsed.foodLogs),
             deletedIds: parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {},
-            commandPaletteConfig: parsed.commandPaletteConfig
-              ? normalizeCommandPaletteConfig(parsed.commandPaletteConfig)
-              : normalizeCommandPaletteConfig(s.commandPaletteConfig),
-            preferences: {
-              ...s.preferences,
-              ...(parsed.preferences ?? {}),
-              showDemoBanner: false,
+            commandPaletteConfig: normalizeCommandPaletteConfig(parsed.commandPaletteConfig ?? before.commandPaletteConfig),
+            preferences: { ...before.preferences, ...(parsed.preferences ?? {}), showDemoBanner: false },
+          };
+          void keepCopy(before, 'import');
+          set({
+            ...readRecords(wasSample ? { ...next, updatedAt: Date.now() } : replaceRecords(before, next)),
+            toast: {
+              id: uid('toast'),
+              message: say('备份恢复好了', 'Backup restored'),
+              ...(wasSample ? {} : { undo: () => get().restoreCopy(before, say('换回来了', 'Put back')) }),
             },
-            toast: { id: uid('toast'), message: say('备份恢复好了', 'Backup restored') },
-          }));
+          });
           return { ok: true };
         } catch {
           return { ok: false, error: say('文件读不出来，可能没下载完整', 'The file could not be read. It may be incomplete') };
         }
+      },
+
+      restoreCopy: (copy, message) => {
+        const before = get().getHealthDataSnapshot();
+        void keepCopy(before, 'restore');
+        const next = { ...copy, preferences: { ...before.preferences, showDemoBanner: false } };
+        set({
+          ...readRecords(before.preferences.showDemoBanner ? { ...next, updatedAt: Date.now() } : replaceRecords(before, next)),
+          toast: {
+            id: uid('toast'),
+            message,
+            ...(before.preferences.showDemoBanner ? {} : { undo: () => get().restoreCopy(before, say('换回来了', 'Put back')) }),
+          },
+        });
+      },
+
+      adoptLocalState: (state) => set((s) => ({ ...readRecords(state), adoptedTick: s.adoptedTick + 1 })),
+
+      setStorageProblem: (storageProblem) => {
+        if (get().storageProblem !== storageProblem) set({ storageProblem });
       },
 
       getHealthDataSnapshot: () => {
@@ -1122,6 +1186,8 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({ cloudSyncTriggerTick: s.cloudSyncTriggerTick + 1 })),
 
       applyCloudSyncedState: (nextState, meta) => {
+        const before = get().getHealthDataSnapshot();
+        if (losesRecords(before, nextState)) void keepCopy(before, 'sync');
         set((s) => ({
           ...s,
           version: nextState.version ?? s.version,
@@ -1174,6 +1240,7 @@ export const useHealthStore = create<HealthStore>()(
     },
     {
       name: 'leanpulse-health-os-v2',
+      storage: vaultStorage,
       merge: (persisted, current) => {
         const saved = persisted as Partial<HealthDataState> | undefined;
         return { ...current, ...saved, foodLogs: normalizeMealTimes(saved?.foodLogs ?? current.foodLogs) };

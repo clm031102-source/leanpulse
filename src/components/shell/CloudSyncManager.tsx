@@ -1,14 +1,21 @@
 import { useEffect } from 'react';
 import type { HealthDataState } from '@/types/health';
 import {
+  hasUnsentRecords,
   loadCloudSyncConfig,
   saveCloudSyncConfig,
   syncCloudVault,
 } from '@/lib/cloudSync';
+import { say } from '@/lib/say';
 import { useHealthStore } from '@/store/useHealthStore';
 
 const PUSH_DEBOUNCE_MS = 1800;
 const POLL_INTERVAL_MS = 45_000;
+/** The window that made a change uploads it. Another one steps in only if that never happens. */
+const OTHER_WINDOW_GRACE_MS = 10_000;
+
+/** Asked of the saved settings each time, so an edit made just before closing is not forgotten */
+const unsent = () => hasUnsentRecords(loadCloudSyncConfig(), useHealthStore.getState());
 
 function computeSyncFingerprint(state: HealthDataState): string {
   return JSON.stringify({
@@ -38,7 +45,8 @@ function computeSyncFingerprint(state: HealthDataState): string {
 /**
  * Headless background cloud sync lifecycle manager.
  * - Pulls remote encrypted updates on launch, tab focus, online restore, and every 45s.
- * - Debounces local health data edits (1.8s) and pushes E2EE snapshots automatically.
+ * - Debounces local health data edits (1.8s) and pushes E2EE snapshots automatically,
+ *   at once when the app goes to the background, and on the next start if it was closed first.
  * - Automatically handles 409 conflicts via smart union merge + retry.
  */
 export function CloudSyncManager() {
@@ -48,7 +56,6 @@ export function CloudSyncManager() {
     let inFlight = false;
     let queuedMerge = false;
     let queuedManual = false;
-    let localDirty = false;
     let lastFingerprint = computeSyncFingerprint(useHealthStore.getState().getHealthDataSnapshot());
     let pushTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -72,7 +79,7 @@ export function CloudSyncManager() {
         store.setCloudSyncMeta({
           cloudSyncEnabled: true,
           cloudSyncStatus: 'offline',
-          cloudSyncError: '当前处于离线状态，联网后自动同步',
+          cloudSyncError: say('当前处于离线状态，联网后自动同步', 'You are offline. This will sync when you are back'),
         });
         return;
       }
@@ -103,7 +110,7 @@ export function CloudSyncManager() {
         const outcome = await syncCloudVault({
           config: cfg,
           localState: snapshot,
-          localDirty: localDirty || Boolean(opts.notifyAlways && !snapshot.preferences.showDemoBanner),
+          localDirty: hasUnsentRecords(cfg, snapshot) || Boolean(opts.notifyAlways && !snapshot.preferences.showDemoBanner),
           mode,
         });
 
@@ -125,9 +132,8 @@ export function CloudSyncManager() {
         // next connect must merge the latest edits with a fresh cloud read.
         const latest = useHealthStore.getState().getHealthDataSnapshot();
         if (computeSyncFingerprint(latest) !== sentFingerprint) {
-          localDirty = !latest.preferences.showDemoBanner;
-          queuedMerge = localDirty;
-          if (!localDirty) store.setCloudSyncMeta({ cloudSyncStatus: 'idle' });
+          queuedMerge = !latest.preferences.showDemoBanner;
+          if (!queuedMerge) store.setCloudSyncMeta({ cloudSyncStatus: 'idle' });
           return;
         }
 
@@ -136,11 +142,12 @@ export function CloudSyncManager() {
           lastSyncedRev: outcome.rev,
           lastSyncedAt: outcome.updatedAt ?? new Date().toISOString(),
           lastSyncedBy: outcome.updatedBy ?? cfg.deviceName,
+          syncedUpdatedAt: outcome.nextState ? outcome.nextState.updatedAt : snapshot.updatedAt,
         };
-        saveCloudSyncConfig(updatedCfg);
 
         if (outcome.nextState) {
-          localDirty = false;
+          // Records first, then the note that they are synced. The other way round, closing
+          // the app in between would leave the note without the records.
           useHealthStore.getState().applyCloudSyncedState(outcome.nextState, {
             rev: outcome.rev,
             updatedAt: updatedCfg.lastSyncedAt,
@@ -150,11 +157,10 @@ export function CloudSyncManager() {
           });
           // The store normalizes older snapshots before releasing its remote-apply guard.
           lastFingerprint = computeSyncFingerprint(useHealthStore.getState().getHealthDataSnapshot());
+          saveCloudSyncConfig({ ...updatedCfg, syncedUpdatedAt: useHealthStore.getState().updatedAt });
         } else {
           lastFingerprint = sentFingerprint;
-          if (outcome.action === 'pushed' || outcome.action === 'unchanged') {
-            localDirty = false;
-          }
+          saveCloudSyncConfig(updatedCfg);
           useHealthStore.getState().setCloudSyncMeta({
             cloudSyncEnabled: true,
             cloudSyncStatus: 'synced',
@@ -169,19 +175,19 @@ export function CloudSyncManager() {
         }
       } catch (err) {
         if (!stillConnected()) return;
-        const msg = err instanceof Error ? err.message : '云端同步失败';
+        const msg = err instanceof Error ? err.message : say('没连上同步服务器', 'Could not reach the sync server');
         useHealthStore.getState().setCloudSyncMeta({
           cloudSyncEnabled: true,
           cloudSyncStatus: 'error',
           cloudSyncError: msg,
         });
         if (opts.notifyAlways) {
-          useHealthStore.getState().showToast(`云端同步失败：${msg}`);
+          useHealthStore.getState().showToast(say(`没同步上：${msg}`, `Sync failed: ${msg}`));
         }
       } finally {
         inFlight = false;
         const manual = queuedManual;
-        const retry = manual || (queuedMerge && localDirty);
+        const retry = manual || (queuedMerge && unsent());
         queuedManual = queuedMerge = false;
         if (active && retry) void runSync('connect', { notifyAlways: manual });
       }
@@ -208,7 +214,17 @@ export function CloudSyncManager() {
         // A reconnect can use the same credentials. Discard replies and timers from the old connection.
         connectionId += 1;
         clearTimeout(pushTimer);
-        queuedMerge = queuedManual = localDirty = false;
+        queuedMerge = queuedManual = false;
+        return;
+      }
+      if (state.adoptedTick !== previous.adoptedTick) {
+        lastFingerprint = computeSyncFingerprint(state.getHealthDataSnapshot());
+        clearTimeout(pushTimer);
+        if (unsent()) {
+          pushTimer = setTimeout(() => {
+            if (unsent()) void runSync('push');
+          }, OTHER_WINDOW_GRACE_MS);
+        }
         return;
       }
       if (state.cloudSyncTriggerTick !== previous.cloudSyncTriggerTick) {
@@ -224,7 +240,6 @@ export function CloudSyncManager() {
       if (fp === lastFingerprint) return;
 
       lastFingerprint = fp;
-      localDirty = true;
 
       if (pushTimer) clearTimeout(pushTimer);
       pushTimer = setTimeout(() => {
@@ -234,10 +249,12 @@ export function CloudSyncManager() {
 
     // Pull on window focus / visibility / network reconnect
     const handleForeground = () => {
-      if (document.visibilityState === 'hidden') return;
       const cfg = loadCloudSyncConfig();
       if (!cfg.enabled || cfg.passphrase.trim().length < 4) return;
-      void runSync(localDirty ? 'push' : 'pull', { notifyOnChange: true });
+      const waiting = unsent();
+      // Leaving the app: send what the timer was still holding back
+      if (document.visibilityState === 'hidden' && !waiting) return;
+      void runSync(waiting ? 'push' : 'pull', { notifyOnChange: true });
     };
 
     window.addEventListener('focus', handleForeground);
@@ -245,7 +262,9 @@ export function CloudSyncManager() {
     document.addEventListener('visibilitychange', handleForeground);
 
     // Gentle background polling while app is visible
-    const pollId = setInterval(handleForeground, POLL_INTERVAL_MS);
+    const pollId = setInterval(() => {
+      if (document.visibilityState !== 'hidden') handleForeground();
+    }, POLL_INTERVAL_MS);
 
     return () => {
       active = false;

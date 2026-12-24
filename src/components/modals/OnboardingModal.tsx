@@ -8,6 +8,7 @@ import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
+import { stopCloudSync } from '@/lib/stopSync';
 import type { ActivityLevel, Gender, UserProfile } from '@/types/health';
 
 const PACES = [
@@ -23,6 +24,7 @@ export function OnboardingModal() {
   const start = useHealthStore((s) => s.resetToFreshProfile);
   const base = useHealthStore((s) => s.profile);
   const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+  const syncing = useHealthStore((s) => s.cloudSyncEnabled);
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const setUnit = useHealthStore((s) => s.setWeightUnit);
 
@@ -154,13 +156,13 @@ export function OnboardingModal() {
                   `${plan.proteinG} g of protein.${eta ? ` About ${weeks} weeks to your goal.` : ''}`,
                 )}
           </p>
-          <Button size="lg" className="mt-4 w-full" disabled={!plan || goalAbove} onClick={() => start(profile)}>
+          <Button size="lg" className="mt-4 w-full" disabled={!plan || goalAbove} onClick={() => { if (isDemo || !syncing || stopCloudSync()) start(profile); }}>
             {tr(locale, '开始', 'Start')}
           </Button>
           <p className="mt-2 text-xs leading-relaxed text-ink-3">
             {isDemo
               ? tr(locale, '示范数据会清掉，记录只存在这台设备。', 'The sample is cleared. Records stay on this device.')
-              : tr(locale, '注意：你现在的记录会被清空，先去备份一份。', 'Careful: your current records will be cleared. Back them up first.')}
+              : tr(locale, '现在的记录会清掉，清之前会自动存一份。', 'Your current records are cleared. A copy is kept first.')}
           </p>
         </aside>
       </div>

@@ -43,6 +43,19 @@ describe('durableStorage & API key anti-leak guarantees', () => {
     await expect(decryptBackupJson(encrypted, 'WrongPass123')).rejects.toThrow('解密失败');
   });
 
+  it('compresses only what would not fit, and reads both kinds back', async () => {
+    const big = JSON.stringify({ profile: { name: '我' }, foodLogs: Array.from({ length: 4000 }, (_, i) => ({ id: `fl-${i}`, name: '香煎鸡胸肉', calories: 200 })) });
+    const plain = await encryptBackupJson(big, 'MySafePass2026');
+    expect(JSON.parse(plain)).toMatchObject({ version: 1 });
+    expect(JSON.parse(plain).compression).toBeUndefined();
+
+    const packed = await encryptBackupJson(big, 'MySafePass2026', { maxBytes: 50_000 });
+    expect(JSON.parse(packed)).toMatchObject({ version: 2, compression: 'gzip' });
+    expect(packed.length).toBeLessThan(plain.length / 5);
+    expect(await decryptBackupJson(packed, 'MySafePass2026')).toBe(big);
+    await expect(decryptBackupJson(packed, 'WrongPass123')).rejects.toThrow('解密失败');
+  });
+
   it('sanitizeExportJson strips any accidental secret fields and store backup excludes API keys', () => {
     const fakeSecret = 'sk-deepseek-ultra-secret-12345678';
     saveAiConfig({

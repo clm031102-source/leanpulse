@@ -66,6 +66,20 @@ describe('restoring a backup', () => {
     expect(s().profile.heightCm).toBeGreaterThan(0);
   });
 
+  it('can be undone, and so can clearing everything', () => {
+    s().addFoodLog({ date: '2026-01-05', mealType: 'lunch', name: '面', grams: 300, servingLabel: '1碗', calories: 400, protein: 12, carbs: 70, fat: 6, fiber: 2 });
+    expect(s().importJsonBackup(JSON.stringify({ profile: { name: '别人' }, foodLogs: [] })).ok).toBe(true);
+    expect(s().foodLogs).toHaveLength(0);
+    s().toast!.undo!();
+    expect(s().foodLogs[0].name).toBe('面');
+    expect(s().profile.name).not.toBe('别人');
+
+    s().resetToFreshProfile();
+    expect(s().foodLogs).toHaveLength(0);
+    s().toast!.undo!();
+    expect(s().foodLogs[0].name).toBe('面');
+  });
+
   it('round-trips its own export', () => {
     s().addFoodLog({ date: '2026-01-05', mealType: 'lunch', name: '面', grams: 300, servingLabel: '1碗', calories: 400, protein: 12, carbs: 70, fat: 6, fiber: 2 });
     const raw = s().exportJsonBackup();

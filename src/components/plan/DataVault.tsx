@@ -1,25 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { decryptBackupJson, encryptBackupJson, inspectVaultStatus, isEncryptedBackupJson, type VaultStatus } from '@/lib/durableStorage';
+import { countRecords } from '@/lib/archive';
 import { toLocalIsoDate } from '@/lib/date';
+import { downloadText as download } from '@/lib/download';
 import { tr } from '@/lib/i18n';
 import { buildFoodCsv, buildWeightCsv, inspectStorageHealth } from '@/lib/pwaAndStorage';
 import { useWeightSeries } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Card, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
+import { stopCloudSync } from '@/lib/stopSync';
+import { ArchiveList } from './ArchiveList';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-function download(content: string, filename: string, mime: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function DataVault() {
@@ -35,6 +30,7 @@ export function DataVault() {
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+  const syncing = useHealthStore((s) => s.cloudSyncEnabled);
   const showToast = useHealthStore((s) => s.showToast);
   const series = useWeightSeries();
 
@@ -108,14 +104,16 @@ export function DataVault() {
     });
   };
 
+  const total = countRecords(useHealthStore.getState());
+
   return (
     <Card className="min-w-0">
       <PanelTitle zh="备份" en="Backup" />
       <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
         {tr(
           locale,
-          `记录存在这台设备上，现在有 ${health.totalRecords.toLocaleString()} 条，占 ${health.kbUsed} KB${vault?.indexedDbReady ? '，另有一份自动副本' : ''}。导出的文件里不含 AI 的 Key。`,
-          `Your ${health.totalRecords.toLocaleString()} records (${health.kbUsed} KB) live on this device${vault?.indexedDbReady ? ', with an automatic second copy' : ''}. Exports never include your AI key.`,
+          `记录存在这台设备上，现在有 ${total.toLocaleString()} 条，占 ${health.kbUsed} KB${vault?.indexedDbReady ? '，另有一份自动副本' : ''}。导出的文件里不含 AI 的 Key。`,
+          `Your ${total.toLocaleString()} records (${health.kbUsed} KB) live on this device${vault?.indexedDbReady ? ', with an automatic second copy' : ''}. Exports never include your AI key.`,
         )}
       </p>
 
@@ -144,6 +142,8 @@ export function DataVault() {
         </form>
       )}
 
+      {!isDemo && <ArchiveList />}
+
       <form className="mt-6 border-t border-line pt-5" onSubmit={(e) => { e.preventDefault(); void exportEncrypted(); }}>
         <p className="text-sm text-ink">{tr(locale, '要发微信或放网盘，先加密', 'Encrypt before you send it anywhere')}</p>
         <div className="mt-2 flex gap-2">
@@ -171,10 +171,11 @@ export function DataVault() {
         {confirm ? (
           <div className="fade-in rounded-2xl bg-chili/12 p-4">
             <p className="text-sm leading-relaxed text-ink">
-              {tr(locale, '这台设备上现有的记录会被清掉，而且不能撤销。先导出一份备份更稳妥。', 'This clears the records on this device and cannot be undone. Export a backup first.')}
+              {tr(locale, '这台设备上的记录会清掉。清掉之前会自动存一份，后悔了可以在“自动存档”里找回。', 'This clears the records on this device. A copy is kept first, so you can go back to it under Automatic copies.')}
+              {syncing && tr(locale, '同步会先停下来，云端和其他设备上的记录不受影响。', ' Sync stops first, so the cloud and your other devices keep their records.')}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => { if (confirm === 'demo') loadDemoData(); else setOnboardingOpen(true); setConfirm(null); }}>
+              <Button variant="danger" onClick={() => { if (confirm === 'demo') { if (!syncing || stopCloudSync()) loadDemoData(); } else setOnboardingOpen(true); setConfirm(null); }}>
                 {confirm === 'demo' ? tr(locale, '清掉并载入示范', 'Clear and load the sample') : tr(locale, '清掉并重新开始', 'Clear and start over')}
               </Button>
               <Button variant="ghost" onClick={() => setConfirm(null)}>{tr(locale, '不了', 'Keep my records')}</Button>
