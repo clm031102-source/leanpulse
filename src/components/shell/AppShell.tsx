@@ -26,6 +26,7 @@ import { computeHabitStreakStats } from '@/lib/nutrition';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 import { downloadText } from '@/lib/download';
+import { useCheckIns } from '@/lib/useCheckIns';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
 const NAV: { id: AppTab; icon: React.ElementType }[] = [
@@ -129,7 +130,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const profileName = useHealthStore((s) => s.profile.name);
   const habits = useHealthStore((s) => s.habits);
-  const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
+  const { all: habitCheckIns } = useCheckIns();
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);

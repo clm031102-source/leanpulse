@@ -65,10 +65,6 @@ function FoodRow({ item }: { item: FoodLogEntry }) {
             {tr(locale, '克', 'g')}
           </label>
           <Button size="sm" variant="subtle" onClick={() => save(item.grams * 2)}>{tr(locale, '双份', 'Double')}</Button>
-          <span className="text-xs tabular-nums text-ink-3">
-            {tr(locale, `蛋白质 ${item.protein}，碳水 ${item.carbs}，脂肪 ${item.fat}`, `P ${item.protein}, C ${item.carbs}, F ${item.fat}`)}
-          </span>
-          <Button size="sm" variant="ghost" className="-mx-2" onClick={() => setEditing({ kind: 'food', id: item.id })}>{tr(locale, '改更多', 'Edit all')}</Button>
           <button
             type="button"
             onClick={() => deleteFoodLog(item.id)}
@@ -77,6 +73,10 @@ function FoodRow({ item }: { item: FoodLogEntry }) {
           >
             <Trash2 className="h-4 w-4" />
           </button>
+          <span className="flex w-full items-center justify-between gap-2 text-xs tabular-nums text-ink-3">
+            {tr(locale, `蛋白质 ${item.protein}，碳水 ${item.carbs}，脂肪 ${item.fat}`, `P ${item.protein}, C ${item.carbs}, F ${item.fat}`)}
+            <Button size="sm" variant="ghost" className="-mr-3.5" onClick={() => setEditing({ kind: 'food', id: item.id })}>{tr(locale, '改更多', 'Edit all')}</Button>
+          </span>
         </div>
       )}
     </li>

@@ -22,9 +22,23 @@ const HABIT_EN: Record<string, [zh: string, en: string]> = {
   'h-log-meals': ['记录三餐与晨重', 'Log meals and weight'],
 };
 
-export function habitLabel(habit: { id: string; name: string }, locale: Locale): string {
+/** With the profile at hand, the water and step habits name the person's own targets */
+export function habitLabel(
+  habit: { id: string; name: string },
+  locale: Locale,
+  targets?: { waterTargetMl: number; stepTarget: number },
+): string {
   const known = HABIT_EN[habit.id];
-  return locale === 'en' && known && known[0] === habit.name ? known[1] : habit.name;
+  if (!known || known[0] !== habit.name) return habit.name;
+  if (targets && habit.id === 'h-water') {
+    const ml = targets.waterTargetMl.toLocaleString('en-US');
+    return locale === 'en' ? `Drink ${ml} ml` : `喝够 ${ml} 毫升水`;
+  }
+  if (targets && habit.id === 'h-steps') {
+    const n = targets.stepTarget.toLocaleString('en-US');
+    return locale === 'en' ? `${n} steps` : `走到 ${n} 步`;
+  }
+  return locale === 'en' ? known[1] : habit.name;
 }
 
 export function plateauText(p: PlateauDiagnosis, locale: Locale): { headline: string; explanation: string; steps: string[] } {

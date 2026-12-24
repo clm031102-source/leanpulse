@@ -14,6 +14,7 @@ import { MEAL_LABEL } from '@/lib/mealLabels';
 import { DayTimeline } from './DayTimeline';
 import { NextStepPanel } from './NextStepPanel';
 import { useNextSteps } from '@/lib/useNextSteps';
+import { useCheckIns } from '@/lib/useCheckIns';
 import { NutritionLabel } from './NutritionLabel';
 import { HabitChecks, SideNotes } from './SideNotes';
 import { WeekStrip } from './WeekStrip';
@@ -151,10 +152,9 @@ function WeekNote({ pool }: { pool: ReturnType<typeof useNextSteps>['pool'] }) {
         <span className="text-sm text-ink-2">{tr(locale, '这周的余量', 'This week')}</span>
         <span className="tabular-nums text-ink">
           <strong className="text-[22px] font-bold leading-none">
-            {pool.bankedKcal > 0 ? '+' : ''}
-            {pool.bankedKcal.toLocaleString()}
+            {pool.loggedDays === 0 ? '–' : `${pool.bankedKcal > 0 ? '+' : ''}${pool.bankedKcal.toLocaleString()}`}
           </strong>
-          <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>
+          {pool.loggedDays > 0 && <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>}
         </span>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{tr(locale, pool.messageZh, pool.messageEn)}</p>
@@ -166,7 +166,7 @@ function RhythmScore({ data }: { data: DayData }) {
   const locale = useLocale();
   const steps = useHealthStore((s) => s.dailySteps[data.date] ?? 0);
   const habits = useHealthStore((s) => s.habits);
-  const done = useHealthStore((s) => s.habitCheckIns[data.date]);
+  const done = useCheckIns().all[data.date];
   const activeHabits = habits.filter((h) => !h.archived);
   const v = computeDailyVitalityScore({
     consumedCalories: data.macros.calories,

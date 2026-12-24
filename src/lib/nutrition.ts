@@ -519,6 +519,8 @@ export interface WeeklyCaloriePool {
   status: 'on-track' | 'flex-buffer' | 'gentle-rebalance';
   messageZh: string;
   messageEn: string;
+  /** Days this week with food logged, up to the selected one */
+  loggedDays: number;
 }
 
 /**
@@ -537,6 +539,9 @@ export function computeWeeklyCaloriePool(
 ): WeeklyCaloriePool {
   const weekDates = getWeekDates(selectedDateIso);
   const minFloor = profile.gender === 'male' ? 1400 : 1200;
+  // Days before someone started are not days they forgot
+  const firstDay = foodLogs.reduce((min, f) => (f.date < min ? f.date : min), '9999');
+  let loggedDays = 0;
   let weeklyBudgetTotal = 0;
   let weeklyConsumedTotal = 0;
   let daysElapsed = 0;
@@ -553,6 +558,7 @@ export function computeWeeklyCaloriePool(
     const consumed = foodLogs.filter((f) => f.date === d).reduce((s, f) => s + f.calories, 0);
     weeklyBudgetTotal += target;
     if (d <= selectedDateIso) daysElapsed++;
+    if (consumed > 0 && d <= selectedDateIso) loggedDays++;
 
     const finished = d <= selectedDateIso && d < todayIso;
     if (finished) {
@@ -560,7 +566,7 @@ export function computeWeeklyCaloriePool(
         weeklyConsumedTotal += consumed;
         bankedKcal += target - consumed;
       } else {
-        unloggedDays++;
+        if (d > firstDay) unloggedDays++;
         weeklyConsumedTotal += target;
       }
     } else {
@@ -584,7 +590,10 @@ export function computeWeeklyCaloriePool(
   let messageZh = '这周吃得很稳，照常吃就行。';
   let messageEn = 'A steady week so far. Eat as planned.';
 
-  if (bankedKcal > 150) {
+  if (loggedDays === 0) {
+    messageZh = '记上一天，这里会算出这周还有多少余量。';
+    messageEn = 'Log a day and this shows how much slack the week has.';
+  } else if (bankedKcal > 150) {
     status = 'flex-buffer';
     messageZh = `前几天省下 ${bankedKcal} 千卡，周末聚餐可以从这里出。`;
     messageEn = `${bankedKcal} kcal saved on earlier days. Spend it on a dinner out if you like.`;
@@ -599,12 +608,13 @@ export function computeWeeklyCaloriePool(
       messageEn = `${over} kcal over this week. Leave it there and eat normally next week.`;
     }
   }
-  if (unloggedDays > 0) {
+  if (loggedDays > 0 && unloggedDays > 0) {
     messageZh += `有 ${unloggedDays} 天没记，按正常吃算。`;
     messageEn += ` ${unloggedDays} unlogged ${unloggedDays === 1 ? 'day is' : 'days are'} counted as on budget.`;
   }
 
   return {
+    loggedDays,
     weekDates,
     weeklyBudgetTotal: Math.round(weeklyBudgetTotal),
     weeklyConsumedTotal: Math.round(weeklyConsumedTotal),

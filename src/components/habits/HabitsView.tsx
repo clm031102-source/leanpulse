@@ -1,4 +1,6 @@
+import { isAutoHabit } from '@/lib/autoHabits';
 import { habitLabel } from '@/lib/labels';
+import { useCheckIns } from '@/lib/useCheckIns';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { addDaysIso, parseIsoDate, toLocalIsoDate } from '@/lib/date';
@@ -30,7 +32,7 @@ function DayWall({ today, currentStreak }: { today: string; currentStreak: numbe
   const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const habits = useHealthStore((s) => s.habits);
-  const checkIns = useHealthStore((s) => s.habitCheckIns);
+  const { all: checkIns } = useCheckIns();
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const waterTarget = useHealthStore((s) => s.profile.waterTargetMl);
   const frozen = useHealthStore((s) => s.streakFreezeDates);
@@ -170,6 +172,7 @@ function ManageHabits() {
   const habits = useHealthStore((s) => s.habits);
   const addHabit = useHealthStore((s) => s.addHabit);
   const deleteHabit = useHealthStore((s) => s.deleteHabit);
+  const profile = useHealthStore((s) => s.profile);
   const [name, setName] = useState('');
   const [target, setTarget] = useState(5);
   const [category, setCategory] = useState<HabitCategory>('nutrition');
@@ -181,8 +184,8 @@ function ManageHabits() {
         {active.map((h) => (
           <li key={h.id} className="flex items-center gap-3 py-2.5">
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-ink">{habitLabel(h, locale)}</div>
-              <div className="truncate text-xs text-ink-3">{h.description}</div>
+              <div className="text-sm font-medium text-ink">{habitLabel(h, locale, profile)}</div>
+              <div className="truncate text-xs text-ink-3">{isAutoHabit(h) ? tr(locale, '记录里够了会自己打勾', 'Ticks itself from what you log') : h.description}</div>
             </div>
             <span className="shrink-0 text-xs text-ink-2">{tr(locale, `每周 ${h.targetPerWeek} 天`, `${h.targetPerWeek} days a week`)}</span>
             <button
@@ -244,7 +247,7 @@ export function HabitsView() {
   const profile = useHealthStore((s) => s.profile);
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const habits = useHealthStore((s) => s.habits);
-  const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
+  const { all: habitCheckIns } = useCheckIns();
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
@@ -361,8 +364,8 @@ export function HabitsView() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PanelTitle zh="八周走势" en="Eight weeks" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, adherence.coachingTipZh, `Eight-week average: ${adherence.avg8WeekPct}%.`)}</p>
-          <div className="mt-3">
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, adherence.coachingTipZh, adherence.avg8WeekPct > 0 ? `Eight-week average: ${adherence.avg8WeekPct}%.` : 'Tick a few days and this shows which habit holds best.')}</p>
+          {adherence.avg8WeekPct > 0 && <div className="mt-3">
             <Chart
               label={tr(locale, '每周习惯完成率', 'Weekly habit completion')}
               height={210}
@@ -372,7 +375,7 @@ export function HabitsView() {
               format={(v) => `${v}%`}
               fromZero
             />
-          </div>
+          </div>}
         </Card>
         <Card className="lg:col-span-5">
           <PanelTitle zh="哪个最稳" en="Steadiest habits" />
@@ -381,7 +384,7 @@ export function HabitsView() {
             {adherence.rankings.map((h) => (
               <li key={h.habitId}>
                 <div className="flex justify-between text-sm">
-                  <span className="text-ink">{habitLabel({ id: h.habitId, name: h.name }, locale)}</span>
+                  <span className="text-ink">{habitLabel({ id: h.habitId, name: h.name }, locale, profile)}</span>
                   <span className="text-ink-2">{tr(locale, `${h.done30d} 天，${h.adherencePct}%`, `${h.done30d} d, ${h.adherencePct}%`)}</span>
                 </div>
                 <ProgressBar value={h.adherencePct} max={100} colorClass={h.adherencePct >= 80 ? 'bg-ink' : 'bg-ink-3'} heightClass="h-1.5" className="mt-1.5" />

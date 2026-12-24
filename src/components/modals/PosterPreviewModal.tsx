@@ -8,6 +8,7 @@ import { useDayMarks, useWeightSeries, weightAsOf } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
+import { useCheckIns } from '@/lib/useCheckIns';
 
 const DAYS = 100;
 
@@ -17,7 +18,7 @@ export function PosterPreviewModal({ open, onClose }: { open: boolean; onClose: 
   const profile = useHealthStore((s) => s.profile);
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const habits = useHealthStore((s) => s.habits);
-  const checkIns = useHealthStore((s) => s.habitCheckIns);
+  const { all: checkIns } = useCheckIns();
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);

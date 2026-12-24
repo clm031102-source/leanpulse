@@ -1,9 +1,11 @@
-import { habitLabel } from '@/lib/labels';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Check } from 'lucide-react';
+import { isAutoHabit } from '@/lib/autoHabits';
 import { tr } from '@/lib/i18n';
+import { habitLabel } from '@/lib/labels';
 import { getFastingStage, getProtocolHours } from '@/lib/nutrition';
+import { useCheckIns } from '@/lib/useCheckIns';
 import type { DayData } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { cn } from '@/lib/cn';
@@ -191,10 +193,24 @@ export function SideNotes({ data, next }: { data: DayData; next: NextSteps }) {
 export function HabitChecks({ date }: { date: string }) {
   const locale = useLocale();
   const habits = useHealthStore((s) => s.habits);
-  const doneIds = useHealthStore((s) => s.habitCheckIns[date]);
+  const profile = useHealthStore((s) => s.profile);
   const toggle = useHealthStore((s) => s.toggleHabitCheckIn);
+  const showToast = useHealthStore((s) => s.showToast);
+  const { all, auto } = useCheckIns();
+  const doneIds = all[date];
   const active = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const done = active.filter((h) => doneIds?.includes(h.id)).length;
+
+  // The last one may be ticked by hand or by something just logged
+  const before = useRef({ date, done });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { date, done };
+    if (was.date !== date || done <= was.done || done < active.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    void confetti({ particleCount: 50, spread: 60, origin: { y: 0.75 }, colors: ['#ffb81f', '#f0664c', '#9a84ee', '#bfd062'] });
+  }, [date, done, active.length]);
+
   if (active.length === 0) return null;
 
   return (
@@ -208,29 +224,34 @@ export function HabitChecks({ date }: { date: string }) {
       <div className="mt-3 flex flex-wrap gap-2">
         {active.map((h) => {
           const on = doneIds?.includes(h.id) ?? false;
+          const itself = auto[date]?.includes(h.id) ?? false;
           return (
             <button
               key={h.id}
               type="button"
               aria-pressed={on}
               title={h.description}
-              onClick={() => {
-                const checked = toggle(date, h.id);
-                if (checked && done + 1 === active.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                  void confetti({ particleCount: 50, spread: 60, origin: { y: 0.75 }, colors: ['#ffb81f', '#f0664c', '#9a84ee', '#bfd062'] });
-                }
-              }}
+              onClick={() =>
+                itself
+                  ? showToast(tr(locale, '这个是按记录自动打的勾，改记录它会跟着变', 'Ticked from your log. Change the log and it follows'))
+                  : toggle(date, h.id)
+              }
               className={cn(
                 'inline-flex cursor-pointer items-center gap-1.5 rounded-full py-2 pl-3 pr-4 text-sm transition',
                 on ? 'bg-yolk font-medium text-on-yolk' : 'bg-ink/8 text-ink-2 hover:bg-ink/14 hover:text-ink',
               )}
             >
               {on ? <Check className="h-4 w-4 stroke-[2.6]" /> : <span className="h-4 w-4 rounded-full border-[1.5px] border-current opacity-50" />}
-              {habitLabel(h, locale)}
+              {habitLabel(h, locale, profile)}
             </button>
           );
         })}
       </div>
+      {active.some(isAutoHabit) && (
+        <p className="mt-2.5 text-xs text-ink-3">
+          {tr(locale, '蛋白质、喝水、步数、睡眠这些，记录里够了会自己打勾。', 'Protein, water, steps and sleep tick themselves once the log says enough.')}
+        </p>
+      )}
     </section>
   );
 }
