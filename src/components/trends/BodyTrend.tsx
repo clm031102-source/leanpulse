@@ -134,7 +134,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PanelTitle zh="掉的是脂肪吗" en="Is it fat you are losing" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{comp.coachingInsightZh}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, comp.coachingInsightZh, comp.coachingInsightEn)}</p>
           {comp.series.length >= 2 ? (
             <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
               {[
@@ -167,7 +167,7 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
 
         <Card className="lg:col-span-5">
           <PanelTitle zh="算的和称的对得上吗" en="Does the maths match" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{comp.alignmentNoteZh}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, comp.alignmentNoteZh, comp.alignmentNoteEn)}</p>
           <div className="mt-5 space-y-4">
             {[
               { zh: `按饮食算（${comp.loggedFoodDays} 天）`, en: `From food (${comp.loggedFoodDays} d)`, v: comp.theoreticalFatLossKg, c: 'var(--yolk)' },

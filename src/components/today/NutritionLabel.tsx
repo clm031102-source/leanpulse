@@ -99,7 +99,7 @@ export function NutritionLabel({ data }: { data: DayData }) {
               </span>
             </div>
           ))}
-          <p className="mt-1.5 text-ink-3">{plan.bmrCalc.formulaLabel}：{plan.bmrCalc.mathSteps}</p>
+          <p className="mt-1.5 text-ink-3">{tr(locale, `${plan.bmrCalc.formulaLabel}：`, `${plan.bmrCalc.formulaLabelEn}: `)}{plan.bmrCalc.mathSteps}</p>
         </div>
       )}
     </section>

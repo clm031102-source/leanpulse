@@ -16,7 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { beijingDateTimeMs, formatBeijingTime, toLocalIsoDate } from '../src/lib/date.ts';
+import { dateTimeMs, formatTime, setClock, toLocalIsoDate } from '../src/lib/date.ts';
 import { closeFastOnMeal } from '../src/lib/mealFasting.ts';
 import { gunzip, gzip } from '../src/lib/gzip.ts';
 
@@ -298,6 +298,8 @@ export function applyPatchToState(baseState, patch) {
 export function applyRecordPatch(baseState, patch, reportedAt = Date.now()) {
   if (!patch.foodLogs?.length) return applyPatchToState(baseState, patch);
 
+  // File meals on the day the app would: Beijing's, or this computer's if the profile follows the device
+  setClock(baseState.profile?.clock);
   const knownIds = new Set((baseState.foodLogs ?? []).map((food) => food.id));
   const deletedIds = { ...baseState.deletedIds, ...patch.deletedIds };
   const newMeals = mergeById([], patch.foodLogs, deletedIds)
@@ -311,10 +313,10 @@ export function applyRecordPatch(baseState, patch, reportedAt = Date.now()) {
       const day = typeof time === 'number' ? time : timestamp;
       const date = food.date || (day > 0 && Number.isFinite(day) && toLocalIsoDate(new Date(day)))
         || toLocalIsoDate(new Date(reportedAt));
-      // v3 stores a Beijing HH:mm separately from the time the record was created.
-      const at = typeof time === 'string' ? beijingDateTimeMs(date, time) : time;
+      // v3 stores HH:mm separately from the time the record was created.
+      const at = typeof time === 'string' ? dateTimeMs(date, time) : time;
       const eatenAt = Number.isFinite(at) && at > 0 && at <= reportedAt &&
-        toLocalIsoDate(new Date(at)) === date ? formatBeijingTime(at) : undefined;
+        toLocalIsoDate(new Date(at)) === date ? formatTime(at) : undefined;
       return { ...food, date, timestamp, eatenAt };
     });
 
@@ -406,7 +408,7 @@ async function main() {
     const patchPath = args[0];
     if (!patchPath) throw new Error('Usage: sync-cli.mjs add-records <patch.json>');
     const patch = JSON.parse(fs.readFileSync(patchPath, 'utf8'));
-    // Keep one timestamp through the pull and any retry, including at Beijing midnight.
+    // Keep one timestamp through the pull and any retry, including at midnight.
     const reportedAt = Date.now();
     const pulled = await pullVault(cfg);
     if (!pulled.exists) {

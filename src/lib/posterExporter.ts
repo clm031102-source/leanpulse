@@ -176,9 +176,7 @@ export async function renderPoster(data: PosterData, options: PosterOptions): Pr
   return canvas.toDataURL('image/png');
 }
 
-export function downloadPoster(url: string, today: string): void {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `轻律-${today}.png`;
-  a.click();
+export function posterFile(dataUrl: string): Blob {
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: 'image/png' });
 }

@@ -1,5 +1,6 @@
 import type { MealType } from '@/types/health';
-import { formatBeijingTime, toLocalIsoDate } from '@/lib/date';
+import { clockName, formatTime, toLocalIsoDate } from '@/lib/date';
+import { say } from '@/lib/say';
 import {
   parseAiExtractionJson,
   type AiScreenshotExtraction,
@@ -41,6 +42,8 @@ export interface HealthContextSnapshot {
   waterTargetMl: number;
   steps: number;
   weeklyTrendDeltaKg: number;
+  /** Recent strength work in a line or two, when there is any */
+  training?: string;
 }
 
 export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
@@ -50,6 +53,7 @@ export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
     `- 当日热量：已摄入 ${ctx.consumedCalories} / ${ctx.targetCalories} kcal（剩余 ${ctx.remainingCalories} kcal）`,
     `- 当日蛋白质：已摄入 ${ctx.consumedProteinG} / ${ctx.targetProteinG} g（剩余 ${ctx.remainingProteinG} g）`,
     `- 当日饮水：${ctx.waterMl} / ${ctx.waterTargetMl} ml | 当日步数：${ctx.steps} 步`,
+    ...(ctx.training ? [`- 力量训练：${ctx.training}`] : []),
   ].join('\n');
 }
 
@@ -71,7 +75,7 @@ const COACH_SYSTEM_PROMPT = `你是「LeanPulse 轻律」内置的 AI 科学减�
 【文字报餐与图片报餐】
 - 用户描述刚吃过、喝过的食物，或直接报出食物和份量时，即便没有图片，也必须按下面的协议列出本条新摄入的食物。份量缺失可用常见一份合理估算，并在回复中注明估算依据。不知道是什么食物时询问，不虚构。
 - 只记录这一条消息明确摄入的内容。禁止重复以前的餐食、把建议、举例、购物、未来计划、没吃的食物或单纯的营养问题写入 foods。白水只填 waterMl。其他健康数据保留确认步骤。
-- 按北京时间和用户说明判断餐次，保留不同的餐次。请简短说明估算结果，实际写入由应用处理，不要声称已经写入或要求用户点击确认。
+- 按下面给出的当前时间和用户说明判断餐次，保留不同的餐次。请简短说明估算结果，实际写入由应用处理，不要声称已经写入或要求用户点击确认。
 - 无法确定食物、份量或照片中实际吃了多少时，在 JSON 顶层标注 "needsFoodReview": true，留给用户核对。
 【结构化自动填表协议】
 - 只要本次对话中识别出需要写入系统的饮食、体重、体脂、围度、步数、运动、饮水或睡眠数据，就在你自然语言回复的**最末尾**追加一个带标记的 JSON 代码块（仅当确实有需要记入的数据时输出；纯聊天问答无需输出该代码块）：
@@ -137,7 +141,7 @@ export function parseCoachReplyWithActions(
 
   const displayText = rawReply.replace(match[0], '').trim();
   return {
-    displayText: displayText || actions?.summaryZh || '未识别出可记录的数据。',
+    displayText: displayText || actions?.summaryZh || say('未识别出可记录的数据。', 'Nothing to log was found.'),
     actions,
   };
 }
@@ -147,7 +151,7 @@ export async function testAiConnection(
 ): Promise<{ ok: boolean; message: string; models?: string[] }> {
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
-    return { ok: false, message: '请先填写 API Key' };
+    return { ok: false, message: say('请先填写 API Key', 'Enter an API key first') };
   }
   const base = config.baseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
 
@@ -188,7 +192,7 @@ export async function testAiConnection(
       return {
         ok: true,
         models: discoveredModels,
-        message: `连接成功！模型「${config.model}」响应正常，可直接发图对话。`,
+        message: say(`连上了，模型「${config.model}」响应正常，可以直接发图。`, `Connected. ${config.model} is answering, so photos will work.`),
       };
     }
     let detail = '';
@@ -199,25 +203,25 @@ export async function testAiConnection(
       detail = res.statusText;
     }
     if (res.status === 401) {
-      return { ok: false, message: '密钥无效或已过期 (401)，请核对 API Key。' };
+      return { ok: false, message: say('密钥无效或已过期 (401)，请核对 API Key。', 'The key is invalid or expired (401).') };
     }
     if (res.status === 402) {
-      return { ok: false, message: '账户余额不足 (402)，充值后即可使用。' };
+      return { ok: false, message: say('账户余额不足 (402)，充值后即可使用。', 'The account is out of credit (402).') };
     }
     const modelHint =
       discoveredModels.length > 0
-        ? ` 当前 Key 可用模型：${discoveredModels.join(', ')}（可点下方标签一键切换）`
+        ? say(` 当前 Key 可用模型：${discoveredModels.join(', ')}（可点下方标签一键切换）`, ` Models this key can use: ${discoveredModels.join(', ')}. Tap one below to switch.`)
         : '';
     return {
       ok: false,
       models: discoveredModels,
-      message: `模型「${config.model}」返回 ${res.status}：${detail}。${modelHint}`,
+      message: say(`模型「${config.model}」返回 ${res.status}：${detail}。${modelHint}`, `${config.model} answered ${res.status}: ${detail}.${modelHint}`),
     };
   } catch {
     return {
       ok: false,
       models: discoveredModels,
-      message: '网络无法连通或被跨域拦截，请检查网络或确认使用支持浏览器直连的接口。',
+      message: say('网络无法连通或被跨域拦截，请检查网络或确认使用支持浏览器直连的接口。', 'Could not reach the provider. Check the network, or whether it allows calls from a browser.'),
     };
   }
 }
@@ -242,7 +246,7 @@ export async function sendAiCoachChatTurn(params: {
   const { config, history, newUserText, newImages, healthContext, defaultMeal = 'lunch', sentAt = Date.now() } = params;
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
-    throw new Error('请先点击右上角「配置 Key」填入你的 DeepSeek（或兼容视觉模型）API Key。');
+    throw new Error(say('先在右上角填 API Key，再发照片或提问。', 'Add an API key at the top right before sending photos or questions.'));
   }
 
   const base = config.baseUrl.replace(/\/+$/, '');
@@ -293,7 +297,7 @@ export async function sendAiCoachChatTurn(params: {
         messages: [
           {
             role: 'system',
-            content: `${COACH_SYSTEM_PROMPT}\n\n北京时间 ${toLocalIsoDate(new Date(sentAt))} ${formatBeijingTime(sentAt)}，未说明餐次时默认 ${defaultMeal}。\n${buildHealthContextBlock(healthContext)}`,
+            content: `${COACH_SYSTEM_PROMPT}${say('', '\n\n用户的界面是英文：自然语言回复、summaryZh、食品名和 servingLabel 都用英文写。')}\n\n${clockName('zh') ?? '当地时间'} ${toLocalIsoDate(new Date(sentAt))} ${formatTime(sentAt)}，未说明餐次时默认 ${defaultMeal}。\n${buildHealthContextBlock(healthContext)}`,
           },
           ...priorMessages,
           {
@@ -305,7 +309,10 @@ export async function sendAiCoachChatTurn(params: {
     });
   } catch {
     throw new Error(
-      '请求失败，请检查网络连接或 API Base URL 是否正确（DeepSeek 官方 https://api.deepseek.com/v1 支持浏览器直连）。',
+      say(
+        '请求失败，请检查网络连接或接口地址是否正确（DeepSeek 官方 https://api.deepseek.com/v1 支持浏览器直连）。',
+        'The request failed. Check the network and the endpoint (DeepSeek: https://api.deepseek.com/v1 allows browser calls).',
+      ),
     );
   }
 
@@ -318,17 +325,20 @@ export async function sendAiCoachChatTurn(params: {
       errDetail = response.statusText;
     }
     if (response.status === 401) {
-      throw new Error('API Key 无效或已过期 (401)，请检查后重试。');
+      throw new Error(say('API Key 无效或已过期 (401)，请检查后重试。', 'The API key is invalid or expired (401).'));
     }
     if (response.status === 402) {
-      throw new Error('API 账户余额不足 (402)，充值后即可继续对话。');
+      throw new Error(say('API 账户余额不足 (402)，充值后即可继续对话。', 'The API account is out of credit (402).'));
     }
     if (response.status === 400 || response.status === 404) {
       throw new Error(
-        `模型「${config.model}」报错 (${resStatusText(response.status, errDetail)})。多图识图请确认使用视觉模型（如 deepseek-flash、glm-4v-flash 或 Qwen2.5-VL）。`,
+        say(
+          `模型「${config.model}」报错 (${resStatusText(response.status, errDetail)})。识图要用能看图的模型，比如 deepseek-flash、glm-4v-flash 或 Qwen2.5-VL。`,
+          `${config.model} returned an error (${resStatusText(response.status, errDetail)}). Photos need a vision model such as deepseek-flash, glm-4v-flash or Qwen2.5-VL.`,
+        ),
       );
     }
-    throw new Error(`AI 接口返回异常 (${response.status})：${errDetail}`);
+    throw new Error(say(`AI 接口返回异常 (${response.status})：${errDetail}`, `The AI service returned ${response.status}: ${errDetail}`));
   }
 
   const data = (await response.json()) as {
@@ -336,7 +346,7 @@ export async function sendAiCoachChatTurn(params: {
   };
   const replyText = data?.choices?.[0]?.message?.content;
   if (!replyText) {
-    throw new Error('模型返回内容为空，请重试。');
+    throw new Error(say('模型返回内容为空，请重试。', 'The model sent back nothing. Try again.'));
   }
 
   return parseCoachReplyWithActions(replyText, defaultMeal);
@@ -354,7 +364,28 @@ export const SEVEN_PHOTO_DEMO_REPLY: {
   userPrompt: string;
   displayText: string;
   actions: AiScreenshotExtraction;
+  en: { userPrompt: string; displayText: string; names: [name: string, serving: string][] };
 } = {
+  en: {
+    userPrompt:
+      '[Seven sample photos] Photos 1 and 2 are wholewheat ciabatta, I had 2 for breakfast. Lunch was one buckwheat noodle cake (3, 4), one instant noodle cake (5, 6) and a bag of chicken meatballs (7). Work it out and fill it in.',
+    displayText: [
+      'All seven photos match up. Kilojoules become kcal at **÷ 4.184**:',
+      '',
+      '1. **Breakfast, 2 wholewheat ciabatta** (photo 1 is the label, photo 2 shows 48.7 g each)',
+      '   - `1110 kJ ÷ 4.184 × 97.4% = 258 kcal`, protein `11.7 g`',
+      '2. **Lunch, 1 buckwheat noodle cake** (60 g net in photo 3, label in photo 4)',
+      '   - `1547 kJ ÷ 4.184 × 60% = 222 kcal`, protein `8.2 g`',
+      '3. **Lunch, 1 instant noodle cake** (105 g in photo 5, label in photo 6)',
+      '   - `1760 kJ ÷ 4.184 × 105% = 442 kcal`, protein `8.0 g`',
+      '   - Noodles only. With the whole sauce packet, change the weight below to 141 g: 594 kcal, and salty enough to show on the scale tomorrow.',
+      '4. **Lunch, 1 bag of chicken meatballs** (250 g net in photo 7; 261.3 g with the bag, so the label counts)',
+      '   - `416 kJ ÷ 4.184 × 250% = 249 kcal`, protein `45.0 g`',
+      '',
+      'Total **1,171 kcal**, **72.9 g** of protein. Check the weights, then log them.',
+    ].join('\n'),
+    names: [['Wholewheat ciabatta (2)', '2 (97 g)'], ['Buckwheat noodle cake', '1 cake (60 g)'], ['Instant noodles, cake only', 'cake 105 g (141 g with sauce)'], ['Chicken meatballs', '1 bag (250 g)']],
+  },
   userPrompt:
     '【模拟 7 张实拍图】图1、2全麦恰巴塔面包是我早餐吃2个；午饭是图3、4冷卡荞麦面饼1个、图5、6黑鸭火鸡面饼1个、图7一袋无淀粉鸡胸肉丸。帮我精确算好并填入！',
   displayText: [

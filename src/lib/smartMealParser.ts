@@ -4,6 +4,8 @@ import { readFoods } from '@/lib/foodMatch';
 import { scaleFoodMacros } from '@/lib/nutrition';
 
 export interface ParsedMealLine {
+  /** What they called it, when that reads better than the name in the list */
+  name: string;
   food: FoodItem;
   grams: number;
   servingLabel: string;
@@ -80,7 +82,7 @@ function readLine(segment: string, catalog: FoodItem[]): ParsedMealLine | null {
     servingLabel = `${count[1]}${count[2]} (${grams}g)`;
   }
   if (grams < 5 || grams > 2500) return null;
-  return { food, grams, servingLabel, macros: scaleFoodMacros(food, grams) };
+  return { name: /[一-龥]/.test(hit.said) ? hit.said : food.name, food, grams, servingLabel, macros: scaleFoodMacros(food, grams) };
 }
 
 export interface SmartMealSuggestion {

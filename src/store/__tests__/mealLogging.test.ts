@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mergeHealthStates } from '@/lib/cloudSync';
-import { beijingDateTimeMs } from '@/lib/date';
+import { dateTimeMs } from '@/lib/date';
 import { useHealthStore, type NewFoodLog } from '@/store/useHealthStore';
 
 const get = useHealthStore.getState;
 const date = '2026-12-22';
-const at = (time: string) => beijingDateTimeMs(date, time);
+const at = (time: string) => dateTimeMs(date, time);
 const meal: NewFoodLog = {
   date, name: '米饭', grams: 100, servingLabel: '100g', mealType: 'lunch',
   calories: 116, protein: 3, carbs: 26, fat: 0.3, fiber: 1,
@@ -53,7 +53,7 @@ describe('meal receipts on the 3.0 dial', () => {
     const ids = get().addFoodBatch([meal]);
     vi.setSystemTime(at('20:30'));
     get().startFasting();
-    vi.setSystemTime(beijingDateTimeMs('2026-12-23', '08:30'));
+    vi.setSystemTime(dateTimeMs('2026-12-23', '08:30'));
     get().undoFoodBatch(ids);
     expect(get().fastingSessions.map((f) => f.endAt)).toEqual([at('12:10'), null]);
     expect(get().fastingSessions[0].endedByFoodId).toBeUndefined();

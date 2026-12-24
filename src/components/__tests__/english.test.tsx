@@ -1,0 +1,132 @@
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/App';
+import type { AppTab } from '@/types/health';
+import { useCoachChat } from '@/store/useCoachChat';
+import { useHealthStore } from '@/store/useHealthStore';
+
+vi.mock('@/components/shell/CloudSyncManager', () => ({ CloudSyncManager: () => null }));
+
+const CJK = /[一-鿿]/;
+/** The language switch and the app's own name stay as they are */
+const OWN = /^(中文|轻律|LeanPulse 轻律)$/;
+const SPOKEN = ['aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'title', 'alt'];
+
+/** Every Chinese text a person could read or hear on the page */
+function chinese(root: ParentNode = document.body): string[] {
+  const found = new Set<string>();
+  const check = (text: string | null) => {
+    const t = (text ?? '').replace(/\s+/g, ' ').trim();
+    if (CJK.test(t) && !OWN.test(t)) found.add(t);
+  };
+  const walk = document.createTreeWalker(root as Node, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) check(walk.currentNode.textContent);
+  for (const el of root.querySelectorAll('*')) for (const a of SPOKEN) check(el.getAttribute(a));
+  return [...found];
+}
+
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+/** Opens every sub-page behind the first row of tabs on the page and collects the Chinese on each */
+async function sweep(): Promise<string[]> {
+  await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull(), { timeout: 5000 });
+  const found = chinese();
+  const tabs = () => [...(document.querySelector('main [role=group]')?.querySelectorAll('button') ?? [])];
+  for (let i = 1; i < tabs().length; i++) {
+    fireEvent.click(tabs()[i]);
+    await settle();
+    found.push(...chinese());
+  }
+  return [...new Set(found)];
+}
+
+const store = () => useHealthStore.getState();
+
+describe('the whole app in English', () => {
+  beforeAll(() => {
+    Element.prototype.scrollTo ??= () => {};
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    useCoachChat.setState({ messages: [], sending: false });
+    store().setLocale('en');
+    store().loadDemoData();
+    // A name is the person's own text
+    store().updateProfile({ name: 'Sam' });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  afterAll(() => {
+    store().setLocale('zh');
+    store().resetToFreshProfile();
+  });
+
+  it.each<AppTab>(['dashboard', 'diary', 'ai', 'trends', 'habits', 'plan'])('shows no Chinese on %s with a full diary', async (tab) => {
+    store().setActiveTab(tab);
+    render(<App />);
+    expect(await sweep()).toEqual([]);
+  });
+
+  it.each<AppTab>(['dashboard', 'diary', 'ai', 'trends', 'habits', 'plan'])('shows no Chinese on %s on the first day', async (tab) => {
+    store().resetToFreshProfile({ name: 'Sam' });
+    store().setOnboardingOpen(false);
+    store().setActiveTab(tab);
+    render(<App />);
+    expect(await sweep()).toEqual([]);
+  });
+
+  it.each<[string, () => void]>([
+    ['the log sheet', () => store().openQuickLog({ text: '2 eggs, 30 min run, bench press 60kg 5x8, blorp' })],
+    ['the food list', () => store().setQuickFoodMeal('lunch')],
+    ['the weigh-in', () => store().setQuickWeighOpen(true)],
+    ['the first-run setup', () => store().setOnboardingOpen(true)],
+    ['the phone guide', () => store().setIphoneGuideOpen(true)],
+    ['the command list', () => store().setCommandPaletteOpen(true)],
+    ['the food editor', () => store().setEditing({ kind: 'food', id: store().foodLogs.at(-1)!.id })],
+    ['the workout editor', () => store().setEditing({ kind: 'exercise', id: store().exerciseLogs.at(-1)!.id })],
+  ])('shows no Chinese in %s', async (_, open) => {
+    store().setActiveTab('dashboard');
+    render(<App />);
+    act(open);
+    const dialog = await waitFor(() => {
+      const el = document.querySelector('[role=dialog]');
+      expect(el).not.toBeNull();
+      return el!;
+    }, { timeout: 5000 });
+    await settle();
+    const found = chinese(dialog);
+    for (const group of dialog.querySelectorAll('[role=group], [role=tablist]')) {
+      for (const button of [...group.querySelectorAll('button')].slice(1)) {
+        if (!button.isConnected) continue;
+        fireEvent.click(button);
+        await settle();
+        found.push(...chinese(document.querySelector('[role=dialog]') ?? document.body));
+      }
+    }
+    expect([...new Set(found)]).toEqual([]);
+  });
+
+  it.each<[AppTab, string[]]>([
+    ['dashboard', ['Where .* kcal comes from']],
+    ['diary', ['^My foods$', '^Shopping list']],
+    ['diary', ['^My foods$', '^Eating out']],
+    ['ai', ['See a demo, no key needed']],
+    ['ai', ['^Add API key$']],
+    ['trends', ['^30-day report$']],
+    ['habits', ['Add or remove habits']],
+    ['habits', ['[Pp]oster']],
+    ['plan', ['[Ss]ync']],
+  ])('shows no Chinese on %s after pressing %j', async (tab, buttons) => {
+    store().setActiveTab(tab);
+    const { findAllByRole } = render(<App />);
+    for (const name of buttons) {
+      fireEvent.click((await findAllByRole('button', { name: new RegExp(name) }))[0]);
+      await settle();
+    }
+    if (buttons[0].includes('report')) await waitFor(() => expect(document.body.textContent).toContain('Resting burn'));
+    expect(chinese()).toEqual([]);
+  });
+});

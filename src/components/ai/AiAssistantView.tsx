@@ -34,8 +34,9 @@ import {
 } from '@/lib/nutrition';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
-import { formatBeijingTime } from '@/lib/date';
+import { formatTime } from '@/lib/date';
 import { foodLabel, servingText } from '@/lib/foodNames';
+import { trainingLine } from '@/lib/lifts';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 import { useHealthStore } from '@/store/useHealthStore';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
@@ -84,7 +85,7 @@ function MealReceipt({ ids }: { ids: string[] }) {
         </Button>
       </div>
       {ended?.endAt && (
-        <p className="text-leaf-t">{tr(locale, '断食结束于', 'Fast ended at')} {formatBeijingTime(ended.endAt)}</p>
+        <p className="text-leaf-t">{tr(locale, '断食结束于', 'Fast ended at')} {formatTime(ended.endAt)}</p>
       )}
     </section>
   );
@@ -105,6 +106,7 @@ function ActionConfirmCard({
   eatenAt?: string;
   onCommitted: (msgId: string, selected: AiScreenshotExtraction | null, ids?: string[]) => void;
 }) {
+  const locale = useLocale();
   const commit = useHealthStore((s) => s.commitQuickLog);
   const addFoodBatch = useHealthStore((s) => s.addFoodBatch);
   const customFoods = useHealthStore((s) => s.customFoods);
@@ -227,15 +229,15 @@ function ActionConfirmCard({
   return (
     <div className="mt-4 min-w-0 max-w-full text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-ink">{committed ? '已经记上了' : `要记的 ${totalSelected} 样`} · {selectedDate} {draft.foods.length > 0 && eatenAt}</span>
+        <span className="font-semibold text-ink">{committed ? tr(locale, '已经记上了', 'Logged') : tr(locale, `要记的 ${totalSelected} 样`, `${totalSelected} to log`)} · {selectedDate} {draft.foods.length > 0 && eatenAt}</span>
         {totalKcal > 0 && (
-          <span className="text-ink-2">{`${totalKcal.toLocaleString()} 千卡，蛋白质 ${totalProtein.toFixed(0)} 克`}</span>
+          <span className="text-ink-2">{tr(locale, `${totalKcal.toLocaleString()} 千卡，蛋白质 ${totalProtein.toFixed(0)} 克`, `${totalKcal.toLocaleString()} kcal, ${totalProtein.toFixed(0)} g protein`)}</span>
         )}
       </div>
 
       {/* Foods editable list */}
       {!committed && draft.needsFoodReview && draft.foods.length > 0 && (
-        <p className="mt-2 text-xs text-brine-t">食物明细或份量不确定，请核对后再记。</p>
+        <p className="mt-2 text-xs text-brine-t">{tr(locale, '食物明细或份量不确定，请核对后再记。', 'Not sure about the foods or amounts. Check them before logging.')}</p>
       )}
       {draft.foods.length > 0 && (
         <div className="mt-2 divide-y divide-line border-y border-line">
@@ -273,13 +275,12 @@ function ActionConfirmCard({
                     disabled={committed}
                     value={f.mealType}
                     onChange={(e) => updateFoodMeal(idx, e.target.value as MealType)}
-                    aria-label={`${f.name} 记到哪一餐`}
+                    aria-label={tr(locale, `${f.name} 记到哪一餐`, `Meal for ${f.name}`)}
                     className="rounded-lg bg-ink/8 px-2 py-1 text-sm text-ink outline-none"
                   >
-                    <option value="breakfast">早餐</option>
-                    <option value="lunch">午餐</option>
-                    <option value="dinner">晚餐</option>
-                    <option value="snack">加餐</option>
+                    {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
+                      <option key={m} value={m}>{MEAL_LABEL[m][locale]}</option>
+                    ))}
                   </select>
                   <div className="flex items-center gap-1 rounded-lg bg-ink/8 px-2 py-1">
                     <input
@@ -287,13 +288,13 @@ function ActionConfirmCard({
                       disabled={committed}
                       value={f.grams}
                       onChange={(e) => updateFoodGrams(idx, Number(e.target.value) || f.grams)}
-                      aria-label={`${f.name} 克重`}
+                      aria-label={tr(locale, `${f.name} 克重`, `Grams of ${f.name}`)}
                       className="no-spinner w-12 bg-transparent text-right text-sm font-semibold text-ink outline-none"
                     />
-                    <span className="text-xs text-ink-3">克</span>
+                    <span className="text-xs text-ink-3">{tr(locale, '克', 'g')}</span>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
-                    <span className="text-ink-2">蛋白质 {f.protein}</span>
+                    <span className="text-ink-2">{tr(locale, `蛋白质 ${f.protein}`, `${f.protein} g protein`)}</span>
                     <span className="w-12 text-right font-semibold text-ink">{f.calories}</span>
                   </span>
                 </div>
@@ -310,9 +311,12 @@ function ActionConfirmCard({
             <label className="flex cursor-pointer items-center gap-2.5 py-1.5">
               <input type="checkbox" disabled={committed} checked={includeMeasurements}
                 onChange={(e) => setIncludeMeasurements(e.target.checked)} />
-              <span>{Object.entries({ 腰围: draft.measurements.waistCm, 臀围: draft.measurements.hipCm,
-                胸围: draft.measurements.chestCm, 大腿围: draft.measurements.thighCm })
-                .filter(([, cm]) => cm !== undefined).map(([label, cm]) => `${label} ${cm} cm`).join(' / ')}</span>
+              <span>{([
+                [tr(locale, '腰围', 'Waist'), draft.measurements.waistCm],
+                [tr(locale, '臀围', 'Hips'), draft.measurements.hipCm],
+                [tr(locale, '胸围', 'Chest'), draft.measurements.chestCm],
+                [tr(locale, '大腿围', 'Thigh'), draft.measurements.thighCm],
+              ] as const).filter(([, cm]) => cm !== undefined).map(([label, cm]) => `${label} ${cm} cm`).join(' / ')}</span>
             </label>
           )}
           {draft.weight && (
@@ -325,8 +329,8 @@ function ActionConfirmCard({
                 className=""
               />
               <span>
-                体重 <strong>{draft.weight.weightKg} kg</strong>
-                {draft.weight.bodyFatPct ? `，体脂 ${draft.weight.bodyFatPct}%` : ''}
+                {tr(locale, '体重', 'Weight')} <strong>{draft.weight.weightKg} kg</strong>
+                {draft.weight.bodyFatPct ? tr(locale, `，体脂 ${draft.weight.bodyFatPct}%`, `, ${draft.weight.bodyFatPct}% fat`) : ''}
               </span>
             </label>
           )}
@@ -340,7 +344,7 @@ function ActionConfirmCard({
                 className=""
               />
               <span>
-                步数 <strong>{draft.steps.toLocaleString()} 步</strong>
+                {tr(locale, '步数', 'Steps')} <strong>{draft.steps.toLocaleString()}</strong>
               </span>
             </label>
           )}
@@ -367,7 +371,7 @@ function ActionConfirmCard({
                 onChange={(e) => setIncludeWater(e.target.checked)}
                 className=""
               />
-              <span>饮水 +{draft.waterMl} ml</span>
+              <span>{tr(locale, '饮水', 'Water')} +{draft.waterMl} ml</span>
             </label>
           )}
           {draft.sleep && (
@@ -379,7 +383,7 @@ function ActionConfirmCard({
                 onChange={(e) => setIncludeSleep(e.target.checked)}
                 className=""
               />
-              <span>睡眠 {draft.sleep.hours} 小时</span>
+              <span>{tr(locale, `睡眠 ${draft.sleep.hours} 小时`, `Sleep ${draft.sleep.hours} h`)}</span>
             </label>
           )}
         </div>
@@ -395,13 +399,13 @@ function ActionConfirmCard({
                 onChange={(e) => setSaveToCatalog(e.target.checked)}
                 className=""
               />
-              存下来，下次不用再拍
+              {tr(locale, '存下来，下次不用再拍', 'Keep these, so no photo next time')}
             </label>
           ) : (
             <span />
           )}
           <Button disabled={totalSelected === 0} onClick={handleCommit}>
-            记上
+            {tr(locale, '记上', 'Log')}
           </Button>
         </div>
       )}
@@ -419,6 +423,7 @@ export function AiAssistantView() {
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
   const dailySteps = useHealthStore((s) => s.dailySteps);
   const showToast = useHealthStore((s) => s.showToast);
+  const photo = (n: number) => tr(locale, `图${n}`, `Photo ${n}`);
 
   const [config, setConfig] = useState<AiVisionConfig>(() => loadAiConfig());
   const [showConfig, setShowConfig] = useState(false);
@@ -488,6 +493,7 @@ export function AiAssistantView() {
       waterTargetMl: profile.waterTargetMl,
       steps: dailySteps[selectedDate] ?? 0,
       weeklyTrendDeltaKg,
+      training: trainingLine(exerciseLogs, weightLogs, selectedDate),
     };
   }, [selectedDate, profile, foodLogs, weightLogs, waterLogs, exerciseLogs, dailySteps]);
 
@@ -498,7 +504,7 @@ export function AiAssistantView() {
     const remainingSlots = Math.max(0, 9 - pendingImages.length);
     const batch = files.slice(0, remainingSlots);
     if (files.length > remainingSlots) {
-      showToast('一次最多 9 张，已取前 9 张');
+      showToast(tr(locale, '一次最多 9 张，已取前 9 张', 'Up to 9 at a time. Took the first 9'));
     }
 
     const compressed: ChatImageAttachment[] = [];
@@ -508,7 +514,7 @@ export function AiAssistantView() {
         compressed.push({
           id: uid('img'),
           dataUrl,
-          label: `图${pendingImages.length + i + 1}`,
+          label: photo(pendingImages.length + i + 1),
         });
       } catch {
         // skip unreadable file
@@ -516,7 +522,7 @@ export function AiAssistantView() {
     }
 
     setPendingImages((prev) =>
-      [...prev, ...compressed].map((img, idx) => ({ ...img, label: `图${idx + 1}` })),
+      [...prev, ...compressed].map((img, idx) => ({ ...img, label: photo(idx + 1) })),
     );
   };
 
@@ -536,14 +542,14 @@ export function AiAssistantView() {
 
   const removePendingImage = (id: string) => {
     setPendingImages((prev) =>
-      prev.filter((i) => i.id !== id).map((img, idx) => ({ ...img, label: `图${idx + 1}` })),
+      prev.filter((i) => i.id !== id).map((img, idx) => ({ ...img, label: photo(idx + 1) })),
     );
   };
 
   const handleSaveConfig = () => {
     saveAiConfig(config);
     setShowConfig(false);
-    showToast('已保存，Key 只存在这台设备');
+    showToast(tr(locale, '已保存，Key 只存在这台设备', 'Saved. The key stays on this device'));
   };
 
   const handleTestConn = async () => {
@@ -584,22 +590,25 @@ export function AiAssistantView() {
   };
 
   const handleRun7PhotoDemo = () => {
+    const en = locale === 'en' ? SEVEN_PHOTO_DEMO_REPLY.en : null;
     const uMsg: AiChatMessage = {
       id: uid('demo-u'),
       role: 'user',
-      text: SEVEN_PHOTO_DEMO_REPLY.userPrompt,
+      text: (en ?? SEVEN_PHOTO_DEMO_REPLY).userPrompt,
       images: Array.from({ length: 7 }, (_, i) => ({
         id: `demo-img-${i + 1}`,
         dataUrl: '',
-        label: `图${i + 1}`,
+        label: photo(i + 1),
       })),
       timestamp: Date.now(),
     };
     const aMsg: AiChatMessage = {
       id: uid('demo-a'),
       role: 'assistant',
-      text: SEVEN_PHOTO_DEMO_REPLY.displayText,
-      actions: SEVEN_PHOTO_DEMO_REPLY.actions,
+      text: (en ?? SEVEN_PHOTO_DEMO_REPLY).displayText,
+      actions: en
+        ? { ...SEVEN_PHOTO_DEMO_REPLY.actions, foods: SEVEN_PHOTO_DEMO_REPLY.actions.foods.map((f, i) => ({ ...f, name: en.names[i][0], servingLabel: en.names[i][1] })) }
+        : SEVEN_PHOTO_DEMO_REPLY.actions,
       recordDate: selectedDate,
       timestamp: Date.now() + 1,
     };
@@ -639,7 +648,11 @@ export function AiAssistantView() {
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="max-w-[62ch] text-ink-2">
-                识图用的是你自己的 AI 账号。选一家，把它给你的 Key 粘进来就能用，费用由那家按用量收。
+                {tr(
+                  locale,
+                  '识图用的是你自己的 AI 账号。选一家，把它给你的 Key 粘进来就能用，费用由那家按用量收。',
+                  'Photos are read with your own AI account. Pick a provider and paste its key; it bills you by use.',
+                )}
               </span>
               {activePreset.docUrl && (
                 <a
@@ -648,7 +661,7 @@ export function AiAssistantView() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-water-t hover:underline"
                 >
-                  去拿 Key <ExternalLink className="h-3 w-3" />
+                  {tr(locale, '去拿 Key', 'Get a key')} <ExternalLink className="h-3 w-3" />
                 </a>
               )}
             </div>
@@ -672,7 +685,7 @@ export function AiAssistantView() {
                       : 'border-line bg-panel text-ink-2'
                   }`}
                 >
-                  {p.nameZh}
+                  {tr(locale, p.nameZh, p.nameEn)}
                 </button>
               ))}
             </div>
@@ -689,7 +702,7 @@ export function AiAssistantView() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-ink-2">模型</label>
+                <label className="mb-1 block text-xs text-ink-2">{tr(locale, '模型', 'Model')}</label>
                 <input
                   value={config.model}
                   onChange={(e) => setConfig((prev) => ({ ...prev, model: e.target.value }))}
@@ -697,7 +710,7 @@ export function AiAssistantView() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-ink-2">接口地址</label>
+                <label className="mb-1 block text-xs text-ink-2">{tr(locale, '接口地址', 'Endpoint')}</label>
                 <input
                   value={config.baseUrl}
                   onChange={(e) => setConfig((prev) => ({ ...prev, baseUrl: e.target.value }))}
@@ -717,7 +730,7 @@ export function AiAssistantView() {
                 <div>{connStatus.message}</div>
                 {connStatus.models && connStatus.models.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-xs text-ink-3">你的账号能用这些，点一下切换：</span>
+                    <span className="text-xs text-ink-3">{tr(locale, '你的账号能用这些，点一下切换：', 'Your account can use these. Tap to switch:')}</span>
                     {connStatus.models.map((m) => (
                       <button
                         key={m}
@@ -748,22 +761,22 @@ export function AiAssistantView() {
                     saveAiConfig(next);
                     showToast(
                       e.target.checked
-                        ? '关掉应用后 Key 会被清除'
-                        : 'Key 会存在这台设备上，不会上传',
+                        ? tr(locale, '关掉应用后 Key 会被清除', 'The key is forgotten when the app closes')
+                        : tr(locale, 'Key 会存在这台设备上，不会上传', 'The key stays on this device and is never uploaded'),
                     );
                   }}
                   className=""
                 />
                 <span>
-                  关掉就忘记 Key
-                  <span className="ml-1.5 text-ink-3">在别人的电脑上用时勾选</span>
+                  {tr(locale, '关掉就忘记 Key', 'Forget the key on close')}
+                  <span className="ml-1.5 text-ink-3">{tr(locale, '在别人的电脑上用时勾选', 'for a computer that is not yours')}</span>
                 </span>
               </label>
 
               {config.apiKey.trim() && (
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-ink-3">
-                    当前：{maskApiKey(config.apiKey)}
+                    {tr(locale, '当前：', 'Now: ')}{maskApiKey(config.apiKey)}
                   </span>
                   <button
                     type="button"
@@ -771,11 +784,11 @@ export function AiAssistantView() {
                       clearStoredApiKey();
                       setConfig((prev) => ({ ...prev, apiKey: '' }));
                       setConnStatus(null);
-                      showToast('Key 已从这台设备删除');
+                      showToast(tr(locale, 'Key 已从这台设备删除', 'Key removed from this device'));
                     }}
                     className="cursor-pointer rounded-md border border-chili/30 bg-chili/13 px-2 py-0.5 text-xs font-medium text-chili-t transition hover:bg-chili/23"
                   >
-                    删除 Key
+                    {tr(locale, '删除 Key', 'Remove key')}
                   </button>
                 </div>
               )}
@@ -783,15 +796,15 @@ export function AiAssistantView() {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 text-xs text-ink-3">
-                Key 只存在这台设备，直接发给你选的那家，备份和同步都不会带上它。
+                {tr(locale, 'Key 只存在这台设备，直接发给你选的那家，备份和同步都不会带上它。', 'The key stays here and goes straight to the provider you chose. Backups and sync leave it out.')}
               </span>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="subtle" onClick={handleTestConn} disabled={testingConn}>
                   {testingConn ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
-                  测试一下
+                  {tr(locale, '测试一下', 'Test')}
                 </Button>
                 <Button size="sm" onClick={handleSaveConfig}>
-                  保存
+                  {tr(locale, '保存', 'Save')}
                 </Button>
               </div>
             </div>
@@ -817,12 +830,12 @@ export function AiAssistantView() {
                   onClick={handleRun7PhotoDemo}
                   className="cursor-pointer rounded-full border border-yolk/40 bg-yolk/15 px-3.5 py-2 text-xs font-semibold text-yolk-t transition hover:bg-yolk/23"
                 >
-                  先看个演示，不用 Key
+                  {tr(locale, '先看个演示，不用 Key', 'See a demo, no key needed')}
                 </button>
                 {[
-                  '今天剩下的量，晚饭吃什么能吃饱？',
-                  '中午吃了火鸡面，明早体重涨了怎么办？',
-                  '看看我的体重趋势，要不要改每天的量？',
+                  tr(locale, '今天剩下的量，晚饭吃什么能吃饱？', 'What dinner fills me up on what is left today?'),
+                  tr(locale, '中午吃了火鸡面，明早体重涨了怎么办？', 'Spicy noodles for lunch. What if I weigh more tomorrow?'),
+                  tr(locale, '看看我的体重趋势，要不要改每天的量？', 'Does my weight trend mean I should change my target?'),
                 ].map((prompt) => (
                   <button
                     key={prompt}
@@ -913,20 +926,20 @@ export function AiAssistantView() {
                   {msg.role === 'assistant' && !msg.isError && (
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-line/60 pt-1.5 text-xs text-ink-3">
                       <span className="tabular-nums">
-                        {formatBeijingTime(msg.timestamp)}
+                        {formatTime(msg.timestamp)}
                       </span>
                       <button
                         type="button"
                         onClick={() => {
                           void navigator.clipboard
                             ?.writeText(msg.text)
-                            .then(() => showToast('已复制'))
-                            .catch(() => showToast('当前环境不支持一键复制'));
+                            .then(() => showToast(tr(locale, '已复制', 'Copied')))
+                            .catch(() => showToast(tr(locale, '当前环境不支持一键复制', 'Copying is blocked here')));
                         }}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-3 transition hover:bg-ink/10 hover:text-ink"
                       >
                         <Copy className="h-3 w-3" />
-                        复制
+                        {tr(locale, '复制', 'Copy')}
                       </button>
                     </div>
                   )}
@@ -994,7 +1007,7 @@ export function AiAssistantView() {
                   <button
                     type="button"
                     onClick={() => removePendingImage(img.id)}
-                    aria-label={`移除 ${img.label}`}
+                    aria-label={tr(locale, `移除 ${img.label}`, `Remove ${img.label}`)}
                     className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-[#170b16]/65 text-canvas hover:bg-chili"
                   >
                     <X className="h-3 w-3" />
@@ -1008,7 +1021,7 @@ export function AiAssistantView() {
                   className="flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-2 text-xs text-ink-3 hover:border-yolk/50 hover:text-yolk-t"
                 >
                   <ImagePlus className="h-4 w-4" />
-                  继续加图
+                  {tr(locale, '继续加图', 'Add more')}
                 </button>
               )}
             </div>
@@ -1018,16 +1031,28 @@ export function AiAssistantView() {
           <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {[
               {
-                label: '今天吃得怎么样',
-                prompt: `结合我今天剩余 ${healthContext.remainingCalories} kcal 预算和还需 ${healthContext.remainingProteinG}g 蛋白，简短点评我今天吃得怎么样，下一餐怎么补最稳？`,
+                label: tr(locale, '今天吃得怎么样', 'How did I eat today'),
+                prompt: tr(
+                  locale,
+                  `结合我今天剩余 ${healthContext.remainingCalories} kcal 预算和还需 ${healthContext.remainingProteinG}g 蛋白，简短点评我今天吃得怎么样，下一餐怎么补最稳？`,
+                  `I have ${healthContext.remainingCalories} kcal and ${healthContext.remainingProteinG} g of protein left today. Briefly, how did I eat, and what should the next meal be?`,
+                ),
               },
               {
-                label: '晚饭吃什么',
-                prompt: `给我推荐 3 个约 ${Math.max(300, Math.min(600, healthContext.remainingCalories))} kcal、蛋白 ≥30g 的便利店或中餐外卖晚餐搭配。`,
+                label: tr(locale, '晚饭吃什么', 'Dinner ideas'),
+                prompt: tr(
+                  locale,
+                  `给我推荐 3 个约 ${Math.max(300, Math.min(600, healthContext.remainingCalories))} kcal、蛋白 ≥30g 的便利店或中餐外卖晚餐搭配。`,
+                  `Suggest 3 takeout or grocery-store dinners of about ${Math.max(300, Math.min(600, healthContext.remainingCalories))} kcal with at least 30 g of protein.`,
+                ),
               },
               {
-                label: '体重怎么涨了',
-                prompt: `如果我连续两天早起称重涨了 0.5kg，请结合我近期趋势帮我判断更像高钠/熬夜水肿还是脂肪反弹，今天该如何稳妥处理？`,
+                label: tr(locale, '体重怎么涨了', 'Why am I heavier'),
+                prompt: tr(
+                  locale,
+                  '如果我连续两天早起称重涨了 0.5kg，请结合我近期趋势帮我判断更像高钠/熬夜水肿还是脂肪反弹，今天该如何稳妥处理？',
+                  'The scale is up 0.5 kg two mornings in a row. Going by my recent trend, is it salt and poor sleep or fat, and what should I do today?',
+                ),
               },
             ].map((chip) => (
               <button
@@ -1053,7 +1078,7 @@ export function AiAssistantView() {
                   onClick={() => albumInputRef.current?.click()}
                 >
                   <ImagePlus className="h-3.5 w-3.5 text-ink-3" />
-                  相册{pendingImages.length > 0 ? ` ${pendingImages.length}/9` : ''}
+                  {tr(locale, '相册', 'Photos')}{pendingImages.length > 0 ? ` ${pendingImages.length}/9` : ''}
                 </Button>
                 <Button
                   size="sm"
@@ -1062,11 +1087,11 @@ export function AiAssistantView() {
                   onClick={() => cameraInputRef.current?.click()}
                 >
                   <Camera className="h-3.5 w-3.5 text-ink-3" />
-                  拍照
+                  {tr(locale, '拍照', 'Camera')}
                 </Button>
               </div>
               <span className="hidden text-xs text-ink-3 sm:inline">
-                可以拖图进来，或直接粘贴截图
+                {tr(locale, '可以拖图进来，或直接粘贴截图', 'Drop images here, or paste a screenshot')}
               </span>
             </div>
 
@@ -1082,19 +1107,19 @@ export function AiAssistantView() {
                     void handleSend();
                   }
                 }}
-                aria-label="报餐或提问"
-                placeholder="吃了什么，或者想问什么"
+                aria-label={tr(locale, '报餐或提问', 'Log a meal or ask')}
+                placeholder={tr(locale, '吃了什么，或者想问什么', 'What did you eat, or what do you want to know')}
                 className="lp-surface-2 flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
               />
               <Button
                 size="lg"
                 onClick={() => void handleSend()}
-                aria-label="发送"
+                aria-label={tr(locale, '发送', 'Send')}
                 disabled={sending || (!inputText.trim() && pendingImages.length === 0)}
                 className="h-12 px-4"
               >
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                <span className="hidden sm:inline">发送</span>
+                <span className="hidden sm:inline">{tr(locale, '发送', 'Send')}</span>
               </Button>
             </div>
           </div>

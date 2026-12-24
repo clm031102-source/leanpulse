@@ -26,6 +26,7 @@ export interface MealRhythmAnalysis {
   verdictTone: 'emerald' | 'cyan' | 'amber';
   verdictTitle: string;
   verdictAdvice: string;
+  verdictAdviceEn: string;
 }
 
 const MEAL_ORDER: { id: MealType; labelZh: string; color: string }[] = [
@@ -102,6 +103,7 @@ export function analyzeMealRhythm(
       verdictTone: 'cyan',
       verdictTitle: '还没有记录',
       verdictAdvice: '记几天饮食，这里会告诉你热量和蛋白质落在哪几餐。',
+      verdictAdviceEn: 'Log a few days of food to see which meals your calories and protein land in.',
     };
   }
 
@@ -175,15 +177,18 @@ export function analyzeMealRhythm(
   let verdictTone: 'emerald' | 'cyan' | 'amber' = 'emerald';
   let verdictTitle = '三餐分得挺匀';
   let verdictAdvice = `平均每天有 ${avgProteinPulseMeals} 餐蛋白质过 25 克，晚餐和加餐占全天热量的 ${lateLoadPct}%。照这样吃就行。`;
+  let verdictAdviceEn = `On average ${avgProteinPulseMeals} meals a day have over 25 g of protein, and dinner and snacks hold ${lateLoadPct}% of the calories. Keep eating this way.`;
 
   if (lateLoadPct > 52) {
     verdictTone = 'amber';
     verdictTitle = '晚上吃得偏多';
     verdictAdvice = `晚餐和加餐占了全天热量的 ${lateLoadPct}%。试着挪 150 到 200 千卡到早餐或午餐，下午没那么饿，晚上也容易收住。`;
+    verdictAdviceEn = `Dinner and snacks hold ${lateLoadPct}% of the day's calories. Try moving 150 to 200 kcal to breakfast or lunch: afternoons are less hungry and evenings easier to stop.`;
   } else if (avgProteinPulseMeals < 1.8) {
     verdictTone = 'cyan';
     verdictTitle = '蛋白质吃得太散';
     verdictAdvice = `平均每天只有 ${avgProteinPulseMeals} 餐蛋白质过 25 克。早中晚至少两餐放一份主菜，比如鸡胸、鱼虾，或者两个鸡蛋配一杯豆浆。`;
+    verdictAdviceEn = `Only ${avgProteinPulseMeals} meals a day have over 25 g of protein. Put a main of chicken, fish or shrimp in at least two of them, or two eggs with a glass of soy milk.`;
   }
 
   return {
@@ -198,5 +203,6 @@ export function analyzeMealRhythm(
     verdictTone,
     verdictTitle,
     verdictAdvice,
+    verdictAdviceEn,
   };
 }

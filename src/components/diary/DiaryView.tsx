@@ -29,7 +29,7 @@ export function DiaryView() {
   return (
     <div className="space-y-7">
       <Segmented<Section>
-        label={tr(locale, '饮食和运动', 'Food and movement')}
+        label={tr(locale, '饮食和运动', 'Food and exercise')}
         value={section}
         onChange={setSection}
         options={[
@@ -140,7 +140,7 @@ function FoodsSection({ data }: { data: ReturnType<typeof useDayData> }) {
                   </div>
                 </div>
                 <Button size="sm" variant="subtle" onClick={() => applyTemplate(t.id, data.date, meal)}>{tr(locale, '记上', 'Log')}</Button>
-                <button type="button" onClick={() => deleteTemplate(t.id)} aria-label={tr(locale, `删除 ${t.name}`, `Delete ${t.name}`)} className="cursor-pointer rounded-full p-2 text-ink-3 hover:bg-chili/14 hover:text-chili-t">
+                <button type="button" onClick={() => deleteTemplate(t.id)} aria-label={tr(locale, `删除 ${mealSetLabel(t, locale)}`, `Delete ${mealSetLabel(t, locale)}`)} className="cursor-pointer rounded-full p-2 text-ink-3 hover:bg-chili/14 hover:text-chili-t">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </li>

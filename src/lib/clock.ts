@@ -1,10 +1,10 @@
-import { BEIJING_OFFSET_MS, parseIsoDate, toLocalIsoDate } from './date.ts';
+import { fromWallTime, parseIsoDate, toLocalIsoDate, wallTime } from './date.ts';
 
 /** The sample profile is always shown at late afternoon, so its day never looks empty. */
 export const DEMO_CLOCK_MINUTES = 17 * 60 + 20;
 
 export function minutesOfDay(d: Date): number {
-  const shifted = new Date(d.getTime() + BEIJING_OFFSET_MS);
+  const shifted = new Date(wallTime(d.getTime()));
   return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }
 
@@ -26,9 +26,9 @@ export function parseHhMm(value: string | undefined): number | null {
   return h < 24 && m < 60 ? h * 60 + m : null;
 }
 
-/** Epoch ms at a given minute of a Beijing calendar day. */
+/** Epoch ms at a given minute of a calendar day on the app's clock. */
 export function dateAtMinutes(dateIso: string, minutes: number): number {
-  return parseIsoDate(dateIso).getTime() - BEIJING_OFFSET_MS + Math.trunc(minutes) * 60_000;
+  return fromWallTime(parseIsoDate(dateIso).getTime() + Math.trunc(minutes) * 60_000);
 }
 
 export function isSameLocalDate(ms: number, dateIso: string): boolean {

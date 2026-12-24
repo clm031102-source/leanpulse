@@ -6,7 +6,7 @@ import type {
   WaterLogEntry,
   WeightLogEntry,
 } from '@/types/health';
-import { addDaysIso, formatBeijingTime } from './date.ts';
+import { addDaysIso, formatTime } from './date.ts';
 import { dateAtMinutes, isSameLocalDate, minutesOfDay, parseHhMm } from './clock.ts';
 
 /**
@@ -39,7 +39,7 @@ export function normalizeMealTimes(foods: FoodLogEntry[]): FoodLogEntry[] {
   return foods.map((f) => {
     const time: unknown = f.eatenAt;
     if (typeof time !== 'number') return f;
-    return { ...f, eatenAt: time > 0 && Number.isFinite(new Date(time).getTime()) ? formatBeijingTime(time) : undefined };
+    return { ...f, eatenAt: time > 0 && Number.isFinite(new Date(time).getTime()) ? formatTime(time) : undefined };
   });
 }
 

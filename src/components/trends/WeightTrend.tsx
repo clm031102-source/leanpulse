@@ -1,4 +1,4 @@
-import { plateauText } from '@/lib/labels';
+import { MOOD_LABEL, plateauText } from '@/lib/labels';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { addDaysIso, diffDaysIso, formatMonthDay } from '@/lib/date';
@@ -14,12 +14,6 @@ import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives'
 import { useLocale } from '@/lib/useLocale';
 
 const MOODS: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
-const MOOD_TEXT = {
-  great: { zh: '轻松', en: 'Light' },
-  calm: { zh: '一般', en: 'Normal' },
-  tired: { zh: '没睡够', en: 'Tired' },
-  bloated: { zh: '有点肿', en: 'Bloated' },
-} as const;
 
 export function WeightTrend({
   adaptive, plateau, profile, date, unit,
@@ -232,7 +226,7 @@ export function WeightTrend({
                           title={tr(locale, '点一下换一个', 'Click to change')}
                           className="cursor-pointer rounded-full bg-ink/8 px-3 py-1 text-xs text-ink-2 hover:bg-ink/14 hover:text-ink"
                         >
-                          {tr(locale, MOOD_TEXT[mood].zh, MOOD_TEXT[mood].en)}
+                          {MOOD_LABEL[mood][locale]}
                         </button>
                       </td>
                       <td className="py-2.5 text-right">

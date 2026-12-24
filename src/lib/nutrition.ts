@@ -19,37 +19,42 @@ export const KCAL_PER_KG = 7700;
 
 export const ACTIVITY_MULTIPLIERS: Record<
   ActivityLevel,
-  { factor: number; labelZh: string; labelEn: string; descZh: string }
+  { factor: number; labelZh: string; labelEn: string; descZh: string; descEn: string }
 > = {
   sedentary: {
     factor: 1.2,
     labelZh: '久坐办公',
     labelEn: 'Sedentary',
     descZh: '日常步数 < 5,000，极少系统运动',
+    descEn: 'Under 5,000 steps and little exercise',
   },
   light: {
     factor: 1.375,
     labelZh: '轻度活跃',
     labelEn: 'Lightly Active',
     descZh: '每周运动 1-3 次，或日均 6,000-8,000 步',
+    descEn: '1 to 3 workouts a week, or 6,000 to 8,000 steps a day',
   },
   moderate: {
     factor: 1.55,
     labelZh: '中度活跃',
     labelEn: 'Moderately Active',
     descZh: '每周训练 3-5 次，或日均 8,000-10,000 步',
+    descEn: '3 to 5 workouts a week, or 8,000 to 10,000 steps a day',
   },
   active: {
     factor: 1.725,
     labelZh: '高度活跃',
     labelEn: 'Very Active',
     descZh: '每周 6-7 次高强度训练或体力劳动',
+    descEn: 'Hard training 6 or 7 days a week, or physical work',
   },
   athlete: {
     factor: 1.9,
     labelZh: '竞技强度',
     labelEn: 'Athlete',
     descZh: '每日双练或高消耗专项体能训练',
+    descEn: 'Two sessions a day, or competitive training',
   },
 };
 
@@ -57,7 +62,9 @@ export interface BmrCalculation {
   bmr: number;
   algorithmUsed: BmrAlgorithm;
   fallbackNotice?: string;
+  fallbackNoticeEn?: string;
   formulaLabel: string;
+  formulaLabelEn: string;
   mathSteps: string;
 }
 
@@ -79,6 +86,7 @@ export function calculateBmr(profile: UserProfile, weightKg: number): BmrCalcula
           bmr,
           algorithmUsed: 'katch',
           formulaLabel: 'Katch-McArdle (瘦体重法)',
+          formulaLabelEn: 'Katch-McArdle (from lean mass)',
           mathSteps: `370 + 21.6 × (${w} × (1 - ${bf}%)) = 370 + 21.6 × ${lbm.toFixed(1)} = ${bmr} kcal`,
         };
       }
@@ -87,13 +95,15 @@ export function calculateBmr(profile: UserProfile, weightKg: number): BmrCalcula
         bmr,
         algorithmUsed: 'cunningham',
         formulaLabel: 'Cunningham (运动人群瘦体重法)',
+        formulaLabelEn: 'Cunningham (lean mass, for athletes)',
         mathSteps: `500 + 22 × (${w} × (1 - ${bf}%)) = 500 + 22 × ${lbm.toFixed(1)} = ${bmr} kcal`,
       };
     }
     const fallback = computeMifflin(w, h, a, profile.gender);
     return {
       ...fallback,
-      fallbackNotice: '未填写体脂率，已自动回退至 Mifflin-St Jeor 公式',
+      fallbackNotice: '没填体脂率，先按 Mifflin-St Jeor 公式算。',
+      fallbackNoticeEn: 'No body fat on file, so this uses the Mifflin-St Jeor formula for now.',
     };
   }
 
@@ -104,6 +114,7 @@ export function calculateBmr(profile: UserProfile, weightKg: number): BmrCalcula
         bmr,
         algorithmUsed: 'harris',
         formulaLabel: 'Revised Harris-Benedict (修订哈里斯公式)',
+        formulaLabelEn: 'Revised Harris-Benedict',
         mathSteps: `13.397×${w} + 4.799×${h} - 5.677×${a} + 88.362 = ${bmr} kcal`,
       };
     }
@@ -112,6 +123,7 @@ export function calculateBmr(profile: UserProfile, weightKg: number): BmrCalcula
       bmr,
       algorithmUsed: 'harris',
       formulaLabel: 'Revised Harris-Benedict (修订哈里斯公式)',
+      formulaLabelEn: 'Revised Harris-Benedict',
       mathSteps: `9.247×${w} + 3.098×${h} - 4.33×${a} + 447.593 = ${bmr} kcal`,
     };
   }
@@ -127,6 +139,7 @@ function computeMifflin(w: number, h: number, a: number, gender: 'male' | 'femal
     bmr,
     algorithmUsed: 'mifflin',
     formulaLabel: 'Mifflin-St Jeor (临床推荐标准)',
+    formulaLabelEn: 'Mifflin-St Jeor (the usual clinical choice)',
     mathSteps: `10×${w} + 6.25×${h} - 5×${a} ${sign} = ${bmr} kcal`,
   };
 }

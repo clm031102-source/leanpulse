@@ -1,10 +1,10 @@
 import { isAutoHabit } from '@/lib/autoHabits';
-import { habitLabel } from '@/lib/labels';
+import { habitLabel, habitNote } from '@/lib/labels';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { addDaysIso, parseIsoDate, toLocalIsoDate } from '@/lib/date';
-import { analyzeHabitAdherence } from '@/lib/habitAnalytics';
+import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { computeHabitStreakStats, trendDeltaOverDays } from '@/lib/nutrition';
 import { formatWeight, formatWeightDelta } from '@/lib/units';
@@ -185,13 +185,13 @@ function ManageHabits() {
           <li key={h.id} className="flex items-center gap-3 py-2.5">
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium text-ink">{habitLabel(h, locale, profile)}</div>
-              <div className="truncate text-xs text-ink-3">{isAutoHabit(h) ? tr(locale, '记录里够了会自己打勾', 'Ticks itself from what you log') : h.description}</div>
+              <div className="truncate text-xs text-ink-3">{isAutoHabit(h) ? tr(locale, '记录里够了会自己打勾', 'Ticks itself from what you log') : habitNote(h, locale)}</div>
             </div>
             <span className="shrink-0 text-xs text-ink-2">{tr(locale, `每周 ${h.targetPerWeek} 天`, `${h.targetPerWeek} days a week`)}</span>
             <button
               type="button"
               onClick={() => deleteHabit(h.id)}
-              aria-label={tr(locale, `删除 ${h.name}`, `Delete ${h.name}`)}
+              aria-label={tr(locale, `删除 ${habitLabel(h, locale, profile)}`, `Delete ${habitLabel(h, locale, profile)}`)}
               className="cursor-pointer rounded-full p-2 text-ink-3 hover:bg-chili/14 hover:text-chili-t"
             >
               <Trash2 className="h-4 w-4" />
@@ -293,11 +293,11 @@ export function HabitsView() {
 
   const copyReport = async () => {
     const text = [
-      `轻律周报 ${today}`,
-      `连续记录 ${streak.currentStreak} 天`,
-      `7 天体重趋势 ${formatWeightDelta(weekDelta, unit, 1)}`,
-      `平均每天 ${weekAvg} 千卡，蛋白质 ${weekProtein} 克`,
-      `运动 ${workouts} 次`,
+      tr(locale, `轻律周报 ${today}`, `LeanPulse week, ${today}`),
+      tr(locale, `连续记录 ${streak.currentStreak} 天`, `${streak.currentStreak} days in a row`),
+      tr(locale, `7 天体重趋势 ${formatWeightDelta(weekDelta, unit, 1)}`, `7-day weight trend ${formatWeightDelta(weekDelta, unit, 1)}`),
+      tr(locale, `平均每天 ${weekAvg} 千卡，蛋白质 ${weekProtein} 克`, `${weekAvg} kcal and ${weekProtein} g of protein a day`),
+      tr(locale, `运动 ${workouts} 次`, `${workouts} workouts`),
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -364,7 +364,7 @@ export function HabitsView() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PanelTitle zh="八周走势" en="Eight weeks" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, adherence.coachingTipZh, adherence.avg8WeekPct > 0 ? `Eight-week average: ${adherence.avg8WeekPct}%.` : 'Tick a few days and this shows which habit holds best.')}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{habitTip(adherence, locale, (h) => habitLabel({ id: h.habitId, name: h.name }, locale, profile))}</p>
           {adherence.avg8WeekPct > 0 && <div className="mt-3">
             <Chart
               label={tr(locale, '每周习惯完成率', 'Weekly habit completion')}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIFTS } from '@/data/lifts';
 import {
-  bestOneRepMax, findLift, lastSets, mergeLifts, oneRepMax, readLifts, setsText, strengthReport, workoutMinutes,
+  bestOneRepMax, findLift, lastSets, mergeLifts, oneRepMax, readLifts, setsText, strengthReport, trainingLine, workoutMinutes,
 } from '@/lib/lifts';
 import type { ExerciseLogEntry, LiftEntry, WeightLogEntry } from '@/types/health';
 
@@ -150,3 +150,18 @@ describe('did strength hold', () => {
     expect(r.verdict).toBe('held');
   });
 });
+
+describe('what the coach is told about training', () => {
+  const day = (date: string, kg: number) => session(date, [{ id: 'bench-press', sets: sets(kg, 5) }]);
+  it('names the last session, and the trend once there is one', () => {
+    expect(trainingLine([day('2026-12-20', 60)], [], '2026-12-24')).toBe('最近一次 2026-12-20：卧推 60 公斤 5 次，3 组');
+    const logs = ['2026-11-02', '2026-11-06', '2026-12-18', '2026-12-22'].map((d, i) => day(d, i < 2 ? 60 : 66));
+    expect(trainingLine(logs, [], '2026-12-24')).toMatch(/^最近一次 2026-12-22：卧推.*近 8 周主要动作力量变化 \+10%$/);
+  });
+  it('says nothing about old or later sessions, or workouts without sets', () => {
+    expect(trainingLine([day('2026-12-01', 60)], [], '2026-12-24')).toBeUndefined();
+    expect(trainingLine([day('2026-12-24', 60)], [], '2026-12-20')).toBeUndefined();
+    expect(trainingLine([session('2026-12-20', [])], [], '2026-12-24')).toBeUndefined();
+  });
+});
+

@@ -6,9 +6,10 @@ import { parseQuickMealText } from '@/lib/smartMealParser';
 import { sendAiCoachChatTurn, type AiChatMessage, type HealthContextSnapshot } from '@/lib/aiCoachChat';
 import type { AiVisionConfig } from '@/lib/aiScreenshotImport';
 import { minutesOfDay } from '@/lib/clock';
-import { formatBeijingTime } from '@/lib/date';
+import { formatTime } from '@/lib/date';
 import { guessMealType } from '@/lib/dayClock';
 import { useHealthStore } from './useHealthStore';
+import { say } from '@/lib/say';
 
 const CHAT_STORAGE_KEY = 'leanpulse-ai-chat-history-v1';
 
@@ -18,7 +19,7 @@ function loadHistory(): AiChatMessage[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.slice(-24).map((m) =>
       typeof m.eatenAt === 'number' && Number.isFinite(m.eatenAt)
-        ? { ...m, eatenAt: formatBeijingTime(m.eatenAt) } : m,
+        ? { ...m, eatenAt: formatTime(m.eatenAt) } : m,
     );
   } catch {
     return [];
@@ -77,12 +78,10 @@ export async function answerCoachMessage(
     if (local.length && (intent.kind === 'log' ||
         (intent.kind === 'review' && local.length === 1 && local[0].food.isCustom && local[0].food.name === msg.text && intent.at <= msg.timestamp))) {
       reply.mealIds = state.addFoodBatch(local.map((line) => ({
-        name: line.food.name, foodId: line.food.id, date: intent.date, eatenAt,
+        name: line.name, foodId: line.food.id, date: intent.date, eatenAt,
         mealType: meal, grams: line.grams, servingLabel: line.servingLabel, ...line.macros,
       })));
-      reply.text = state.preferences.locale === 'en'
-        ? 'Estimated from your food library. Unspecified portions use one serving.'
-        : '按食物库估算，没说份量的按常用一份计算。';
+      reply.text = say('按食物库估算，没说份量的按常用一份计算。', 'Estimated from your food library. Unspecified portions use one serving.');
     } else {
       const { displayText, actions } = await sendAiCoachChatTurn({
         config, history: messages, newUserText: msg.text, newImages: msg.images ?? [],
@@ -97,7 +96,7 @@ export async function answerCoachMessage(
           current.profile.name === state.profile.name &&
           current.preferences.showDemoBanner === state.preferences.showDemoBanner;
         if (!sameProfile) {
-          reply.text = '档案已切换，本次识别结果没有写入。';
+          reply.text = say('档案已切换，本次识别结果没有写入。', 'The profile changed, so this result was not logged.');
           return;
         }
         const { foods, pending } = splitReportedMeal(actions, intent, msg.timestamp);
@@ -105,14 +104,17 @@ export async function answerCoachMessage(
         reply.actions = pending;
       }
       if (intent.kind === 'log' && !reply.mealIds && !reply.actions) {
-        reply.text += '\n\n本次未获得可入账的食物明细，请补充食物名和份量。';
+        reply.text += `\n\n${say('本次未获得可入账的食物明细，请补充食物名和份量。', 'No food to log came back. Add names and amounts.')}`;
       }
     }
   } catch (error) {
     reply.isError = true;
     reply.text = !config.apiKey.trim()
-      ? '这条消息需要 AI 识别，尚未入账。请填写 API Key，或输入食物库里的常见食物和份量。'
-      : error instanceof Error ? error.message : '请求失败，未入账。请稍后重试。';
+      ? say(
+        '这条消息需要 AI 识别，尚未入账。请填写 API Key，或输入食物库里的常见食物和份量。',
+        'This needs AI, so nothing was logged. Add an API key, or name a common food and its amount.',
+      )
+      : error instanceof Error ? error.message : say('请求失败，未入账。请稍后重试。', 'The request failed and nothing was logged. Try again later.');
   } finally {
     reply.timestamp = Date.now();
     if (useCoachChat.getState().messages.includes(msg)) setMessages((prev) => [...prev, reply]);

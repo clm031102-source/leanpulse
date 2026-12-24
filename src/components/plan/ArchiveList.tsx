@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { countRecords, listArchive, readCopy, type ArchiveEntry, type ArchiveReason } from '@/lib/archive';
-import { formatBeijingTime, toLocalIsoDate } from '@/lib/date';
+import { formatTime, toLocalIsoDate } from '@/lib/date';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -36,7 +36,7 @@ export function ArchiveList() {
   }, [updatedAt]);
 
   const now = countRecords(useHealthStore.getState());
-  const label = (e: ArchiveEntry) => `${formatDisplayDateLocalized(e.day, today, locale)} ${formatBeijingTime(e.at)}`;
+  const label = (e: ArchiveEntry) => `${formatDisplayDateLocalized(e.day, today, locale)} ${formatTime(e.at)}`;
 
   const goBack = async (e: ArchiveEntry) => {
     const copy = await readCopy(e.key);

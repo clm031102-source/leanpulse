@@ -1,6 +1,10 @@
 import type { FoodLogEntry, HealthDataState } from '@/types/health';
 import type { DailyWeightPoint } from '@/lib/nutrition';
 import { parseHhMm } from '@/lib/clock';
+import { clockName } from '@/lib/date';
+import { foodLabel } from '@/lib/foodNames';
+import { MOOD_LABEL } from '@/lib/labels';
+import { MEAL_LABEL } from '@/lib/mealLabels';
 
 export interface StorageHealthReport {
   bytesUsed: number;
@@ -66,13 +70,17 @@ function escapeCsvCell(val: string | number | undefined): string {
   return str;
 }
 
-export function buildFoodCsv(foodLogs: FoodLogEntry[]): string {
-  const header = '日期,餐次,食物名称,克重,热量kcal,蛋白g,碳水g,脂肪g,纤维g,进食时间（北京时间）';
+export function buildFoodCsv(foodLogs: FoodLogEntry[], locale: 'zh' | 'en' = 'zh'): string {
+  const clock = clockName(locale);
+  const header =
+    locale === 'en'
+      ? `Date,Meal,Food,Grams,Calories kcal,Protein g,Carbs g,Fat g,Fibre g,Eaten at${clock ? ` (${clock})` : ''}`
+      : `日期,餐次,食物名称,克重,热量kcal,蛋白g,碳水g,脂肪g,纤维g,进食时间${clock ? `（${clock}）` : ''}`;
   const rows = foodLogs.map((f) =>
     [
       f.date,
-      f.mealType,
-      escapeCsvCell(f.name),
+      MEAL_LABEL[f.mealType][locale],
+      escapeCsvCell(foodLabel(f, locale)),
       f.grams,
       f.calories,
       f.protein,
@@ -85,8 +93,9 @@ export function buildFoodCsv(foodLogs: FoodLogEntry[]): string {
   return `\uFEFF${[header, ...rows].join('\n')}`;
 }
 
-export function buildWeightCsv(weightSeries: DailyWeightPoint[]): string {
-  const header = '日期,称重kg,趋势kg,差值kg,体脂率%,当天感觉';
+export function buildWeightCsv(weightSeries: DailyWeightPoint[], locale: 'zh' | 'en' = 'zh'): string {
+  const header =
+    locale === 'en' ? 'Date,Scale kg,Trend kg,Difference kg,Body fat %,Felt' : '日期,称重kg,趋势kg,差值kg,体脂率%,当天感觉';
   const rows = weightSeries.map((w) => {
     const noise = Number((w.scaleKg - w.trendKg).toFixed(2));
     return [
@@ -95,7 +104,7 @@ export function buildWeightCsv(weightSeries: DailyWeightPoint[]): string {
       w.trendKg.toFixed(2),
       noise.toFixed(2),
       w.bodyFatPct !== undefined ? w.bodyFatPct.toFixed(1) : '',
-      w.mood ?? 'calm',
+      MOOD_LABEL[w.mood ?? 'calm'][locale],
     ].join(',');
   });
   return `\uFEFF${[header, ...rows].join('\n')}`;

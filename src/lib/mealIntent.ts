@@ -1,5 +1,5 @@
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
-import { addDaysIso, beijingDateTimeMs, formatBeijingTime, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, dateTimeMs, formatTime, toLocalIsoDate } from '@/lib/date';
 import { mealTimePhrases, parseQuickMealText } from '@/lib/smartMealParser';
 import type { MealType } from '@/types/health';
 
@@ -88,8 +88,8 @@ export function resolveMealIntent(
   const mealType = meals.length === 1 ? meals[0] : undefined;
   let kind = classify(text, hasImages, mealType);
   let date = dates.size === 1 ? [...dates][0] : immediate ? today : selectedDate;
-  let at = date === today ? nowMs : beijingDateTimeMs(date, formatBeijingTime(nowMs));
-  if (clocks.length === 1) at = beijingDateTimeMs(date, readClock(text, clocks[0]));
+  let at = date === today ? nowMs : dateTimeMs(date, formatTime(nowMs));
+  if (clocks.length === 1) at = dateTimeMs(date, readClock(text, clocks[0]));
   if (ago.length === 1) {
     const amount = ago[0][1] === '半' ? 0.5 : clockNumber(ago[0][1]);
     at = nowMs - amount * (ago[0][2] === '小时' ? 3_600_000 : 60_000);
@@ -104,7 +104,7 @@ export function resolveMealIntent(
     (clocks.length === 0 && /\d+:\d/.test(text));
   if (!Number.isFinite(at)) {
     date = selectedDate;
-    at = date === today ? nowMs : beijingDateTimeMs(date, formatBeijingTime(nowMs));
+    at = date === today ? nowMs : dateTimeMs(date, formatTime(nowMs));
     if (kind === 'log') kind = 'review';
   }
   if (kind === 'log' && (uncertain || at > nowMs)) kind = 'review';

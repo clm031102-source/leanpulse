@@ -24,6 +24,21 @@ test('an instant meal uses the Beijing day, and a retry uses the original report
   assert.equal(active.endAt, null);
 });
 
+test('a meal is filed on the computer\'s own day when the profile follows the device', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles'; // 08:10 on Dec 20
+  try {
+    const own = { ...base, profile: { clock: 'device' } };
+    const result = applyRecordPatch(own, { foodLogs: [meal, { ...meal, id: 'early', eatenAt: '07:40' }] }, now);
+    assert.deepEqual(result.foodLogs.map((f) => [f.id, f.date, f.eatenAt]).sort(), [['early', '2026-12-20', '07:40'], ['rice', '2026-12-20', '08:10']]);
+    // The next vault may keep Beijing time
+    assert.equal(applyRecordPatch(base, { foodLogs: [meal] }, now).foodLogs[0].date, '2026-12-21');
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});
+
 test('a batch closes only active sessions at the first qualifying meal today', () => {
   const closed = { ...active, id: 'old', endAt: now - 30 * minute };
   const first = now - 5 * minute;

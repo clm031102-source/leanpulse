@@ -33,6 +33,7 @@ export interface BodyCompositionSummary {
   actualTrendLossKg: number;
   /** Difference between actual loss and theoretical fat burn */
   alignmentNoteZh: string;
+  alignmentNoteEn: string;
   /** Body composition split series (Lean Mass vs Fat Mass) */
   series: BodyCompositionPoint[];
   latestLeanKg: number | null;
@@ -45,6 +46,7 @@ export interface BodyCompositionSummary {
   qualityTone: 'emerald' | 'cyan' | 'amber';
   qualityBadgeZh: string;
   coachingInsightZh: string;
+  coachingInsightEn: string;
 }
 
 const KCAL_PER_KG_FAT = 7700;
@@ -125,16 +127,20 @@ export function analyzeBodyCompositionAndDeficit(params: {
       : 0;
 
   let alignmentNoteZh = '饮食和体重都记满 3 天，这里会对比“算出来该瘦多少”和“实际瘦了多少”。';
+  let alignmentNoteEn = 'Log food and weight for 3 days to compare the loss your food predicts with the loss on the scale.';
   if (loggedFoodDays >= 3 && recentWeights.length >= 2) {
     const gap = Number((actualTrendLossKg - theoreticalFatLossKg).toFixed(2));
     const theoTxt = formatWeight(theoreticalFatLossKg, weightUnit, 2);
     const actualTxt = formatWeight(actualTrendLossKg, weightUnit, 2);
     if (Math.abs(gap) <= 0.45) {
       alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，体重趋势显示瘦了 ${actualTxt}，两边对得上，说明你记得很准。`;
+      alignmentNoteEn = `Your food predicts a loss of ${theoTxt} and the trend shows ${actualTxt}. They agree, so your logging is accurate.`;
     } else if (gap > 0.45) {
       alignmentNoteZh = `实际瘦了 ${actualTxt}，比算出来的 ${theoTxt} 多。你平时的消耗可能比估算高，也可能有一部分是水分。`;
+      alignmentNoteEn = `You lost ${actualTxt}, more than the ${theoTxt} your food predicts. You may burn more than estimated, or part of it is water.`;
     } else {
       alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，实际只瘦了 ${actualTxt}。常见原因是酱料、饮料漏记，或者每天的消耗估高了。`;
+      alignmentNoteEn = `Your food predicts a loss of ${theoTxt}, but the scale shows ${actualTxt}. Usually sauces and drinks went unlogged, or daily burn is set too high.`;
     }
   }
 
@@ -205,6 +211,7 @@ export function analyzeBodyCompositionAndDeficit(params: {
   let qualityBadgeZh = '还没有体脂数据';
   let coachingInsightZh =
     '称重时顺手填体脂率，就能看出掉的是脂肪还是肌肉。';
+  let coachingInsightEn = 'Add body fat when you weigh in to see whether you are losing fat or muscle.';
 
   if (leanDeltaKg !== null && fatDeltaKg !== null) {
     const fatDeltaTxt = formatWeightDelta(fatDeltaKg, weightUnit, 2);
@@ -216,14 +223,17 @@ export function analyzeBodyCompositionAndDeficit(params: {
           ? `掉的 ${fatLossPurityPct}% 是脂肪`
           : '掉的主要是脂肪';
       coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。蛋白质和力量训练保持住就行。`;
+      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${windowDays} days. Keep up the protein and the lifting.`;
     } else if (leanDeltaKg < -0.5) {
       qualityTone = 'amber';
       qualityBadgeZh = '瘦体重也掉了一些';
       coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
+      coachingInsightEn = `Lean mass is down about ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)} over ${windowDays} days. Get enough protein first and lift 2 to 3 times a week. Home body-fat scales are rough, so trust changes over a month or more.`;
     } else {
       qualityTone = 'cyan';
       qualityBadgeZh = '变化不大';
       coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。可以和腰围一起看。`;
+      coachingInsightEn = `Fat ${fatDeltaTxt} and lean mass ${leanDeltaTxt} over ${windowDays} days. Read it together with your waist.`;
     }
   }
 
@@ -234,6 +244,7 @@ export function analyzeBodyCompositionAndDeficit(params: {
     theoreticalFatLossKg,
     actualTrendLossKg,
     alignmentNoteZh,
+    alignmentNoteEn,
     series,
     latestLeanKg,
     latestFatKg,
@@ -244,5 +255,6 @@ export function analyzeBodyCompositionAndDeficit(params: {
     qualityTone,
     qualityBadgeZh,
     coachingInsightZh,
+    coachingInsightEn,
   };
 }

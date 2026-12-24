@@ -137,6 +137,7 @@ export interface WhatIfSimulationResult {
   baselineEta: string | null;
   simulatedEta: string | null;
   safetyNoteZh: string | null;
+  safetyNoteEn: string | null;
 }
 
 /**
@@ -202,10 +203,13 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
   }
 
   let safetyNoteZh: string | null = null;
+  let safetyNoteEn: string | null = null;
   if (effectiveDailyDeficit > 850) {
     safetyNoteZh = `这样每天要少 ${Math.round(effectiveDailyDeficit)} 千卡，太急了，容易掉肌肉也很难坚持。少砍一点吃的，多走几步更稳。`;
+    safetyNoteEn = `That is ${Math.round(effectiveDailyDeficit)} kcal short every day. Too fast: it costs muscle and is hard to keep up. Cut less food and walk a little more.`;
   } else if (refeedDaysPerMonth >= 2 && daysSaved >= -5) {
     safetyNoteZh = `每月留 ${refeedDaysPerMonth} 天放松吃，几乎不影响到达时间，坚持起来轻松很多。`;
+    safetyNoteEn = `${refeedDaysPerMonth} easier days a month barely change when you arrive, and make it much easier to keep going.`;
   }
 
   return {
@@ -220,5 +224,6 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
     baselineEta,
     simulatedEta,
     safetyNoteZh,
+    safetyNoteEn,
   };
 }

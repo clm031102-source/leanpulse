@@ -29,7 +29,7 @@ import {
   type CustomPaletteCommand,
   type CustomPaletteCommandDraft,
 } from '@/lib/commandShortcuts';
-import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, setClock, toLocalIsoDate } from '@/lib/date';
 import { getNow, toHhMm } from '@/lib/clock';
 import { defaultEatenAt, normalizeMealTimes } from '@/lib/dayClock';
 import { checkFastWindow, closeFastOnMeal, nextFastUpdate, reconcileRemovedMeals } from '@/lib/mealFasting';
@@ -1105,6 +1105,7 @@ export const useHealthStore = create<HealthStore>()(
         const freshDemo = createDemoHealthState(toLocalIsoDate());
         set((s) => ({
           ...freshDemo,
+          profile: { ...freshDemo.profile, clock: s.profile.clock },
           preferences: { ...freshDemo.preferences, ...s.preferences, showDemoBanner: true },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
@@ -1119,6 +1120,8 @@ export const useHealthStore = create<HealthStore>()(
       resetToFreshProfile: (overrides) => {
         const before = get().getHealthDataSnapshot();
         void keepCopy(before, 'clear');
+        // The first entry is dated today, so the chosen clock has to be running already
+        setClock(overrides?.clock);
         const fresh = createFreshHealthState(overrides);
         set((s) => ({
           ...fresh,
@@ -1138,7 +1141,9 @@ export const useHealthStore = create<HealthStore>()(
 
       importJsonBackup: (raw) => {
         try {
-          const parsed = JSON.parse(raw) as Partial<HealthDataState>;
+          const file = JSON.parse(raw) as Partial<HealthDataState> & { state?: Partial<HealthDataState> };
+          // The error page used to save the storage as it is, with the records one level down
+          const parsed = file?.state?.profile ? file.state : file;
           if (!parsed || !parsed.profile || !Array.isArray(parsed.foodLogs)) {
             return { ok: false, error: say('这不是轻律的备份文件', 'This is not a LeanPulse backup') };
           }
@@ -1294,7 +1299,13 @@ export const useHealthStore = create<HealthStore>()(
       storage: vaultStorage,
       merge: (persisted, current) => {
         const saved = persisted as Partial<HealthDataState> | undefined;
-        return { ...current, ...saved, foodLogs: normalizeMealTimes(saved?.foodLogs ?? current.foodLogs) };
+        setClock(saved?.profile?.clock);
+        return {
+          ...current,
+          ...saved,
+          foodLogs: normalizeMealTimes(saved?.foodLogs ?? current.foodLogs),
+          selectedDate: toLocalIsoDate(),
+        };
       },
       partialize: (s) => ({
         version: s.version,
@@ -1322,3 +1333,6 @@ export const useHealthStore = create<HealthStore>()(
     },
   ),
 );
+
+// Before any component hears of a change, so that none of them works out a date on the old clock
+useHealthStore.subscribe((s) => setClock(s.profile.clock));

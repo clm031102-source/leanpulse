@@ -11,20 +11,17 @@ import {
 import { useHealthStore } from '@/store/useHealthStore';
 import { Badge, Button, Card, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
+import { clockName, formatTime, parseIsoDate, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { stopCloudSync } from '@/lib/stopSync';
 
 function formatSyncTime(iso: string | null, locale: 'zh' | 'en'): string {
   if (!iso) return '';
-  try {
-    const dt = new Date(iso);
-    if (Number.isNaN(dt.getTime())) return iso;
-    return dt.toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', {
-      timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    });
-  } catch {
-    return iso;
-  }
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const day = parseIsoDate(toLocalIsoDate(new Date(ms))).toLocaleDateString(locale === 'en' ? 'en-US' : 'zh-CN', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+  const name = clockName(locale);
+  return `${day} ${formatTime(ms)}${name ? tr(locale, `（${name}）`, ` (${name})`) : ''}`;
 }
 
 /** 12 random characters (about 59 bits), leaving out the ones people mix up: 0 o 1 l i */
@@ -165,7 +162,7 @@ export function CloudSyncCard() {
         {weak
           ? tr(locale, '这个口令太短，容易被猜中。用 8 位以上，字母数字混着来，别用生日。', 'Short passphrases are easy to guess. Use 8 or more letters and numbers.')
           : isConnected && activeAt
-            ? tr(locale, `上次同步 ${formatSyncTime(activeAt, locale)}（北京时间）${activeBy ? `，来自${activeBy}` : ''}`, `Last synced ${formatSyncTime(activeAt, locale)} (UTC+8)${activeBy ? ` from ${activeBy}` : ''}`)
+            ? tr(locale, `上次同步 ${formatSyncTime(activeAt, locale)}${activeBy ? `，来自${activeBy}` : ''}`, `Last synced ${formatSyncTime(activeAt, locale)}${activeBy ? ` from ${activeBy}` : ''}`)
             : tr(locale, '口令只有你知道，忘了就解不开云端那份。新设备填上就能取回记录。', 'Only you know it, and it cannot be recovered. Enter it on a new device to get your records.')}
         {!isConnected && !cfg.passphrase && (
           <button

@@ -72,7 +72,7 @@ export function PackageForm({ date, meal, onDone }: { date: string; meal: MealTy
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <NumberField label={tr(locale, '每多少克', 'Per')} suffix="g" min={1} max={1000} value={basis} onCommit={(v) => setBasis(v ?? 100)} />
-          <NumberField label={tr(locale, '能量', 'Energy')} suffix={unit === 'kj' ? 'kJ' : 'kcal'} min={0} max={9999} optional value={energy} onCommit={setEnergy} />
+          <NumberField live label={tr(locale, '能量', 'Energy')} suffix={unit === 'kj' ? 'kJ' : 'kcal'} min={0} max={9999} optional value={energy} onCommit={setEnergy} />
           <NumberField label={tr(locale, '蛋白质', 'Protein')} suffix="g" step={0.1} min={0} max={200} optional value={protein} onCommit={setProtein} />
           <NumberField label={tr(locale, '脂肪', 'Fat')} suffix="g" step={0.1} min={0} max={200} optional value={fat} onCommit={setFat} />
           <NumberField label={tr(locale, '碳水化合物', 'Carbs')} suffix="g" step={0.1} min={0} max={200} optional value={carbs} onCommit={setCarbs} />

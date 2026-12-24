@@ -2,18 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { computeHabitStreakStats } from '@/lib/nutrition';
-import { downloadPoster, renderPoster, type PosterData, type PosterTheme } from '@/lib/posterExporter';
+import { posterFile, renderPoster, type PosterData, type PosterTheme } from '@/lib/posterExporter';
 import { toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { useDayMarks, useWeightSeries, weightAsOf } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { useCheckIns } from '@/lib/useCheckIns';
+import { useSaveFile } from '@/lib/useSaveFile';
 
 const DAYS = 100;
 
 export function PosterPreviewModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const locale = useLocale();
+  const save = useSaveFile();
   const today = toLocalIsoDate();
   const profile = useHealthStore((s) => s.profile);
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
@@ -79,7 +81,7 @@ export function PosterPreviewModal({ open, onClose }: { open: boolean; onClose: 
       <div className="mt-4 flex aspect-[3/4] items-center justify-center overflow-hidden rounded-2xl bg-ink/8">
         {url && <img src={url} alt={tr(locale, '海报预览', 'Poster preview')} className="h-full w-full object-contain" />}
       </div>
-      <Button size="lg" className="mt-4 w-full" disabled={!url} onClick={() => url && downloadPoster(url, today)}>
+      <Button size="lg" className="mt-4 w-full" disabled={!url} onClick={() => url && void save(posterFile(url), `leanpulse-${today}.png`, 'image/png', tr(locale, '图片已保存', 'Image saved'))}>
         {tr(locale, '保存图片', 'Save image')}
       </Button>
     </Modal>

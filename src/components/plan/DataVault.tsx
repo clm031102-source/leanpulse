@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { decryptBackupJson, encryptBackupJson, inspectVaultStatus, isEncryptedBackupJson, type VaultStatus } from '@/lib/durableStorage';
 import { countRecords } from '@/lib/archive';
 import { toLocalIsoDate } from '@/lib/date';
-import { downloadText as download } from '@/lib/download';
 import { tr } from '@/lib/i18n';
 import { buildFoodCsv, buildWeightCsv, inspectStorageHealth } from '@/lib/pwaAndStorage';
 import { useWeightSeries } from '@/lib/useDayData';
+import { useSaveFile } from '@/lib/useSaveFile';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Card, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
@@ -32,6 +32,7 @@ export function DataVault() {
   const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
   const syncing = useHealthStore((s) => s.cloudSyncEnabled);
   const showToast = useHealthStore((s) => s.showToast);
+  const save = useSaveFile();
   const series = useWeightSeries();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -66,9 +67,9 @@ export function DataVault() {
       return;
     }
     try {
-      download(await encryptBackupJson(exportJsonBackup(), pass.trim()), `leanpulse-vault-${today}.enc.json`, 'application/json');
+      const sealed = await encryptBackupJson(exportJsonBackup(), pass.trim());
+      await save(sealed, `leanpulse-vault-${today}.enc.json`, 'application/json', tr(locale, '加密备份已保存。口令要记好，丢了就打不开', 'Encrypted backup saved. Without the passphrase it cannot be opened'));
       setPass('');
-      showToast(tr(locale, '加密备份已保存。口令要记好，丢了就打不开', 'Encrypted backup saved. Without the passphrase it cannot be opened'));
     } catch (err) {
       showToast(err instanceof Error ? err.message : tr(locale, '加密没成功', 'Encryption failed'));
     }
@@ -118,14 +119,14 @@ export function DataVault() {
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-2">
-        <Button variant="subtle" onClick={() => { download(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json'); showToast(tr(locale, '备份已保存', 'Backup saved')); }}>
+        <Button variant="subtle" onClick={() => void save(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json', tr(locale, '备份已保存', 'Backup saved'))}>
           {tr(locale, '导出备份', 'Export backup')}
         </Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}>{tr(locale, '从备份恢复', 'Restore backup')}</Button>
-        <Button variant="subtle" onClick={() => { download(buildFoodCsv(foodLogs), `leanpulse-food-diary-${today}.csv`, 'text/csv;charset=utf-8'); showToast(tr(locale, '饮食表格已保存', 'Food table saved')); }}>
+        <Button variant="subtle" onClick={() => void save(buildFoodCsv(foodLogs, locale), `leanpulse-food-diary-${today}.csv`, 'text/csv;charset=utf-8', tr(locale, '饮食表格已保存', 'Food table saved'))}>
           {tr(locale, '饮食表格', 'Food CSV')}
         </Button>
-        <Button variant="subtle" onClick={() => { download(buildWeightCsv(series), `leanpulse-weight-trend-${today}.csv`, 'text/csv;charset=utf-8'); showToast(tr(locale, '体重表格已保存', 'Weight table saved')); }}>
+        <Button variant="subtle" onClick={() => void save(buildWeightCsv(series, locale), `leanpulse-weight-trend-${today}.csv`, 'text/csv;charset=utf-8', tr(locale, '体重表格已保存', 'Weight table saved'))}>
           {tr(locale, '体重表格', 'Weight CSV')}
         </Button>
         <input ref={fileRef} type="file" accept="application/json" onChange={onFile} className="hidden" />

@@ -1,4 +1,4 @@
-import type { WeekdayKey } from '@/types/health';
+import type { UserProfile, WeekdayKey } from '@/types/health';
 
 export const WEEKDAY_KEYS: WeekdayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -22,29 +22,63 @@ export const WEEKDAY_LABELS_EN: Record<WeekdayKey, string> = {
   sun: 'Sun',
 };
 
-// One UTC+8 calendar for the UI and CLI. Stored timestamps remain absolute.
-export const BEIJING_OFFSET_MS = 8 * 3_600_000;
+const BEIJING_OFFSET_MS = 8 * 3_600_000;
 
-function beijingWallTime(ms: number): string {
-  const shifted = new Date(ms + BEIJING_OFFSET_MS);
+/**
+ * One calendar for the UI and CLI: Beijing time, unless the profile asks to follow the device.
+ * Stored timestamps are absolute, and stored dates and times are what the clock showed.
+ */
+let followDevice = false;
+
+export function setClock(clock: UserProfile['clock']): void {
+  followDevice = clock === 'device';
+}
+
+function deviceOffset(ms: number): number {
+  return -new Date(ms).getTimezoneOffset() * 60_000;
+}
+
+export function deviceIsOnBeijingTime(now: Date = new Date()): boolean {
+  return deviceOffset(now.getTime()) === BEIJING_OFFSET_MS;
+}
+
+/** The name to show beside a time, or null when it is simply the time where you are */
+export function clockName(locale: 'zh' | 'en'): string | null {
+  if (followDevice) return null;
+  return locale === 'en' ? 'Beijing time' : '北京时间';
+}
+
+/** What the app's clock shows, as a UTC date to read with the UTC accessors */
+export function wallTime(ms: number): number {
+  return ms + (followDevice ? deviceOffset(ms) : BEIJING_OFFSET_MS);
+}
+
+/** The moment the app's clock shows this. Asking twice settles the days on which clocks change. */
+export function fromWallTime(wall: number): number {
+  if (!followDevice) return wall - BEIJING_OFFSET_MS;
+  return wall - deviceOffset(wall - deviceOffset(wall));
+}
+
+function wallIso(ms: number): string {
+  const shifted = new Date(wallTime(ms));
   return Number.isFinite(shifted.getTime()) ? shifted.toISOString() : '';
 }
 
-/** App-local YYYY-MM-DD is always the Beijing calendar date. */
+/** YYYY-MM-DD on the app's clock */
 export function toLocalIsoDate(date: Date = new Date()): string {
-  return beijingWallTime(date.getTime()).slice(0, 10);
+  return wallIso(date.getTime()).slice(0, 10);
 }
 
-export function formatBeijingTime(ms: number): string {
-  return beijingWallTime(ms).slice(11, 16) || '--:--';
+export function formatTime(ms: number): string {
+  return wallIso(ms).slice(11, 16) || '--:--';
 }
 
 /** Reject invalid dates and times that Date.parse would otherwise normalize. */
-export function beijingDateTimeMs(iso: string, time: string): number {
+export function dateTimeMs(iso: string, time: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !/^\d{2}:\d{2}$/.test(time)) return NaN;
-  const local = `${iso}T${time}`;
-  const ms = Date.parse(`${local}:00Z`) - BEIJING_OFFSET_MS;
-  return beijingWallTime(ms).slice(0, 16) === local ? ms : NaN;
+  const wall = Date.parse(`${iso}T${time}:00Z`);
+  if (!Number.isFinite(wall) || new Date(wall).toISOString().slice(0, 16) !== `${iso}T${time}`) return NaN;
+  return fromWallTime(wall);
 }
 
 /** Calendar-only dates are carried at UTC midnight. Use UTC accessors for arithmetic. */

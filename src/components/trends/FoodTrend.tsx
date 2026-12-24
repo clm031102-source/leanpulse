@@ -84,7 +84,7 @@ export function FoodTrend({ date, today }: { date: string; today: string }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <PanelTitle zh="热量落在哪几餐" en="Where the calories land" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{rhythm.verdictAdvice}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{tr(locale, rhythm.verdictAdvice, rhythm.verdictAdviceEn)}</p>
           <div className="mt-4 space-y-4">
             {rhythm.slots.map((s) => {
               const e = [s.avgProteinG * 4, s.avgCarbsG * 4, s.avgFatG * 9];

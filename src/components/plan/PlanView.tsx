@@ -12,6 +12,7 @@ import { NumberField } from '@/components/ui/NumberField';
 import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { Slider } from '@/components/ui/Slider';
+import { ClockChoice } from '@/components/ui/ClockChoice';
 import { CloudSyncCard } from './CloudSyncCard';
 import { DataVault } from './DataVault';
 
@@ -146,11 +147,14 @@ function GoalSection() {
             <select value={profile.activityLevel} onChange={(e) => update({ activityLevel: e.target.value as ActivityLevel })} className="lp-field mt-1 h-11 w-full rounded-xl px-3 text-base">
               {(Object.keys(ACTIVITY_MULTIPLIERS) as ActivityLevel[]).map((k) => (
                 <option key={k} value={k}>
-                  {tr(locale, `${ACTIVITY_MULTIPLIERS[k].labelZh}：${ACTIVITY_MULTIPLIERS[k].descZh}`, ACTIVITY_MULTIPLIERS[k].labelEn)}
+                  {tr(locale, `${ACTIVITY_MULTIPLIERS[k].labelZh}：${ACTIVITY_MULTIPLIERS[k].descZh}`, `${ACTIVITY_MULTIPLIERS[k].labelEn}: ${ACTIVITY_MULTIPLIERS[k].descEn}`)}
                 </option>
               ))}
             </select>
           </label>
+          <div className="col-span-2 empty:hidden sm:col-span-4">
+            <ClockChoice value={profile.clock} onChange={(clock) => update({ clock })} />
+          </div>
         </div>
 
         <label className="mt-7 block">
@@ -216,7 +220,7 @@ function GoalSection() {
                   </label>
                 ))}
               </div>
-              {plan.bmrCalc.fallbackNotice && <p className="mt-2 text-xs text-brine-t">{plan.bmrCalc.fallbackNotice}</p>}
+              {plan.bmrCalc.fallbackNotice && <p className="mt-2 text-xs text-brine-t">{tr(locale, plan.bmrCalc.fallbackNotice, plan.bmrCalc.fallbackNoticeEn ?? '')}</p>}
             </fieldset>
           </div>
         )}

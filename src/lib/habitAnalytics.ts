@@ -1,4 +1,5 @@
 import { addDaysIso } from '@/lib/date';
+import { tr } from '@/lib/i18n';
 import type { HabitDefinition } from '@/types/health';
 
 export interface WeeklyAdherencePoint {
@@ -28,7 +29,6 @@ export interface HabitAdherenceSummary {
   rankings: HabitConsistencyRank[];
   strongestHabit: HabitConsistencyRank | null;
   weakestHabit: HabitConsistencyRank | null;
-  coachingTipZh: string;
 }
 
 /**
@@ -123,17 +123,6 @@ export function analyzeHabitAdherence(
   const strongestHabit = rankings[0] ?? null;
   const weakestHabit = rankings.length > 1 ? rankings[rankings.length - 1] : null;
 
-  let coachingTipZh = '打几天卡，这里会告诉你哪个习惯最稳，哪个该减量。';
-  if (activeHabits.length > 0 && avg8WeekPct > 0) {
-    if (weakestHabit && weakestHabit.adherencePct < 60 && strongestHabit) {
-      coachingTipZh = `「${strongestHabit.name}」最稳，「${weakestHabit.name}」只做到 ${weakestHabit.adherencePct}%。试试把它排在「${strongestHabit.name}」后面顺手做，或者先把目标减半。`;
-    } else if (momentumDeltaPct >= 5) {
-      coachingTipZh = `近两周比之前高了 ${momentumDeltaPct} 个百分点，照这样就好。`;
-    } else {
-      coachingTipZh = `八周平均做到 ${avg8WeekPct}%，各项都比较均匀。加班聚餐的日子可以用休息券。`;
-    }
-  }
-
   return {
     weeklyTrend,
     avg8WeekPct,
@@ -141,6 +130,28 @@ export function analyzeHabitAdherence(
     rankings,
     strongestHabit,
     weakestHabit,
-    coachingTipZh,
   };
+}
+
+/** One line on what to do next, naming the habits the way the page does */
+export function habitTip(
+  a: HabitAdherenceSummary,
+  locale: 'zh' | 'en',
+  nameOf: (habit: HabitConsistencyRank) => string,
+): string {
+  const { avg8WeekPct, momentumDeltaPct, strongestHabit: top, weakestHabit: low } = a;
+  if (avg8WeekPct === 0) {
+    return tr(locale, '打几天卡，这里会告诉你哪个习惯最稳，哪个该减量。', 'Check in for a few days to see which habit holds and which needs to be smaller.');
+  }
+  if (top && low && low.adherencePct < 60) {
+    return tr(
+      locale,
+      `“${nameOf(top)}”最稳，“${nameOf(low)}”只做到 ${low.adherencePct}%。试试把它排在“${nameOf(top)}”后面顺手做，或者先把目标减半。`,
+      `"${nameOf(top)}" is the steadiest; "${nameOf(low)}" is at ${low.adherencePct}%. Try doing it right after "${nameOf(top)}", or halve the goal for now.`,
+    );
+  }
+  if (momentumDeltaPct >= 5) {
+    return tr(locale, `近两周比之前高了 ${momentumDeltaPct} 个百分点，照这样就好。`, `The last two weeks are up ${momentumDeltaPct} points. Keep it like this.`);
+  }
+  return tr(locale, `八周平均做到 ${avg8WeekPct}%，各项都比较均匀。加班聚餐的日子可以用休息券。`, `An eight-week average of ${avg8WeekPct}%, even across the board. Use a rest pass on hard days.`);
 }

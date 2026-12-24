@@ -13,6 +13,7 @@ import { calculateBmi, calculateDailyTargetPlan, type AdaptiveTdeeReport } from 
 import type { PlateauDiagnosis } from '@/lib/plateauEngine';
 import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
+import { inPhoneApp } from '@/lib/saveFile';
 import { useHealthStore } from '@/store/useHealthStore';
 
 /** One sheet of paper for a coach, a doctor or a drawer. Always light, whatever the app theme. */
@@ -107,7 +108,7 @@ export function Report({
   return createPortal(
     <div ref={ref} role="dialog" aria-modal="true" aria-label={tr(locale, '30 天报告', '30-day report')} tabIndex={-1} className="report-page fade-in fixed inset-0 z-50 overflow-y-auto bg-[#170b16]/85 outline-none">
       <div className="report-tools sticky top-0 z-10 mx-auto flex max-w-[820px] justify-end gap-2 px-4 py-3">
-        <Button onClick={() => window.print()}>{tr(locale, '打印或存成 PDF', 'Print or save as PDF')}</Button>
+        {!inPhoneApp() && <Button onClick={() => window.print()}>{tr(locale, '打印或存成 PDF', 'Print or save as PDF')}</Button>}
         <Button variant="ghost" className="bg-[#fff]/12 text-[#fff] hover:bg-[#fff]/20 hover:text-[#fff]" onClick={onClose}>{tr(locale, '关闭', 'Close')}</Button>
       </div>
       <article className="paper mx-auto mb-10 max-w-[820px] bg-panel px-6 py-8 text-ink sm:px-12 sm:py-11">

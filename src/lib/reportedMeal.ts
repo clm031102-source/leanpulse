@@ -1,16 +1,16 @@
 import type { AiScreenshotExtraction } from './aiScreenshotImport';
 import type { MealIntent } from './mealIntent';
-import { formatBeijingTime, toLocalIsoDate } from './date';
+import { formatTime, toLocalIsoDate } from './date';
 import { defaultEatenAt } from './dayClock';
 
 /** Anchor both local and AI entries to the send time, keeping v3 estimates for untimed backfills. */
 export function mealTime(intent: MealIntent, sentAt: number) {
   if (intent.kind !== 'log') return undefined;
-  if (intent.explicitTime) return formatBeijingTime(intent.at);
+  if (intent.explicitTime) return formatTime(intent.at);
   const sent = new Date(sentAt);
   if (intent.date !== toLocalIsoDate(sent)) return undefined;
   if (intent.mealType && defaultEatenAt(intent.mealType, intent.date, sent) === null) return undefined;
-  return formatBeijingTime(sentAt);
+  return formatTime(sentAt);
 }
 
 export function splitReportedMeal(actions: AiScreenshotExtraction, intent: MealIntent, sentAt: number) {

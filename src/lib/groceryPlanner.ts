@@ -1,3 +1,5 @@
+import { foodLabel } from '@/lib/foodNames';
+import { tr } from '@/lib/i18n';
 import type { FoodCategory, FoodItem, MealTemplate } from '@/types/health';
 
 export type GroceryAisle = 'meat' | 'veggie' | 'staple' | 'dairy' | 'other';
@@ -132,14 +134,16 @@ export function formatGroceryListText(
   groups: GroceryAisleGroup[],
   prepDays: number,
   checkedIds: string[],
+  locale: 'zh' | 'en' = 'zh',
 ): string {
   const checked = new Set(checkedIds);
-  const lines: string[] = [`轻律采购清单（${prepDays} 天）`];
+  const lines: string[] = [tr(locale, `轻律采购清单（${prepDays} 天）`, `LeanPulse shopping list (${prepDays} days)`)];
   for (const g of groups) {
-    lines.push(`\n${g.labelZh}`);
+    lines.push(`\n${tr(locale, AISLE_META[g.aisle].labelZh, AISLE_META[g.aisle].labelEn)}`);
     for (const item of g.items) {
       const mark = checked.has(item.id) ? '[x]' : '[ ]';
-      lines.push(`${mark} ${item.name}  ${item.displayAmount}`);
+      const name = foodLabel({ name: item.name, foodId: item.id }, locale);
+      lines.push(`${mark} ${name}  ${tr(locale, item.displayAmount, `${item.totalGrams} g`)}`);
     }
   }
   return lines.join('\n');

@@ -366,3 +366,12 @@ export function strengthReport(logs: ExerciseLogEntry[], weightLogs: WeightLogEn
     verdict: changePct === null ? 'early' : changePct >= 3 ? 'up' : changePct <= -5 ? 'down' : 'held',
   };
 }
+
+/** The last session and the trend, for the coach to read */
+export function trainingLine(logs: ExerciseLogEntry[], weightLogs: WeightLogEntry[], date: string): string | undefined {
+  const last = logs.filter((e) => e.lifts?.length && e.date <= date).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (!last || diffDaysIso(last.date, date) > 21) return undefined;
+  const { changePct } = strengthReport(logs, weightLogs, date);
+  const done = last.lifts!.slice(0, 6).map((l) => `${liftLabel(l, 'zh')} ${setsText(l.sets, 'kg', 'zh', byId.get(l.id)?.timed)}`).join('；');
+  return `最近一次 ${last.date}：${done}${changePct === null ? '' : `。近 8 周主要动作力量变化 ${changePct > 0 ? '+' : ''}${changePct}%`}`;
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { addDaysIso, beijingDateTimeMs, formatBeijingTime, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, clockName, dateTimeMs, formatMonthDay, formatTime, toLocalIsoDate } from '@/lib/date';
 import { checkFastWindow } from '@/lib/mealFasting';
 import { useWallClock } from '@/lib/useNow';
 import { deriveOvernightFasts } from '@/lib/dayClock';
@@ -28,11 +28,11 @@ export function FastingPanel() {
   const now = useWallClock();
   const today = toLocalIsoDate(now);
   const endDay = date ?? selected;
-  const endTime = time ?? formatBeijingTime(now.getTime());
-  const end = beijingDateTimeMs(endDay, endTime);
+  const endTime = time ?? formatTime(now.getTime());
+  const end = dateTimeMs(endDay, endTime);
   const issue = checkFastWindow(sessions, Number(hours), end, now.getTime());
   const start = end - Number(hours) * 3_600_000;
-  const startLabel = issue ? '' : `${formatMonthDay(toLocalIsoDate(new Date(start)))} ${formatBeijingTime(start)}`;
+  const startLabel = issue ? '' : `${formatMonthDay(toLocalIsoDate(new Date(start)))} ${formatTime(start)}`;
   const warning = issue && {
     duration: tr(locale, '时长请填 4 到 48 小时', 'Enter 4 to 48 hours'),
     time: tr(locale, '结束时间不能留空或晚于现在', 'Choose an end time up to now'),
@@ -114,11 +114,11 @@ export function FastingPanel() {
           }}
         >
           <fieldset className="min-w-0">
-            <legend className="mb-1.5 text-xs font-semibold text-ink-2">{tr(locale, '结束于（北京时间）', 'Ended at (UTC+8)')}</legend>
+            <legend className="mb-1.5 text-xs font-semibold text-ink-2">{tr(locale, '结束于', 'Ended at')}{clockName(locale) && tr(locale, `（${clockName(locale)}）`, ` (${clockName(locale)})`)}</legend>
             <div className="grid grid-cols-[1.25fr_1fr] gap-2">
               <input type="date" required max={today} value={endDay} onChange={(e) => setDate(e.target.value)}
                 aria-label={tr(locale, '断食结束日期', 'Fast end date')} className="lp-field h-10 w-full min-w-0 rounded-xl px-1.5 text-base" />
-              <input type="time" required max={endDay === today ? formatBeijingTime(now.getTime()) : undefined}
+              <input type="time" required max={endDay === today ? formatTime(now.getTime()) : undefined}
                 value={endTime} onChange={(e) => setTime(e.target.value)}
                 aria-label={tr(locale, '断食结束时间', 'Fast end time')} className="lp-field h-10 w-full min-w-0 rounded-xl px-1.5 text-base" />
             </div>
@@ -145,7 +145,7 @@ export function FastingPanel() {
             {timed.slice(0, 6).map((t) => (
               <li key={t.id} className="flex items-center justify-between py-2 text-sm">
                 <span className="text-ink-2">
-                  {t.date.slice(5)} {formatBeijingTime(t.end)}
+                  {t.date.slice(5)} {formatTime(t.end)}
                   {t.endedByFood && <small className="block">{tr(locale, '进食结束', 'Ended by meal')}</small>}
                 </span>
                 <span className="font-semibold text-ink">{tr(locale, `${t.hours} 小时`, `${t.hours} h`)}</span>

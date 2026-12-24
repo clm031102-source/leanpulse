@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
+import { MOOD_LABEL } from '@/lib/labels';
 import { useLocale } from '@/lib/useLocale';
 import { weightTypeStyle } from '@/lib/weightType';
 import { NumberField } from '@/components/ui/NumberField';
@@ -104,12 +105,7 @@ export function QuickWeighModal() {
           label={tr(locale, '今天感觉', 'How you feel')}
           value={mood}
           onChange={setMood}
-          options={[
-            { id: 'calm', label: tr(locale, '一般', 'Fine') },
-            { id: 'great', label: tr(locale, '轻松', 'Great') },
-            { id: 'tired', label: tr(locale, '没睡够', 'Tired') },
-            { id: 'bloated', label: tr(locale, '有点肿', 'Bloated') },
-          ]}
+          options={(['calm', 'great', 'tired', 'bloated'] as const).map((m) => ({ id: m, label: MOOD_LABEL[m][locale] }))}
         />
       </div>
       <div className="mt-5 grid grid-cols-5 gap-3">

@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import { Check } from 'lucide-react';
 import { isAutoHabit } from '@/lib/autoHabits';
 import { tr } from '@/lib/i18n';
-import { habitLabel } from '@/lib/labels';
+import { habitLabel, habitNote } from '@/lib/labels';
 import { getFastingStage, getProtocolHours } from '@/lib/nutrition';
 import { useCheckIns } from '@/lib/useCheckIns';
 import type { DayData } from '@/lib/useDayData';
@@ -230,7 +230,7 @@ export function HabitChecks({ date }: { date: string }) {
               key={h.id}
               type="button"
               aria-pressed={on}
-              title={h.description}
+              title={habitNote(h, locale)}
               onClick={() =>
                 itself
                   ? showToast(tr(locale, '这个是按记录自动打的勾，改记录它会跟着变', 'Ticked from your log. Change the log and it follows'))

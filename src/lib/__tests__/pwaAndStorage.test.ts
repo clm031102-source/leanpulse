@@ -28,10 +28,22 @@ describe('pwaAndStorage helpers', () => {
     expect(foodCsv.endsWith(',13:25')).toBe(true);
     expect(foodCsv).toContain('"鸡胸肉, ""少油版"""');
 
+    expect(foodCsv).toContain('2026-12-01,午餐,');
+
     const series = computeWeightTrendSeries(demo.weightLogs.slice(0, 5));
     const weightCsv = buildWeightCsv(series);
     expect(weightCsv.startsWith('\uFEFF日期,称重kg')).toBe(true);
     expect(weightCsv.split('\n').length).toBe(series.length + 1);
+  });
+
+  it('writes the tables in English for English readers', () => {
+    const demo = createDemoHealthState('2026-12-01');
+    const food = buildFoodCsv(demo.foodLogs.slice(0, 20), 'en');
+    expect(food).toMatch(/^\uFEFFDate,Meal,Food,Grams,/);
+    expect(food).not.toMatch(/[一-鿿]/);
+    const weight = buildWeightCsv(computeWeightTrendSeries(demo.weightLogs.slice(0, 5)), 'en');
+    expect(weight).toMatch(/^\uFEFFDate,Scale kg,Trend kg,/);
+    expect(weight).not.toMatch(/[一-鿿]/);
   });
 
   it('computes storage record breakdown cleanly', () => {

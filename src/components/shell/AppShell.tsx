@@ -25,7 +25,7 @@ import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
-import { downloadText } from '@/lib/download';
+import { useSaveFile } from '@/lib/useSaveFile';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
@@ -112,6 +112,7 @@ function useSyncLabel() {
 
 export function AppShell({ children, today }: { children: React.ReactNode; today: string }) {
   const activeTab = useHealthStore((s) => s.activeTab);
+  const save = useSaveFile();
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const theme = useHealthStore((s) => s.preferences.theme);
   const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
@@ -308,7 +309,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                   'This device is out of space. What you just logged is not saved and will be lost on closing. Export a backup, then free some space.',
                 )}
               </p>
-              <Button size="sm" onClick={() => downloadText(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json')}>
+              <Button size="sm" onClick={() => void save(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json', tr(locale, '备份已保存', 'Backup saved'))}>
                 {tr(locale, '导出备份', 'Export backup')}
               </Button>
             </div>

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { dateAtMinutes, isSameLocalDate, minutesOfDay } from '@/lib/clock';
 import {
   addDaysIso,
-  beijingDateTimeMs,
+  dateTimeMs,
   diffDaysIso,
-  formatBeijingTime,
+  formatTime,
   getWeekDates,
   getWeekdayKey,
   toLocalIsoDate,
@@ -15,17 +15,17 @@ describe('Beijing date and clock', () => {
     const before = new Date('2026-12-31T15:59:59.999Z');
     const midnight = new Date(before.getTime() + 1);
     expect(toLocalIsoDate(before)).toBe('2026-12-31');
-    expect(formatBeijingTime(before.getTime())).toBe('23:59');
+    expect(formatTime(before.getTime())).toBe('23:59');
     expect(toLocalIsoDate(midnight)).toBe('2027-01-01');
-    expect(formatBeijingTime(midnight.getTime())).toBe('00:00');
-    expect(beijingDateTimeMs('2027-01-01', '00:00')).toBe(midnight.getTime());
+    expect(formatTime(midnight.getTime())).toBe('00:00');
+    expect(dateTimeMs('2027-01-01', '00:00')).toBe(midnight.getTime());
   });
 
   it('round-trips a leap day without mutating the underlying timestamp', () => {
-    const ms = beijingDateTimeMs('2028-02-29', '07:09');
+    const ms = dateTimeMs('2028-02-29', '07:09');
     expect(new Date(ms).toISOString()).toBe('2028-02-28T23:09:00.000Z');
     expect(toLocalIsoDate(new Date(ms))).toBe('2028-02-29');
-    expect(formatBeijingTime(ms)).toBe('07:09');
+    expect(formatTime(ms)).toBe('07:09');
   });
 
   it('maps dial minutes and stored times to the same Beijing day', () => {
@@ -43,7 +43,7 @@ describe('Beijing date and clock', () => {
       ['2026-02-29', '12:00'], ['2026-04-31', '10:00'], ['2026-12-02', '24:00'],
       ['2026-12-02', '9:00'], ['2026-12-02', '10:60'], ['2026-12-02', ''], ['', '12:00'],
     ]) {
-      expect(beijingDateTimeMs(day, time)).toBeNaN();
+      expect(dateTimeMs(day, time)).toBeNaN();
     }
   });
 

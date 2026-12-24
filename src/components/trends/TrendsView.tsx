@@ -3,6 +3,7 @@ import { toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { computeAdaptiveTdee } from '@/lib/nutrition';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
+import { inPhoneApp } from '@/lib/saveFile';
 import { useWeightSeries, weightAsOf } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Segmented } from '@/components/ui/Primitives';
@@ -56,7 +57,7 @@ export function TrendsView() {
           />
         </div>
         <Button size="sm" variant="ghost" className="max-sm:-ml-3.5 sm:-mr-3.5" onClick={() => setReportOpen(true)}>
-          {tr(locale, '30 天报告，可打印', '30-day report')}
+          {inPhoneApp() ? tr(locale, '30 天报告', '30-day report') : tr(locale, '30 天报告，可打印', '30-day report')}
         </Button>
       </div>
 

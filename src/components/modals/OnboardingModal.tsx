@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { NumberField } from '@/components/ui/NumberField';
+import { ClockChoice } from '@/components/ui/ClockChoice';
 import { useHealthStore } from '@/store/useHealthStore';
 import { ACTIVITY_MULTIPLIERS, calculateDailyTargetPlan } from '@/lib/nutrition';
-import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, deviceIsOnBeijingTime, toLocalIsoDate } from '@/lib/date';
 import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
@@ -36,6 +37,8 @@ export function OnboardingModal() {
   const [goalKg, setGoalKg] = useState<number | null>(null);
   const [activity, setActivity] = useState<ActivityLevel>('light');
   const [pickedRate, setRate] = useState(-0.5);
+  // Outside China, English readers most likely want their own midnight
+  const [clock, setClock] = useState<UserProfile['clock']>(() => base.clock ?? (locale === 'en' && !deviceIsOnBeijingTime() ? 'device' : undefined));
 
   const today = toLocalIsoDate();
   const u = weightUnitLabel(unit);
@@ -62,6 +65,7 @@ export function OnboardingModal() {
     goalMode: rate < 0 ? 'lose' : 'maintain',
     calibratedTdee: null,
     calorieCyclingEnabled: false,
+    clock,
   };
   const plan = ready ? calculateDailyTargetPlan(profile, profile.startWeightKg, today, 0) : null;
   const weeks = rate < 0 && nowKg && goalKg && nowKg > goalKg ? Math.ceil((nowKg - goalKg) / -rate) : null;
@@ -78,17 +82,17 @@ export function OnboardingModal() {
               {tr(locale, '怎么称呼你', 'Your name')}
               <input value={name} onChange={(e) => setName(e.target.value)} className="lp-field mt-1 h-11 w-full rounded-xl px-3 text-base" />
             </label>
-            <NumberField label={tr(locale, '年龄', 'Age')} min={12} max={100} optional value={age} onCommit={setAge} />
-            <NumberField label={tr(locale, '身高', 'Height')} suffix="cm" min={120} max={230} optional value={height} onCommit={setHeight} />
+            <NumberField live label={tr(locale, '年龄', 'Age')} min={12} max={100} optional value={age} onCommit={setAge} />
+            <NumberField live label={tr(locale, '身高', 'Height')} suffix="cm" min={120} max={230} optional value={height} onCommit={setHeight} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Segmented label={tr(locale, '性别，用来算基础代谢', 'Sex, used for resting burn')} value={gender} onChange={setGender} options={[{ id: 'female', label: tr(locale, '女', 'Female') }, { id: 'male', label: tr(locale, '男', 'Male') }]} />
             <Segmented label={tr(locale, '体重单位', 'Weight unit')} value={unit} onChange={setUnit} options={[{ id: 'kg', label: tr(locale, '公斤', 'kg') }, { id: 'jin', label: tr(locale, '斤', 'jin') }, { id: 'lbs', label: tr(locale, '磅', 'lbs') }]} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <NumberField label={tr(locale, '现在多重', 'Weight now')} suffix={u} step={0.1} min={toDisplayWeight(30, unit)} max={toDisplayWeight(300, unit)} optional value={show(nowKg)} onCommit={(v) => setNowKg(v === null ? null : Number(fromDisplayWeight(v, unit).toFixed(2)))} />
+            <NumberField live label={tr(locale, '现在多重', 'Weight now')} suffix={u} step={0.1} min={toDisplayWeight(30, unit)} max={toDisplayWeight(300, unit)} optional value={show(nowKg)} onCommit={(v) => setNowKg(v === null ? null : Number(fromDisplayWeight(v, unit).toFixed(2)))} />
             {rate !== 0 && (
-              <NumberField label={tr(locale, '想到多少', 'Goal weight')} suffix={u} step={0.5} min={toDisplayWeight(35, unit)} max={toDisplayWeight(300, unit)} optional value={show(goalKg)} onCommit={(v) => setGoalKg(v === null ? null : Number(fromDisplayWeight(v, unit).toFixed(2)))} />
+              <NumberField live label={tr(locale, '想到多少', 'Goal weight')} suffix={u} step={0.5} min={toDisplayWeight(35, unit)} max={toDisplayWeight(300, unit)} optional value={show(goalKg)} onCommit={(v) => setGoalKg(v === null ? null : Number(fromDisplayWeight(v, unit).toFixed(2)))} />
             )}
           </div>
           {goalTooLow && lowestHealthy !== null && (
@@ -106,7 +110,7 @@ export function OnboardingModal() {
               {(Object.keys(ACTIVITY_MULTIPLIERS) as ActivityLevel[]).slice(0, 4).map((k) => (
                 <button key={k} type="button" aria-pressed={activity === k} onClick={() => setActivity(k)} className={cn(pick, activity === k ? 'bg-ink text-canvas' : 'bg-ink/6 text-ink hover:bg-ink/10')}>
                   <span className="shrink-0 font-medium">{tr(locale, ACTIVITY_MULTIPLIERS[k].labelZh, ACTIVITY_MULTIPLIERS[k].labelEn)}</span>
-                  <span className="text-right text-xs opacity-75">{locale === 'zh' && ACTIVITY_MULTIPLIERS[k].descZh}</span>
+                  <span className="text-right text-xs opacity-75">{tr(locale, ACTIVITY_MULTIPLIERS[k].descZh, ACTIVITY_MULTIPLIERS[k].descEn)}</span>
                 </button>
               ))}
             </div>
@@ -132,6 +136,8 @@ export function OnboardingModal() {
               </div>
             </fieldset>
           )}
+
+          <ClockChoice value={clock} onChange={setClock} />
         </div>
 
         <aside className="flex flex-col items-center text-center md:sticky md:top-0 md:self-start">

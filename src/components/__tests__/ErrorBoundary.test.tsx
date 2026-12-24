@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ErrorBoundary } from '@/components/shell/ErrorBoundary';
+import { useHealthStore } from '@/store/useHealthStore';
 
 function BoomComponent() {
   throw new Error('Simulated chart crash');
@@ -8,6 +9,58 @@ function BoomComponent() {
 }
 
 describe('ErrorBoundary crash-proof data protection', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    useHealthStore.getState().setLocale('zh');
+    useHealthStore.getState().resetToFreshProfile();
+  });
+
+  const crash = () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ErrorBoundary><BoomComponent /></ErrorBoundary>);
+  };
+  /** Presses the save button and returns the text of the file it made */
+  const saved = async (button: string) => {
+    let blob: Blob | null = null;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { blob = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: button })); });
+    return new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob!);
+    });
+  };
+
+  it('saves a file that can be restored, with the entry logged a moment ago', async () => {
+    const { resetToFreshProfile, addWater } = useHealthStore.getState();
+    resetToFreshProfile({ name: '小满' });
+    addWater('2026-12-20', 321);
+    crash();
+    const file = await saved('把记录存出来');
+    resetToFreshProfile({ name: '别人' });
+    expect(useHealthStore.getState().importJsonBackup(file)).toEqual({ ok: true });
+    expect(useHealthStore.getState().profile.name).toBe('小满');
+    expect(useHealthStore.getState().waterLogs.map((w) => w.amountMl)).toContain(321);
+  });
+
+  it('restores a file that the 3.0 error page saved', () => {
+    const { resetToFreshProfile, getHealthDataSnapshot } = useHealthStore.getState();
+    resetToFreshProfile({ name: '小满' });
+    const old = JSON.stringify({ state: getHealthDataSnapshot(), version: 2 });
+    resetToFreshProfile({ name: '别人' });
+    expect(useHealthStore.getState().importJsonBackup(old)).toEqual({ ok: true });
+    expect(useHealthStore.getState().profile.name).toBe('小满');
+  });
+
+  it('speaks English to English readers', () => {
+    useHealthStore.getState().setLocale('en');
+    crash();
+    expect(document.body.textContent).not.toMatch(/[一-鿿]/);
+  });
+
   it('catches runtime errors and offers emergency backup export & recovery', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(

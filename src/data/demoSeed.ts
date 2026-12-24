@@ -248,7 +248,6 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         durationMin: 30,
         met: 4.3,
         caloriesBurned: 170,
-        notes: '午休户外快走 30 分钟',
         timestamp: at(13 * 60 + 25),
       });
     }

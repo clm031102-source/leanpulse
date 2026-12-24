@@ -102,7 +102,7 @@ export function WhatIf({
             format={(v) => `${v.toFixed(1)} ${u}`}
             axisFormat={(v) => v.toFixed(Number.isInteger(v) ? 0 : 1)}
           />
-          {sim.safetyNoteZh && locale === 'zh' && <p className="mt-3 text-sm text-ink-2">{sim.safetyNoteZh}</p>}
+          {sim.safetyNoteZh && <p className="mt-3 text-sm text-ink-2">{tr(locale, sim.safetyNoteZh, sim.safetyNoteEn ?? '')}</p>}
         </div>
       </div>
       <p className="mt-5 border-t border-line pt-3 text-xs text-ink-3">

@@ -16,7 +16,7 @@ export const NAV_COPY: Record<
   { zh: string; zhShort: string; en: string; enShort: string }
 > = {
   dashboard: { zh: '今天', zhShort: '今天', en: 'Today', enShort: 'Today' },
-  diary: { zh: '饮食和运动', zhShort: '饮食', en: 'Food & movement', enShort: 'Diary' },
+  diary: { zh: '饮食和运动', zhShort: '饮食', en: 'Food & exercise', enShort: 'Diary' },
   ai: { zh: 'AI 助手', zhShort: 'AI', en: 'AI coach', enShort: 'AI' },
   trends: { zh: '趋势', zhShort: '趋势', en: 'Trends', enShort: 'Trends' },
   habits: { zh: '坚持', zhShort: '坚持', en: 'Consistency', enShort: 'Habits' },

@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
  * clearing "29" to type "31" jumped to a default halfway through.
  */
 export function NumberField({
-  label, value, onCommit, min, max, step = 1, suffix, placeholder, optional = false, className,
+  label, value, onCommit, min, max, step = 1, suffix, placeholder, optional = false, live = false, className,
 }: {
   label: string;
   value: number | null;
@@ -17,6 +17,8 @@ export function NumberField({
   suffix?: string;
   placeholder?: string;
   optional?: boolean;
+  /** Reports each number that is already in range, so a button waiting for it is ready at once */
+  live?: boolean;
   className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -29,6 +31,14 @@ export function NumberField({
     } else if (Number.isFinite(n)) onCommit(Math.min(max, Math.max(min, n)));
     setDraft(null);
   };
+  const type = (text: string) => {
+    setDraft(text);
+    if (!live) return;
+    const n = Number(text);
+    if (text.trim() === '') {
+      if (optional) onCommit(null);
+    } else if (n >= min && n <= max) onCommit(n);
+  };
   return (
     <label className={cn('block text-xs text-ink-2', className)}>
       {label}
@@ -39,7 +49,7 @@ export function NumberField({
           step={step}
           value={draft ?? shown}
           placeholder={placeholder}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => type(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           className="no-spinner h-full w-full min-w-0 bg-transparent pl-3 text-base text-ink outline-none"

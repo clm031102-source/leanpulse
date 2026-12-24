@@ -25,7 +25,7 @@ export function GroceryPlannerModal({ open, onClose }: { open: boolean; onClose:
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(formatGroceryListText(groups, days, bought));
+      await navigator.clipboard.writeText(formatGroceryListText(groups, days, bought, locale));
       showToast(tr(locale, '清单已复制', 'List copied'));
     } catch {
       showToast(tr(locale, '这里不让自动复制，长按清单可以选中', 'Copying is blocked here. Select the list by hand'));

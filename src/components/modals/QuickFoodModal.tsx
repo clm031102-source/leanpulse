@@ -239,7 +239,7 @@ function JustCalories({ meal, date, onDone }: { meal: MealType; date: string; on
           {tr(locale, '吃的什么，可不填', 'What, optional')}
           <input value={name} onChange={(e) => setName(e.target.value)} className="lp-field mt-1 h-11 w-full rounded-xl px-3 text-base" />
         </label>
-        <NumberField label={tr(locale, '热量', 'Calories')} suffix="kcal" min={1} max={6000} optional value={kcal} onCommit={setKcal} />
+        <NumberField live label={tr(locale, '热量', 'Calories')} suffix="kcal" min={1} max={6000} optional value={kcal} onCommit={setKcal} />
         <NumberField label={tr(locale, '蛋白质，可不填', 'Protein, optional')} suffix="g" min={0} max={300} optional value={protein} onCommit={setProtein} />
       </div>
       <div className="flex justify-end">

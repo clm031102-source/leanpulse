@@ -68,6 +68,8 @@ export interface UserProfile {
   customFastingHours: number;
   onboardingCompleted: boolean;
   startDate: string;
+  /** Whose midnight ends the day: Beijing's unless this says to follow the device */
+  clock?: 'device';
 }
 
 export interface FoodItem {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toHhMm } from '@/lib/clock';
 import type { DayDialModel, DialMeal } from '@/lib/dayClock';
+import { exerciseLabel } from '@/lib/labels';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 import type { MealType } from '@/types/health';
 import { tr, type AppLocale } from '@/lib/i18n';
@@ -206,7 +207,7 @@ export function DayDial({
           strokeWidth={7}
           strokeLinecap="round"
         >
-          <title>{`${toHhMm(e.startMinutes)} ${e.name} ${e.durationMin} min`}</title>
+          <title>{`${toHhMm(e.startMinutes)} ${exerciseLabel(e.name, locale)} ${tr(locale, `${e.durationMin} 分钟`, `${e.durationMin} min`)}`}</title>
         </path>
       ))}
       {model.water.map((w) => {

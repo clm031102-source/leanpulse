@@ -1,5 +1,5 @@
 import type { FastingSession } from '@/types/health';
-import { addDaysIso, beijingDateTimeMs, formatBeijingTime, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, dateTimeMs, formatTime, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 
 export interface CompletedFastRecord {
   id: string;
@@ -21,7 +21,7 @@ export interface FastingHistorySummary {
 }
 
 function formatEndDateLabel(ms: number): string {
-  return `${formatMonthDay(toLocalIsoDate(new Date(ms)))} ${formatBeijingTime(ms)}`;
+  return `${formatMonthDay(toLocalIsoDate(new Date(ms)))} ${formatTime(ms)}`;
 }
 
 function formatDuration(ms: number): string {
@@ -53,7 +53,7 @@ export function analyzeFastingHistory(
     };
   }
 
-  const cutoff14d = beijingDateTimeMs(addDaysIso(toLocalIsoDate(new Date(nowMs)), -13), '00:00');
+  const cutoff14d = dateTimeMs(addDaysIso(toLocalIsoDate(new Date(nowMs)), -13), '00:00');
   let sumHours = 0;
   let longest = 0;
   let hitCount = 0;

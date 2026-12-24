@@ -1,3 +1,4 @@
+import { say } from '@/lib/say';
 import type { ExerciseCategory, MealType, WeightLogEntry } from '@/types/health';
 
 export interface AiVisionConfig {
@@ -12,6 +13,7 @@ export interface AiVisionConfig {
 export interface AiProviderPreset {
   id: AiVisionConfig['providerId'];
   nameZh: string;
+  nameEn: string;
   badge: string;
   baseUrl: string;
   model: string;
@@ -24,6 +26,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   {
     id: 'deepseek',
     nameZh: 'DeepSeek 官方',
+    nameEn: 'DeepSeek',
     badge: '默认推荐 · 支持直连',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-flash',
@@ -34,16 +37,18 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   {
     id: 'zhipu',
     nameZh: '智谱清言 GLM-4V',
+    nameEn: 'Zhipu GLM-4V',
     badge: '提供免费识图额度',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     model: 'glm-4v-flash',
-    keyPlaceholder: '智谱 API Key',
+    keyPlaceholder: 'API Key',
     docUrl: 'https://open.bigmodel.cn/',
     noteZh: '国内访问极快，glm-4v-flash 识图识别中文外卖截图与营养表准确率高。',
   },
   {
     id: 'siliconflow',
     nameZh: '硅基流动 SiliconFlow',
+    nameEn: 'SiliconFlow',
     badge: '多模型聚合',
     baseUrl: 'https://api.siliconflow.cn/v1',
     model: 'Qwen/Qwen2.5-VL-72B-Instruct',
@@ -54,6 +59,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   {
     id: 'dashscope',
     nameZh: '阿里云百炼 Qwen-VL',
+    nameEn: 'Alibaba Qwen-VL',
     badge: '中文图文极强',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     model: 'qwen-vl-max',
@@ -64,6 +70,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   {
     id: 'custom',
     nameZh: '自定义 OpenAI 兼容接口',
+    nameEn: 'Any OpenAI-compatible',
     badge: 'BYOK / 自建中转',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-flash',
@@ -262,7 +269,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
   try {
     obj = JSON.parse(jsonSlice) as Record<string, unknown>;
   } catch {
-    throw new Error('AI 返回内容未能解析为标准 JSON，请重试或换一张更清晰的截图。');
+    throw new Error(say('AI 返回的内容读不出来，请重试，或换一张更清楚的图。', 'The reply could not be read. Try again, or use a clearer photo.'));
   }
 
   const rawFoods = Array.isArray(obj.foods) ? obj.foods : [];
@@ -315,7 +322,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
         weightKg: Number(wKg.toFixed(1)),
         bodyFatPct: bf >= 4 && bf <= 60 ? Number(bf.toFixed(1)) : undefined,
         mood: 'calm',
-        note: w.note ? String(w.note) : 'AI 截图自动识别',
+        note: w.note ? String(w.note) : say('AI 截图自动识别', 'Read from a photo'),
       };
     }
   }
@@ -387,7 +394,7 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
 
   return {
     detectedScene: validScenes.has(sceneRaw) ? sceneRaw : 'mixed',
-    summaryZh: String(obj.summaryZh ?? '识别完成。').trim(),
+    summaryZh: String(obj.summaryZh ?? say('识别完成。', 'Done.')).trim(),
     needsFoodReview: obj.needsFoodReview === true || foods.length !== rawFoods.length || rawFoods.some((item) => {
       const grams = num(item?.grams);
       const calories = num(item?.calories);
@@ -411,10 +418,10 @@ export function parseAiExtractionJson(rawContent: string, defaultMeal: MealType 
 export async function compressImageToDataUrl(file: Blob, maxSide = 1280, quality = 0.82): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onerror = () => reject(new Error(say('读取图片失败', 'The image could not be read')));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('图片格式暂不支持，请使用 PNG / JPG / WebP'));
+      img.onerror = () => reject(new Error(say('图片格式暂不支持，请使用 PNG / JPG / WebP', 'Use a PNG, JPG or WebP image')));
       img.onload = () => {
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * scale));
