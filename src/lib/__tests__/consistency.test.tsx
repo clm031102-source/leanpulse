@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppShell } from '@/components/shell/AppShell';
 import { TodayView } from '@/components/today/TodayView';
 import { TrendsView } from '@/components/trends/TrendsView';
 import { createDemoHealthState } from '@/data/demoSeed';
@@ -54,6 +55,37 @@ describe('one app, one story', () => {
     expect(ticks).not.toContain('h-log-meals');
     render(<TodayView />);
     expect(text()).toContain('2 / 6');
+  });
+
+  it('the sample is as long as the streak beside it', () => {
+    render(<AppShell today={TODAY}><p /></AppShell>);
+    const streak = Number(text().match(/连续 (\d+) 天/)![1]);
+    const [, length, unit] = text().match(/这是一份 (\d+) (天|周)的示范记录/)!;
+    expect(unit === '周' ? Math.floor(streak / 7) : streak).toBe(Number(length));
+  });
+
+  it('a sample that was changed and stayed behind says which day it is from', () => {
+    const later = '2026-12-27';
+    act(() => useHealthStore.setState({ updatedAt: 1 }));
+    render(<AppShell today={TODAY}><p /></AppShell>);
+    expect(text()).toContain('停在傍晚');
+    act(() => { vi.setSystemTime(new Date(`${later}T09:20:00Z`)); });
+    cleanup();
+    render(<AppShell today={later}><p /></AppShell>);
+    expect(text()).not.toContain('停在傍晚');
+    expect(text()).toContain('停在 12月24日');
+  });
+
+  it('a broken streak is not called the first day by someone who has records', () => {
+    render(<AppShell today="2026-12-27"><p /></AppShell>);
+    expect(text()).not.toMatch(/第一天|连续 0 天/);
+    expect(text()).toContain('从今天接着记');
+    act(() => screen.getByRole('button', { name: '我的' }).click());
+    expect(text()).not.toMatch(/第一天|连续 0 天/);
+    cleanup();
+    act(() => s().resetToFreshProfile());
+    render(<AppShell today={TODAY}><p /></AppShell>);
+    expect(text()).toContain('今天是第一天');
   });
 
   it('a week that is over does not call it what is left', () => {

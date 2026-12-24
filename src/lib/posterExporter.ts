@@ -1,4 +1,5 @@
 import { withinTarget, type DayMark } from '@/lib/dayMarks';
+import type { UserProfile } from '@/types/health';
 import { polar } from '@/components/today/dialGeometry';
 
 export type PosterTheme = 'aubergine' | 'scallion' | 'yolk';
@@ -7,10 +8,9 @@ export interface PosterData {
   today: string;
   days: DayMark[];
   streak: number;
-  /** Already in the user's unit; positive means lighter */
-  lost: number;
+  /** How far they have come, in their own unit. Null when it did not go the way they want */
+  move: { heavier: boolean; amount: number; progress: number } | null;
   unit: string;
-  progress: number;
   avgKcal: number;
   avgProtein: number;
   workouts: number;
@@ -21,6 +21,34 @@ export interface PosterOptions {
   locale: 'zh' | 'en';
   theme: PosterTheme;
   showWeight: boolean;
+}
+
+/** The change in weight since the start, as long as it goes the way they want */
+export function posterMove(
+  profile: Pick<UserProfile, 'startWeightKg' | 'targetWeightKg'>,
+  nowKg: number,
+): { heavier: boolean; kg: number; progress: number } | null {
+  const wanted = profile.targetWeightKg - profile.startWeightKg;
+  const change = nowKg - profile.startWeightKg;
+  if (wanted * change <= 0) return null;
+  return { heavier: wanted > 0, kg: Math.abs(change), progress: change / wanted };
+}
+
+/** What stands along the foot. A poster is no place for a zero */
+export function posterFacts(
+  data: Pick<PosterData, 'streak' | 'avgKcal' | 'avgProtein' | 'workouts' | 'weightNow' | 'unit'>,
+  showWeight: boolean,
+  say: (zh: string, en: string) => string,
+): [value: string, label: string][] {
+  const facts: [number, string, string][] = [
+    [data.streak, String(data.streak), say('天连续记录', 'days in a row')],
+    [data.avgKcal, data.avgKcal.toLocaleString('en-US'), say('千卡，平均每天', 'kcal a day')],
+    [data.avgProtein, String(data.avgProtein), say('克蛋白质，每天', 'g protein a day')],
+    showWeight
+      ? [1, data.weightNow, say(`${data.unit}，现在`, `${data.unit} now`)]
+      : [data.workouts, String(data.workouts), say('次运动，近 7 天', 'workouts this week')],
+  ];
+  return facts.filter(([amount]) => amount > 0).map(([, value, label]) => [value, label]);
 }
 
 const W = 1080;
@@ -88,7 +116,7 @@ export async function renderPoster(data: PosterData, options: PosterOptions): Pr
   if (document.fonts) {
     // Canvas does not wait for web fonts by itself
     await Promise.all([
-      document.fonts.load(`600 80px ${DISPLAY}`, '轻律天轻了每天一颗蛋黄'),
+      document.fonts.load(`600 80px ${DISPLAY}`, '轻律天轻了重了每天一颗蛋黄'),
       document.fonts.load(`900 80px ${SANS}`, '0123456789'),
       document.fonts.load(`400 80px ${SANS}`, '0123456789'),
     ]).catch(() => undefined);
@@ -111,16 +139,17 @@ export async function renderPoster(data: PosterData, options: PosterOptions): Pr
   ctx.fillText(say('天', 'days'), M + numW + 14, 292);
 
   // Second number, set as light as the progress made
-  if (data.lost >= 0.1) {
-    const wght = Math.round((900 - 680 * Math.min(1, Math.max(0.12, data.progress))) / 50) * 50;
+  if (data.move && data.move.amount >= 0.1) {
+    const far = Math.min(1, Math.max(0.12, data.move.progress));
+    const wght = Math.round((data.move.heavier ? 220 + 680 * far : 900 - 680 * far) / 50) * 50;
     ctx.textAlign = 'right';
     ctx.font = `400 46px ${DISPLAY}`;
     ctx.fillStyle = t.sub;
-    ctx.fillText(say('轻了', 'lighter by'), W - M, 160);
+    ctx.fillText(data.move.heavier ? say('重了', 'heavier by') : say('轻了', 'lighter by'), W - M, 160);
     ctx.fillStyle = t.ink;
     ctx.font = `${wght} 118px ${SANS}`;
     const unitGap = 74;
-    ctx.fillText(data.lost.toFixed(1), W - M - unitGap, 292);
+    ctx.fillText(data.move.amount.toFixed(1), W - M - unitGap, 292);
     ctx.font = `500 38px ${SANS}`;
     ctx.fillText(data.unit, W - M, 292);
     ctx.textAlign = 'left';
@@ -148,12 +177,7 @@ export async function renderPoster(data: PosterData, options: PosterOptions): Pr
 
   // Footer
   const fy = 1296;
-  const facts = [
-    [String(data.streak), say('天连续记录', 'days in a row')],
-    [data.avgKcal.toLocaleString('en-US'), say('千卡，平均每天', 'kcal a day')],
-    [`${data.avgProtein}`, say('克蛋白质，每天', 'g protein a day')],
-    options.showWeight ? [data.weightNow, say(`${data.unit}，现在`, `${data.unit} now`)] : [String(data.workouts), say('次运动，近 7 天', 'workouts this week')],
-  ];
+  const facts = posterFacts(data, options.showWeight, say);
   const step = (W - 2 * M) / 4;
   facts.forEach(([v, k], i) => {
     ctx.fillStyle = t.ink;

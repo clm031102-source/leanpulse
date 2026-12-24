@@ -205,6 +205,26 @@ describe('writing', () => {
     expect(names(a)).toEqual(['早饭']);
   });
 
+  it('tells a full device from a browser that keeps nothing', async () => {
+    const a = await start();
+    expect(a.vault.storageBlocked()).toBe(false);
+    fillDisk();
+    expect(a.vault.storageBlocked()).toBe(false);
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    const b = await start();
+    b.store.getState().resetToFreshProfile();
+    log(b, '早饭');
+    await b.vault.vaultSettled();
+    expect(b.store.getState().storageProblem).toBe(true);
+    expect(b.vault.storageBlocked()).toBe(true);
+    expect(names(b)).toEqual(['早饭']);
+  });
+
   it('recovers from the second copy when the first one is damaged', async () => {
     const a = await start();
     a.store.getState().resetToFreshProfile();
@@ -213,5 +233,59 @@ describe('writing', () => {
     await mirrorSnapshotToIndexedDb(localStorage.getItem(MAIN)!);
     localStorage.setItem(MAIN, '{"state":{"foodLo');
     expect(names(await start())).toEqual(['早饭']);
+  });
+});
+
+describe('someone who looked at the sample and comes back days later', () => {
+  const at = (day: string) => vi.setSystemTime(new Date(`${day}T09:20:00Z`));
+  const lastDay = (w: { store: typeof Store }) => w.store.getState().foodLogs.map((f) => f.date).sort().at(-1);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-24');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('finds it full, paused on the new day', async () => {
+    const a = await start();
+    a.store.getState().setActiveTab('trends');
+    a.close();
+    expect(localStorage.getItem(MAIN)).toContain('2026-12-24');
+    at('2026-12-27');
+    const b = await start();
+    expect(lastDay(b)).toBe('2026-12-27');
+    expect(b.store.getState().selectedDate).toBe('2026-12-27');
+  });
+
+  it('finds what they logged into it, untouched', async () => {
+    const a = await start();
+    log(a, '我自己记的面');
+    const before = names(a);
+    a.close();
+    at('2026-12-27');
+    const b = await start();
+    expect(names(b)).toEqual(before);
+    expect(lastDay(b)).toBe('2026-12-24');
+  });
+
+  it('gets a new one after asking for the sample again', async () => {
+    const a = await start();
+    a.store.getState().resetToFreshProfile();
+    a.store.getState().loadDemoData();
+    a.close();
+    at('2026-12-30');
+    expect(lastDay(await start())).toBe('2026-12-30');
+  });
+
+  it('sees it move on when the app stays open past midnight', async () => {
+    const a = await start();
+    at('2026-12-25');
+    a.store.getState().rollToToday('2026-12-24', '2026-12-25');
+    expect(lastDay(a)).toBe('2026-12-25');
+    expect(a.store.getState().selectedDate).toBe('2026-12-25');
+    log(a, '我自己记的面');
+    at('2026-12-26');
+    a.store.getState().rollToToday('2026-12-25', '2026-12-26');
+    expect(lastDay(a)).toBe('2026-12-25');
+    expect(a.store.getState().selectedDate).toBe('2026-12-26');
   });
 });

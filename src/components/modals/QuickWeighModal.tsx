@@ -3,7 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 import { MOOD_LABEL } from '@/lib/labels';
 import { useLocale } from '@/lib/useLocale';
-import { weightTypeStyle } from '@/lib/weightType';
+import { lightness, weightTypeStyle } from '@/lib/weightType';
 import { NumberField } from '@/components/ui/NumberField';
 import { useHealthStore } from '@/store/useHealthStore';
 import { computeWeightTrendSeries } from '@/lib/nutrition';
@@ -45,8 +45,6 @@ export function QuickWeighModal() {
   );
   // A slipped digit is far more likely than losing 4 kg since the last reading
   const jump = valid && last ? kg - last.scaleKg : 0;
-  const span = profile.startWeightKg - profile.targetWeightKg;
-  const progress = valid && Math.abs(span) > 0.1 ? (profile.startWeightKg - kg) / span : 0;
 
   const nudge = (d: number) => setText(Math.max(20, Math.min(660, (Number.isFinite(shown) ? shown : toDisplayWeight(startKg, unit)) + d)).toFixed(1));
 
@@ -81,7 +79,7 @@ export function QuickWeighModal() {
             }}
             aria-label={tr(locale, `体重，单位${weightUnitLabel(unit)}`, `Weight in ${weightUnitLabel(unit)}`)}
             className="lp-inline border-b-2 border-line-2 bg-transparent pb-1 text-center text-[60px] leading-none text-ink outline-none focus:border-yolk"
-            style={{ ...weightTypeStyle(progress), width: `${Math.max(3, text.length) * 0.58 + 0.25}em` }}
+            style={{ ...weightTypeStyle(valid ? lightness(profile, kg) : 0), width: `${Math.max(3, text.length) * 0.58 + 0.25}em` }}
           />
           <span className="text-sm text-ink-2">{weightUnitLabel(unit)}</span>
         </label>

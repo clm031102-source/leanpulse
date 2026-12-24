@@ -1,5 +1,5 @@
-import { formatMonthDay } from '@/lib/date';
-import type { MealType } from '@/types/health';
+import { addDaysIso, formatPastDay } from '@/lib/date';
+import type { FoodLogEntry, MealType } from '@/types/health';
 import type { AdaptiveTdeeReport, WeeklyCaloriePool } from '@/lib/nutrition';
 
 /**
@@ -9,9 +9,10 @@ import type { AdaptiveTdeeReport, WeeklyCaloriePool } from '@/lib/nutrition';
 export type NextStepAction =
   | { type: 'weigh' }
   | { type: 'log-meal'; mealType: MealType }
-  | { type: 'meal-ideas'; mealType: MealType }
+  | { type: 'meal-ideas'; mealType: MealType; missed?: MealType }
   | { type: 'water'; ml: number }
   | { type: 'calibrate' }
+  | { type: 'hold'; canGoOn: boolean }
   | { type: 'walk' }
   | { type: 'none' };
 
@@ -33,12 +34,18 @@ export interface NextStepInput {
   targetProtein: number;
   eatenProtein: number;
   loggedMeals: Set<MealType>;
+  /** See usualMeals. Without it nothing counts as missed */
+  usualMeals?: Set<MealType>;
   waterMl: number;
   waterTargetMl: number;
+  /** False for people who do not log water: zero then says nothing about what they drank */
+  tracksWater?: boolean;
   steps: number;
   stepTarget: number;
   weighedToday: boolean;
   daysSinceWeighIn: number | null;
+  /** Mornings weighed in the seven days before today */
+  weighInsLastWeek?: number;
   /** The last day before today with food in it */
   lastFoodDate?: string | null;
   daysSinceFood?: number | null;
@@ -46,6 +53,13 @@ export interface NextStepInput {
   fast: { hours: number; targetHours: number } | null;
   pool: WeeklyCaloriePool;
   checkIn: AdaptiveTdeeReport['weeklyCheckIn'];
+  /** What they are after, kg a week: below zero to lose, above to gain */
+  goalKgPerWeek: number;
+  /**
+   * Set while the plan takes them further than it should: past their goal, or, with `healthyFrom`,
+   * below the lightest weight that is healthy for their height.
+   */
+  arrived?: { fromKcal: number; holdKcal: number; canGoOn: boolean; healthyFrom?: string } | null;
 }
 
 const MEAL_SHARE: Record<'breakfast' | 'lunch' | 'dinner', number> = {
@@ -62,7 +76,9 @@ export function proteinAsFood(g: number): { zh: string; en: string } {
   if (g <= 17) return { zh: '一杯希腊酸奶', en: 'a cup of Greek yogurt' };
   if (g <= 28) return { zh: '一勺蛋白粉，或 10 只虾', en: 'a scoop of whey, or 10 shrimp' };
   if (g <= 45) return { zh: '一块 150 克的鸡胸肉', en: 'a 150 g chicken breast' };
-  return { zh: '一块鸡胸肉，再加一杯酸奶', en: 'a chicken breast plus a cup of yogurt' };
+  if (g <= 70) return { zh: '一块鸡胸肉，再加一杯酸奶', en: 'a chicken breast plus a cup of yogurt' };
+  if (g <= 105) return { zh: '两块 150 克的鸡胸肉', en: 'two 150 g chicken breasts' };
+  return { zh: '两块鸡胸肉，再加两杯酸奶', en: 'two chicken breasts plus two cups of yogurt' };
 }
 
 function fmtHours(h: number): { zh: string; en: string } {
@@ -75,11 +91,35 @@ function fmtHours(h: number): { zh: string; en: string } {
   };
 }
 
-/** How much of what is left belongs to this meal, given the meals still to come */
-export function kcalForMeal(remaining: number, meal: 'breakfast' | 'lunch' | 'dinner', logged: Set<MealType>): number {
-  const order = ['breakfast', 'lunch', 'dinner'] as const;
-  const open = order.slice(order.indexOf(meal)).filter((m) => m === meal || !logged.has(m));
-  const total = open.reduce((s, m) => s + MEAL_SHARE[m], 0);
+const MAIN_MEALS = ['breakfast', 'lunch', 'dinner'] as const;
+type MainMeal = (typeof MAIN_MEALS)[number];
+
+/** The meals they have on most days, going by the last two weeks. With under three days to go by, all of them */
+export function usualMeals(foodLogs: Pick<FoodLogEntry, 'date' | 'mealType'>[], todayIso: string): Set<MealType> {
+  const from = addDaysIso(todayIso, -14);
+  const days = new Map<string, Set<MealType>>();
+  for (const f of foodLogs) {
+    if (f.date < from || f.date >= todayIso) continue;
+    days.set(f.date, (days.get(f.date) ?? new Set<MealType>()).add(f.mealType));
+  }
+  const seen = [...days.values()];
+  return new Set(MAIN_MEALS.filter((m) => seen.length < 3 || seen.filter((d) => d.has(m)).length * 2 >= seen.length));
+}
+
+/** Usual meals before this one, or of the whole day, that are not in the log yet. One left out before a logged meal was skipped, not missed */
+export function missedMeals(meal: MainMeal | null, logged: Set<MealType>, usual: Set<MealType>): MainMeal[] {
+  const before = meal ? MAIN_MEALS.slice(0, MAIN_MEALS.indexOf(meal)) : [...MAIN_MEALS];
+  const since = before.reduce((at, m, i) => (logged.has(m) ? i + 1 : at), 0);
+  return before.slice(since).filter((m) => usual.has(m));
+}
+
+/**
+ * How much of what is left belongs to this meal, given the meals still to come. A missed meal was
+ * most likely eaten all the same, so its share is kept aside.
+ */
+export function kcalForMeal(remaining: number, meal: MainMeal, logged: Set<MealType>, missed: MainMeal[] = []): number {
+  const open = MAIN_MEALS.slice(MAIN_MEALS.indexOf(meal)).filter((m) => m === meal || !logged.has(m));
+  const total = [...missed, ...open].reduce((s, m) => s + MEAL_SHARE[m], 0);
   return Math.max(0, Math.round((remaining * MEAL_SHARE[meal]) / total / 10) * 10);
 }
 
@@ -93,7 +133,7 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
 
   const away = loggedMeals.size === 0 && input.lastFoodDate && (input.daysSinceFood ?? 0) >= 7;
   if (away) {
-    const day = formatMonthDay(input.lastFoodDate!);
+    const day = formatPastDay(input.lastFoodDate!, addDaysIso(input.lastFoodDate!, input.daysSinceFood ?? 0));
     out.push({
       id: 'back',
       titleZh: '回来就好，从今天接着记',
@@ -105,7 +145,38 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
     });
   }
 
-  if (!away && !input.weighedToday && h >= 4.5 && h < 11 && loggedMeals.size === 0 && (input.daysSinceWeighIn ?? 9) >= 1) {
+  if (input.arrived) {
+    const { fromKcal, holdKcal, canGoOn, healthyFrom } = input.arrived;
+    const more = holdKcal > fromKcal;
+    const [from, to] = [fromKcal.toLocaleString(), holdKcal.toLocaleString()];
+    const change = Math.abs(holdKcal - fromKcal) >= 60;
+    out.push(healthyFrom ? {
+      id: 'light',
+      titleZh: '体重已经够轻了，先别再减',
+      titleEn: 'You are light enough. Stop losing for now',
+      whyZh: `按你的身高，低于 ${healthyFrom} 就偏瘦了。${more && change ? `每天的量可以从 ${from} 加到 ${to} 千卡。` : ''}最近要是总觉得累、怕冷、头晕，去看看医生。`,
+      whyEn: `For your height, anything under ${healthyFrom} is underweight. ${more && change ? `You can go from ${from} to ${to} kcal a day. ` : ''}If you often feel tired, cold or dizzy, see a doctor.`,
+      action: { type: 'hold', canGoOn: false },
+      priority: 97,
+    } : {
+      id: 'arrived',
+      titleZh: '到目标了，接下来守住它',
+      titleEn: 'You made it. Now hold it',
+      whyZh: change
+        ? `每天的量可以从 ${from} ${more ? '加到' : '减到'} ${to} 千卡，体重大约会停在这附近。${more ? '头几天秤上多出来的多半是水分，不是胖回来。' : ''}`
+        : '照现在这样吃，体重大约会停在这附近。',
+      whyEn: change
+        ? `Go from ${from} to ${to} kcal a day and your weight should settle around here.${more ? ' A little extra on the scale in the first days is mostly water.' : ''}`
+        : 'Keep eating like this and your weight should settle around here.',
+      action: { type: 'hold', canGoOn },
+      priority: 93,
+    });
+  }
+
+  // Every morning for those who weigh daily, every other for the rest, and once a week for those who stopped
+  const since = input.daysSinceWeighIn;
+  const weighDue = since === null || (since > 14 ? since % 7 === 0 : since >= ((input.weighInsLastWeek ?? 7) >= 5 ? 1 : 2));
+  if (!away && !input.weighedToday && h >= 4.5 && h < 11 && loggedMeals.size === 0 && weighDue) {
     out.push({
       id: 'weigh',
       titleZh: '先称一下体重',
@@ -147,22 +218,26 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
     h >= 6 && h < 10.5 ? 'breakfast' : h >= 10.75 && h < 14.5 ? 'lunch' : h >= 16 && h < 21 ? 'dinner' : null;
   const waiting = input.fast !== null && input.fast.hours < input.fast.targetHours;
   if (due && !loggedMeals.has(due) && !waiting && remaining > 150) {
-    const kcal = kcalForMeal(remaining, due, loggedMeals);
+    const missed = missedMeals(due, loggedMeals, input.usualMeals ?? new Set());
+    const kcal = kcalForMeal(remaining, due, loggedMeals, missed);
+    const full = kcalForMeal(remaining, due, loggedMeals).toLocaleString();
     const share = Math.min(proteinLeft, Math.max(20, Math.round((proteinLeft * kcal) / Math.max(1, remaining))));
     const food = proteinAsFood(share);
     out.push({
       id: `meal-${due}`,
       titleZh: `${MEAL_ZH[due]}可以吃到 ${kcal.toLocaleString()} 千卡`,
       titleEn: `${MEAL_EN[due]} can run to ${kcal.toLocaleString()} kcal`,
-      whyZh:
-        proteinLeft > 8
+      whyZh: missed.length > 0
+        ? `${missed.map((m) => MEAL_ZH[m]).join('和')}还没记，先按吃过了算。想起来就补一句；真没吃的话，可以吃到 ${full} 千卡。`
+        : proteinLeft > 8
           ? `其中蛋白质留 ${share} 克，差不多是${food.zh}。`
           : '蛋白质已经够了，这餐多吃点蔬菜和喜欢的主食。',
-      whyEn:
-        proteinLeft > 8
+      whyEn: missed.length > 0
+        ? `${missed.map((m, i) => (i ? MEAL_EN[m].toLowerCase() : MEAL_EN[m])).join(' and ')} ${missed.length > 1 ? 'are' : 'is'} not logged, so ${missed.length > 1 ? 'they count' : 'it counts'} as eaten. Add ${missed.length > 1 ? 'them' : 'it'} if you remember. If you skipped ${missed.length > 1 ? 'them' : 'it'}, you can go up to ${full} kcal.`
+        : proteinLeft > 8
           ? `Keep ${share} g of that for protein, about ${food.en}.`
           : 'Protein is covered. Fill this one with vegetables and a carb you like.',
-      action: { type: 'meal-ideas', mealType: due },
+      action: { type: 'meal-ideas', mealType: due, ...(missed.length > 0 ? { missed: missed[missed.length - 1] } : {}) },
       priority: due === 'breakfast' ? 70 : 80,
     });
   }
@@ -182,19 +257,39 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
         days > 0 && input.pool.bankedKcal < 0
           ? `Spread over the ${days} days left this week, about ${input.pool.suggestedDailyForRestOfWeek.toLocaleString()} kcal a day evens it out.`
           : 'Eat normally tomorrow. A higher number in the morning is mostly water.',
-      action: { type: 'walk' },
+      action: { type: 'none' },
       priority: 78,
     });
   }
 
-  if (h >= 19.5 && proteinLeft >= 15 && remaining > 100) {
+  // What is not logged cannot be added up, so ask for it before working anything out from it
+  const unlogged = h >= 19.5 ? missedMeals(h >= 21 ? null : 'dinner', loggedMeals, input.usualMeals ?? new Set()) : [];
+  if (h >= 21 && unlogged.length > 0) {
+    const nothing = unlogged.length === 3 && loggedMeals.size === 0;
+    out.push({
+      id: 'unlogged',
+      titleZh: nothing ? '今天还没记吃的' : `${unlogged.map((m) => MEAL_ZH[m]).join('和')}还没记`,
+      titleEn: nothing ? 'Nothing logged today' : `${unlogged.map((m, i) => (i ? MEAL_EN[m].toLowerCase() : MEAL_EN[m])).join(' and ')} not logged`,
+      whyZh: '说个大概就行。真没吃，或者今天不想记，也不影响周预算。',
+      whyEn: 'A rough guess is fine. If you skipped it, or would rather not log today, your week is not affected.',
+      action: { type: 'log-meal', mealType: unlogged[unlogged.length - 1] },
+      priority: 76,
+    });
+  }
+
+  if (h >= 19.5 && unlogged.length === 0 && proteinLeft >= 15 && remaining > 100) {
     const food = proteinAsFood(proteinLeft);
+    const reason = input.goalKgPerWeek < 0
+      ? { zh: '减脂时蛋白质吃够，掉的才更多是脂肪。', en: 'Enough protein keeps the loss coming from fat.' }
+      : input.goalKgPerWeek > 0
+        ? { zh: '蛋白质吃够，长的才更多是肌肉。', en: 'Enough protein makes more of the gain muscle.' }
+        : { zh: '蛋白质吃够，肌肉才留得住。', en: 'Enough protein holds on to muscle.' };
     out.push({
       id: 'protein-late',
       titleZh: `蛋白质还差 ${proteinLeft} 克`,
       titleEn: `${proteinLeft} g of protein to go`,
-      whyZh: `差不多是${food.zh}。减脂时蛋白质吃够，掉的才更多是脂肪。`,
-      whyEn: `About ${food.en}. Enough protein keeps the loss coming from fat.`,
+      whyZh: `差不多是${food.zh}。${reason.zh}`,
+      whyEn: `About ${food.en}. ${reason.en}`,
       action: { type: 'meal-ideas', mealType: 'snack' },
       priority: 74,
     });
@@ -203,19 +298,21 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
   // Drinking pace from 7:30 to 21:30
   const pace = Math.min(1, Math.max(0, (now - 450) / 840));
   const waterGap = Math.round(input.waterTargetMl * pace - input.waterMl);
-  if (waterGap >= 450 && h < 22) {
+  if (input.tracksWater !== false && waterGap >= 450 && h < 22) {
+    const usualMl = (Math.round((input.waterTargetMl * pace) / 100) * 100).toLocaleString();
     out.push({
       id: 'water',
       titleZh: '喝杯水',
       titleEn: 'Have a glass of water',
-      whyZh: `到这个点一般喝了 ${Math.round((input.waterTargetMl * pace) / 100) * 100} 毫升，你现在是 ${input.waterMl}。`,
-      whyEn: `On pace would be ${Math.round((input.waterTargetMl * pace) / 100) * 100} ml by now. You are at ${input.waterMl}.`,
+      whyZh: `到这个点一般喝了 ${usualMl} 毫升，你现在是 ${input.waterMl.toLocaleString()}。`,
+      whyEn: `On pace would be ${usualMl} ml by now. You are at ${input.waterMl.toLocaleString()}.`,
       action: { type: 'water', ml: 300 },
       priority: 55 + Math.min(12, waterGap / 100),
     });
   }
 
-  if (input.checkIn?.eligible) {
+  // Someone at their goal is asked to hold it, not to diet a little better
+  if (input.checkIn?.eligible && !input.arrived) {
     const c = input.checkIn;
     out.push({
       id: 'calibrate',
@@ -244,9 +341,18 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
 
   out.sort((a, b) => b.priority - a.priority);
   if (out.length === 0) {
-    const late = h >= 20.5 || h < 4.5;
     out.push(
-      late && loggedMeals.size > 0
+      h < 4.5
+        ? {
+            id: 'night',
+            titleZh: '很晚了，先睡吧',
+            titleEn: 'It is late. Sleep first',
+            whyZh: '新的一天从早餐开始算。昨天漏记的，点日期左边的箭头回去补。',
+            whyEn: 'The new day starts with breakfast. For anything missing yesterday, tap the arrow left of the date.',
+            action: { type: 'none' },
+            priority: 0,
+          }
+        : h >= 20.5 && loggedMeals.size > 0
         ? {
             id: 'done',
             titleZh: '今天可以收工了',

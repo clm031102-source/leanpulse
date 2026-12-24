@@ -77,6 +77,17 @@ describe('ErrorBoundary crash-proof data protection', () => {
     act(() => useHealthStore.setState({ storageProblem: false }));
   });
 
+  it('does not say the records are safe while they could not be saved', () => {
+    crash();
+    expect(document.body.textContent).toContain('你的记录还在这台设备上');
+    cleanup();
+    act(() => useHealthStore.setState({ storageProblem: true }));
+    crash();
+    expect(document.body.textContent).not.toContain('你的记录还在这台设备上');
+    expect(document.body.textContent).toContain('刚记的还没有存住');
+    act(() => useHealthStore.setState({ storageProblem: false }));
+  });
+
   it('speaks English to English readers', () => {
     useHealthStore.getState().setLocale('en');
     crash();

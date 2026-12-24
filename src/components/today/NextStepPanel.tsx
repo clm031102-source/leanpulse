@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { tr } from '@/lib/i18n';
+import { MEAL_LABEL } from '@/lib/mealLabels';
 import type { NextStep } from '@/lib/nextStep';
 import { estimateExerciseBurn } from '@/lib/nutrition';
 import type { DayData } from '@/lib/useDayData';
@@ -31,6 +32,8 @@ export function NextStepPanel({
   const addWater = useHealthStore((s) => s.addWater);
   const addExerciseLog = useHealthStore((s) => s.addExerciseLog);
   const applyCalibration = useHealthStore((s) => s.applyAdaptiveCalibration);
+  const holdWeight = useHealthStore((s) => s.holdWeight);
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
 
   const button = (step: NextStep, main: boolean) => {
     const a = step.action;
@@ -43,9 +46,16 @@ export function NextStepPanel({
         return <Button size={size} variant={variant} onClick={() => openQuickLog({ mealType: a.mealType })}>{tr(locale, '记一餐', 'Log a meal')}</Button>;
       case 'meal-ideas':
         return (
-          <Button size={size} variant={variant} onClick={() => setIdeasFor(ideasFor === a.mealType ? null : a.mealType)} aria-expanded={ideasFor === a.mealType}>
-            {ideasFor === a.mealType ? tr(locale, '收起', 'Hide') : tr(locale, '看看吃什么', 'See what fits')}
-          </Button>
+          <>
+            <Button size={size} variant={variant} onClick={() => setIdeasFor(ideasFor === a.mealType ? null : a.mealType)} aria-expanded={ideasFor === a.mealType}>
+              {ideasFor === a.mealType ? tr(locale, '收起', 'Hide') : tr(locale, '看看吃什么', 'See what fits')}
+            </Button>
+            {main && a.missed && (
+              <Button variant="subtle" onClick={() => openQuickLog({ mealType: a.missed })}>
+                {tr(locale, `补记${MEAL_LABEL[a.missed].zh}`, `Add ${MEAL_LABEL[a.missed].en.toLowerCase()}`)}
+              </Button>
+            )}
+          </>
         );
       case 'water':
         return <Button size={size} variant={variant} onClick={() => addWater(data.date, a.ml)}>{tr(locale, `喝了 ${a.ml} 毫升`, `Drank ${a.ml} ml`)}</Button>;
@@ -61,6 +71,13 @@ export function NextStepPanel({
           >
             {tr(locale, '改成这个目标', 'Use this target')}
           </Button>
+        );
+      case 'hold':
+        return (
+          <>
+            <Button size={size} variant={variant} onClick={() => holdWeight(next.adaptive.observedTdee)}>{tr(locale, '改成保持体重', 'Switch to holding')}</Button>
+            {main && a.canGoOn && <Button variant="subtle" onClick={() => setActiveTab('plan')}>{tr(locale, '换个目标', 'Pick another goal')}</Button>}
+          </>
         );
       case 'walk':
         return (
@@ -115,16 +132,18 @@ export function NextStepPanel({
     <section aria-label={tr(locale, '现在做什么', 'What to do now')}>
       <p className="text-balance font-display text-[30px] leading-[1.2] text-ink sm:text-[34px]">{tr(locale, first.titleZh, first.titleEn)}</p>
       <p className="mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-2">{tr(locale, first.whyZh, first.whyEn)}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {button(first, true)}
-        {rest.length > 0 && (
-          <Button variant="ghost" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}>
-            {showMore
-              ? tr(locale, '收起', 'Hide')
-              : tr(locale, `还有 ${rest.length} 件小事`, `${rest.length} more`)}
-          </Button>
-        )}
-      </div>
+      {(first.action.type !== 'none' || rest.length > 0) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {button(first, true)}
+          {rest.length > 0 && (
+            <Button variant="ghost" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}>
+              {showMore
+                ? tr(locale, '收起', 'Hide')
+                : tr(locale, `还有 ${rest.length} 件小事`, `${rest.length} more`)}
+            </Button>
+          )}
+        </div>
+      )}
       {ideasFor && (
         <div className="fade-in mt-4 border-t border-line-2">
           <MealIdeas data={data} mealType={ideasFor} budgetKcal={mealBudget} onDone={() => setIdeasFor(null)} />

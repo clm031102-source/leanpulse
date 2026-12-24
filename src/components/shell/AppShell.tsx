@@ -20,14 +20,17 @@ import {
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
+import { sampleDay } from '@/data/demoSeed';
 import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
 import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
+import { noStreakLabel } from '@/lib/labels';
 import { computeHabitStreakStats } from '@/lib/nutrition';
 import { WhatsNewNotice } from '@/components/shell/WhatsNew';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 import { useSaveFile } from '@/lib/useSaveFile';
 import { useCheckIns } from '@/lib/useCheckIns';
+import { storageBlocked } from '@/lib/vaultStorage';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
 const NAV: { id: AppTab; icon: React.ElementType }[] = [
@@ -137,6 +140,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
+  const hasEarlier = useHealthStore((s) => s.foodLogs.some((f) => f.date < today) || s.weightLogs.some((w) => w.date < today));
+  const sampleFrom = useHealthStore((s) => (s.preferences.showDemoBanner ? sampleDay(s) : today));
   const isEn = isEnglishLocale(locale);
   const sync = useSyncLabel();
   const [newVersion, setNewVersion] = useState<string | null>(null);
@@ -202,9 +207,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         </nav>
 
         <div className="mt-6 px-3 text-sm text-ink-2">
-          {streak > 0
-            ? tr(locale, `连续 ${streak} 天了`, `${streak} days in a row`)
-            : tr(locale, '今天是第一天', 'Day one')}
+          {streak > 0 ? tr(locale, `连续 ${streak} 天了`, `${streak} days in a row`) : noStreakLabel(hasEarlier, locale)}
         </div>
 
         <div className="mt-auto space-y-1">
@@ -308,34 +311,45 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           </div>
         </header>
 
-        {storageProblem && (
-          <div role="alert" className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-chili/14 px-5 py-3 text-sm text-ink">
+        {/* What the app has to say comes one under the other, most pressing first */}
+        <div className="mx-auto w-full max-w-[1180px] space-y-2 px-4 md:px-8">
+          {storageProblem && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-chili/14 px-5 py-3 text-sm text-ink">
               <p className="min-w-0 flex-1 basis-64">
-                {tr(
-                  locale,
-                  '这台设备存不下了，刚记的还没有存住，关掉就会丢。先导出备份，再清出一点空间。',
-                  'This device is out of space. What you just logged is not saved and will be lost on closing. Export a backup, then free some space.',
-                )}
+                {storageBlocked()
+                  ? tr(
+                      locale,
+                      '这个浏览器不让网页存东西，你记的一关掉就没了。换个浏览器打开，或者在浏览器设置里允许本站存数据。',
+                      'This browser does not let pages store anything, so what you log is gone once you close it. Open this in another browser, or allow this site to store data.',
+                    )
+                  : tr(
+                      locale,
+                      '这台设备存不下了，刚记的还没有存住，关掉就会丢。先导出备份，再清出一点空间。',
+                      'This device is out of space. What you just logged is not saved and will be lost on closing. Export a backup, then free some space.',
+                    )}
               </p>
               <Button size="sm" onClick={() => void save(exportJsonBackup(), `leanpulse-backup-${today}.json`, 'application/json', tr(locale, '备份已保存', 'Backup saved'))}>
                 {tr(locale, '导出备份', 'Export backup')}
               </Button>
             </div>
-          </div>
-        )}
+          )}
 
-        <WhatsNewNotice />
+          <WhatsNewNotice />
 
-        {isDemo && !noticeHidden && (
-          <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
+          {isDemo && !noticeHidden && (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink-2">
               <p className="min-w-0 flex-1 basis-64">
-                {tr(
-                  locale,
-                  '这是一份 84 天的示范记录，停在傍晚，方便你看全貌。随便点，不会影响真实数据。',
-                  'This is an 84-day sample, paused in the late afternoon. Try anything, nothing real is touched.',
-                )}
+                {sampleFrom < today
+                  ? tr(
+                      locale,
+                      `这是一份 12 周的示范记录，停在 ${formatShortDateZh(sampleFrom)}。随便点，不会影响真实数据。`,
+                      `This is a 12-week sample that ends on ${parseIsoDate(sampleFrom).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}. Try anything, nothing real is touched.`,
+                    )
+                  : tr(
+                      locale,
+                      '这是一份 12 周的示范记录，停在傍晚，方便你看全貌。随便点，不会影响真实数据。',
+                      'This is a 12-week sample, paused in the late afternoon. Try anything, nothing real is touched.',
+                    )}
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button type="button" onClick={() => setOnboardingOpen(true)} className="h-8 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk">
@@ -349,8 +363,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
       </div>
@@ -391,7 +405,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         </div>
       </nav>
 
-      <Modal open={meOpen} onClose={() => setMeOpen(false)} title={profileName || tr(locale, '我的', 'Me')} subtitle={tr(locale, `连续 ${streak} 天`, `${streak} days in a row`)}>
+      <Modal open={meOpen} onClose={() => setMeOpen(false)} title={profileName || tr(locale, '我的', 'Me')} subtitle={streak > 0 ? tr(locale, `连续 ${streak} 天`, `${streak} days in a row`) : noStreakLabel(hasEarlier, locale)}>
         <div className="space-y-1">
           {[
             { icon: SlidersHorizontal, label: getNavLabel('plan', locale), run: () => go('plan') },

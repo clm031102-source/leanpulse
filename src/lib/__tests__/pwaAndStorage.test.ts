@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoHealthState } from '@/data/demoSeed';
 import { computeWeightTrendSeries } from '@/lib/nutrition';
-import { buildFoodCsv, buildWeightCsv, inspectStorageHealth } from '@/lib/pwaAndStorage';
+import { MAIN_SNAPSHOT_KEY } from '@/lib/durableStorage';
+import { buildFoodCsv, buildWeightCsv, recordsSize } from '@/lib/pwaAndStorage';
 
 describe('pwaAndStorage helpers', () => {
   it('builds valid UTF-8 BOM food & weight CSV exports with proper escaping', () => {
@@ -46,11 +47,19 @@ describe('pwaAndStorage helpers', () => {
     expect(weight).not.toMatch(/[一-鿿]/);
   });
 
-  it('computes storage record breakdown cleanly', () => {
+  it('weighs the records themselves when they do not live in localStorage', () => {
+    localStorage.clear();
     const demo = createDemoHealthState('2026-12-01');
-    const report = inspectStorageHealth(demo, 'non-existent-key');
-    expect(report.totalRecords).toBeGreaterThan(200);
-    expect(report.breakdown.foods).toBe(demo.foodLogs.length);
-    expect(report.breakdown.weights).toBe(demo.weightLogs.length);
+    const kb = Number(/^(\d+) KB$/.exec(recordsSize(demo))![1]);
+    expect(kb).toBeGreaterThan(200);
+    localStorage.setItem(MAIN_SNAPSHOT_KEY, 'x'.repeat(40 * 1024));
+    expect(recordsSize(demo)).toBe('40 KB');
+    localStorage.clear();
+  });
+
+  it('counts in megabytes once there are thousands of kilobytes', () => {
+    localStorage.setItem(MAIN_SNAPSHOT_KEY, 'x'.repeat(2660 * 1024));
+    expect(recordsSize(createDemoHealthState('2026-12-01'))).toBe('2.6 MB');
+    localStorage.clear();
   });
 });

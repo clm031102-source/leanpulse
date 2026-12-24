@@ -23,6 +23,32 @@ describe('one lift on the strength card', () => {
     expect(screen.getByText('近两周最好，和 11/10 前后一样')).toBeInTheDocument();
   });
 
+  it('asks its question the way they are going', () => {
+    const { updateProfile } = useHealthStore.getState();
+    updateProfile({ weeklyRateKg: -0.5 });
+    show([]).unmount();
+    expect(show([]).container.textContent).toContain('怎么知道掉的不是肌肉');
+    updateProfile({ weeklyRateKg: 0.2 });
+    expect(show([]).container.textContent).toContain('怎么知道长的是肌肉');
+    updateProfile({ weeklyRateKg: 0 });
+    const holding = show([]).container.textContent!;
+    expect(holding).not.toMatch(/减脂|增重时/);
+    expect(holding).toContain('体重不动');
+  });
+
+  it('does not tell someone who is not on a diet to cut less', () => {
+    const weaker = [squat('2026-11-10', 110), squat('2026-12-15', 100)];
+    const { updateProfile } = useHealthStore.getState();
+    updateProfile({ weeklyRateKg: -0.5 });
+    const dieting = show(weaker);
+    expect(dieting.container.textContent).toContain('少减一点热量');
+    dieting.unmount();
+    updateProfile({ weeklyRateKg: 0 });
+    const holding = show(weaker).container.textContent!;
+    expect(holding).toContain('主要动作的力量平均掉了 9%');
+    expect(holding).not.toContain('少减一点热量');
+  });
+
   it('says how far it went, either way', () => {
     show([squat('2026-11-10', 100), squat('2026-12-15', 105)]);
     expect(screen.getByText('近两周最好，比 11/10 前后高 5.0%')).toBeInTheDocument();

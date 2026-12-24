@@ -62,20 +62,26 @@ export class ErrorBoundary extends React.Component<Props, ErrorBoundaryState> {
     if (!this.state.hasError) {
       return this.props.children;
     }
+    const unsaved = useHealthStore.getState().storageProblem;
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas p-6 text-ink">
         <div className="w-full max-w-md">
           <h1 className="font-display text-[34px] leading-tight">{say('这一页出错了', 'This page broke')}</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-2">
-            {say(
-              '你的记录还在这台设备上，没有丢。先试试重新打开；还不行的话，把记录存一份出来。',
-              'Your records are still on this device. Try opening the page again; if that fails, save a copy of them.',
-            )}
+            {unsaved
+              ? say(
+                  '刚记的还没有存住。先把记录存一份出来，再点重新打开。',
+                  'What you just logged is not saved yet. Save a copy of your records first, then try again.',
+                )
+              : say(
+                  '你的记录还在这台设备上，没有丢。先试试重新打开；还不行的话，把记录存一份出来。',
+                  'Your records are still on this device. Try opening the page again; if that fails, save a copy of them.',
+                )}
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
-            <Button onClick={this.handleRecover}>{say('重新打开', 'Try again')}</Button>
-            <Button variant="subtle" onClick={this.handleEmergencyExport}>{say('把记录存出来', 'Save my records')}</Button>
+            <Button variant={unsaved ? 'subtle' : 'primary'} onClick={this.handleRecover}>{say('重新打开', 'Try again')}</Button>
+            <Button variant={unsaved ? 'primary' : 'subtle'} onClick={this.handleEmergencyExport}>{say('把记录存出来', 'Save my records')}</Button>
           </div>
           {this.state.saveNote && <p role="status" className="mt-3 text-sm text-ink">{this.state.saveNote}</p>}
           {this.state.errorMessage && (

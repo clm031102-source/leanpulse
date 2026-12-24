@@ -12,6 +12,12 @@ export function exerciseLabel(name: string, locale: Locale): string {
   return name.split(' / ')[0].replace(/\s*\(.*$/, '');
 }
 
+/** What to say in place of a streak of nothing. Someone who has records is not on their first day */
+export function noStreakLabel(hasEarlierRecords: boolean, locale: Locale): string {
+  if (hasEarlierRecords) return locale === 'en' ? 'Pick up from today' : '从今天接着记';
+  return locale === 'en' ? 'Day one' : '今天是第一天';
+}
+
 export const MOOD_LABEL: Record<NonNullable<WeightLogEntry['mood']>, { zh: string; en: string }> = {
   calm: { zh: '一般', en: 'Normal' },
   great: { zh: '轻松', en: 'Light' },

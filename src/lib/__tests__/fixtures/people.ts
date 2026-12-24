@@ -26,6 +26,21 @@ export function holding(): HealthDataState {
   };
 }
 
+/** Loses half a kilo a week and has just got to where they wanted to be, 75.8 kg */
+export function arrived(): HealthDataState {
+  const s = sample();
+  return { ...s, profile: { ...s.profile, targetWeightKg: 75.8 } };
+}
+
+/** 165 cm, on the way to 47 kg. The healthy range for that height starts at 50.4 */
+export function tooLight(nowKg = 49.6, targetWeightKg = 47): HealthDataState {
+  const s = sample();
+  return {
+    ...s, profile: { ...s.profile, gender: 'female', heightCm: 165, startWeightKg: nowKg + 5.5, targetWeightKg, calibratedTdee: 1700 },
+    weightLogs: weighed(s, (ago) => nowKg + ago * 0.065), foodLogs: eating(s, 0.78),
+  };
+}
+
 /** Gains 0.2 kg a week on purpose */
 export function gaining(): HealthDataState {
   const s = sample();
@@ -46,12 +61,11 @@ export function forgetsDinner(): HealthDataState {
   };
 }
 
-/** Everything of the sample, last touched `days` ago */
-export function back(days = 24): HealthDataState {
-  const s = sample();
-  const move = <T extends { date: string }>(list: T[]): T[] =>
+/** The same records, `days` earlier */
+function earlier(s: HealthDataState, days: number): HealthDataState {
+  const move = <T extends { id: string; date: string }>(list: T[]): T[] =>
     list.map((x) => {
-      const y = { ...x, date: addDaysIso(x.date, -days) } as T & { timestamp?: number; createdAt?: number };
+      const y = { ...x, id: `${x.id}-${days}`, date: addDaysIso(x.date, -days) } as T & { timestamp?: number; createdAt?: number };
       if (y.timestamp) y.timestamp -= days * DAY;
       if (y.createdAt) y.createdAt -= days * DAY;
       return y;
@@ -61,6 +75,37 @@ export function back(days = 24): HealthDataState {
     ...s, foodLogs: move(s.foodLogs), weightLogs: move(s.weightLogs), waterLogs: move(s.waterLogs), exerciseLogs: move(s.exerciseLogs),
     sleepLogs: move(s.sleepLogs), bodyMeasurements: move(s.bodyMeasurements), dailySteps: moveKeys(s.dailySteps),
     habitCheckIns: moveKeys(s.habitCheckIns), fastingSessions: [],
+  };
+}
+
+/** Everything of the sample, last touched `days` ago */
+export function back(days = 24): HealthDataState {
+  return earlier(sample(), days);
+}
+
+/**
+ * Two years in. 15 kg down in the first fifteen months and held since. Missed twenty single days
+ * and gave each a rest pass, and was away for five days last summer.
+ */
+export function twoYears(): HealthDataState {
+  const s = sample();
+  const oldest = addDaysIso(TODAY, -84);
+  const missed = new Set(Array.from({ length: 20 }, (_, i) => addDaysIso(TODAY, -(150 + i * 28))));
+  const away = new Set(Array.from({ length: 5 }, (_, i) => addDaysIso(TODAY, -(130 + i))));
+  const there = (d: string) => !missed.has(d) && !away.has(d);
+  const blocks = Array.from({ length: 9 }, (_, i) => earlier(s, i * 84));
+  const all = <T extends { date: string }>(of: (b: HealthDataState) => T[]): T[] =>
+    blocks.flatMap((b, i) => of(b).filter((x) => x.date > addDaysIso(oldest, -i * 84) && there(x.date)));
+  const allKeys = <T,>(of: (b: HealthDataState) => Record<string, T>): Record<string, T> =>
+    Object.fromEntries(blocks.flatMap((b) => Object.entries(of(b))).filter(([d]) => there(d)));
+  const both = {
+    ...s, foodLogs: all((b) => b.foodLogs), weightLogs: all((b) => b.weightLogs), waterLogs: all((b) => b.waterLogs), exerciseLogs: all((b) => b.exerciseLogs),
+    sleepLogs: all((b) => b.sleepLogs), bodyMeasurements: all((b) => b.bodyMeasurements), dailySteps: allKeys((b) => b.dailySteps), habitCheckIns: allKeys((b) => b.habitCheckIns),
+  };
+  return {
+    ...both, profile: { ...s.profile, startDate: addDaysIso(TODAY, -755), startWeightKg: 87.5, targetWeightKg: 72, weeklyRateKg: 0, goalMode: 'maintain', calibratedTdee: 2150 },
+    foodLogs: eating(both, 1.38), weightLogs: weighed(both, (ago) => (ago > 300 ? 72 + (ago - 300) * 0.034 : 72)),
+    streakFreezeDates: [...missed].sort(), fastingSessions: s.fastingSessions,
   };
 }
 

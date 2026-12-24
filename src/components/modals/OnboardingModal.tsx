@@ -3,10 +3,12 @@ import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { NumberField } from '@/components/ui/NumberField';
 import { ClockChoice } from '@/components/ui/ClockChoice';
+import { HealthyFloor } from '@/components/ui/HealthyFloor';
 import { useHealthStore } from '@/store/useHealthStore';
 import { ACTIVITY_MULTIPLIERS, calculateDailyTargetPlan } from '@/lib/nutrition';
 import { addDaysIso, deviceIsOnBeijingTime, toLocalIsoDate } from '@/lib/date';
 import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from '@/lib/units';
+import { lowestHealthyKg } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 import { stopCloudSync } from '@/lib/stopSync';
@@ -47,8 +49,7 @@ export function OnboardingModal() {
   // Growing bodies get a maintenance target, never a deficit
   const rate = minor ? 0 : pickedRate;
   const ready = age !== null && height !== null && nowKg !== null && (rate === 0 || goalKg !== null);
-  const lowestHealthy = height ? 18.5 * (height / 100) ** 2 : null;
-  const goalTooLow = !minor && rate < 0 && goalKg !== null && lowestHealthy !== null && goalKg < lowestHealthy;
+  const goalTooLow = !minor && rate < 0 && goalKg !== null && height !== null && goalKg < lowestHealthyKg(height);
   const goalAbove = rate < 0 && goalKg !== null && nowKg !== null && goalKg >= nowKg;
 
   const profile: UserProfile = {
@@ -95,11 +96,7 @@ export function OnboardingModal() {
               <NumberField live label={tr(locale, '想到多少', 'Goal weight')} suffix={u} step={0.5} min={toDisplayWeight(35, unit)} max={toDisplayWeight(300, unit)} optional value={show(goalKg)} onCommit={(v) => setGoalKg(v === null ? null : Number(fromDisplayWeight(v, unit).toFixed(2)))} />
             )}
           </div>
-          {goalTooLow && lowestHealthy !== null && (
-            <p className="rounded-2xl bg-brine/16 px-4 py-3 text-sm leading-relaxed text-brine-t">
-              {tr(locale, `按你的身高，低于 ${formatWeight(lowestHealthy, unit, 1)} 就偏瘦了。目标定在这上面更好。`, `For your height, anything under ${formatWeight(lowestHealthy, unit, 1)} is underweight. A goal above that is better for you.`)}
-            </p>
-          )}
+          {goalTooLow && height !== null && <HealthyFloor heightCm={height} unit={unit} />}
           {goalAbove && (
             <p className="rounded-2xl bg-brine/16 px-4 py-3 text-sm text-brine-t">{tr(locale, '目标比现在还重，要减的话往下填。', 'That goal is above your weight now.')}</p>
           )}

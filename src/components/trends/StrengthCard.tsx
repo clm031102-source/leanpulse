@@ -13,6 +13,7 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
   const locale = useLocale();
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
   const weightLogs = useHealthStore((s) => s.weightLogs);
+  const goal = useHealthStore((s) => s.profile.weeklyRateKg);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const report = useMemo(() => strengthReport(exerciseLogs, weightLogs, date), [exerciseLogs, weightLogs, date]);
   const plates = liftUnit(unit);
@@ -27,7 +28,7 @@ export function StrengthCard({ date, unit }: { date: string; unit: WeightUnit })
   return (
     <Card>
       <PanelTitle zh="力量守住了吗" en="Is strength holding" />
-      <p className="mt-1.5 max-w-[70ch] text-sm leading-relaxed text-ink-2">{verdict(report, unit, locale)}</p>
+      <p className="mt-1.5 max-w-[70ch] text-sm leading-relaxed text-ink-2">{verdict(report, goal, unit, locale)}</p>
       {report.lifts.length === 0 && (
         <Button className="mt-4" variant="subtle" onClick={() => setActiveTab('diary')}>{tr(locale, '去记一次训练', 'Log a session')}</Button>
       )}
@@ -86,12 +87,17 @@ function compared({ changePct, points }: LiftTrend, locale: 'zh' | 'en'): string
 
 const signed = (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
 
-function verdict(r: StrengthReport, unit: WeightUnit, locale: 'zh' | 'en'): string {
+function verdict(r: StrengthReport, goal: number, unit: WeightUnit, locale: 'zh' | 'en'): string {
   if (r.lifts.length === 0) {
-    return tr(
+    const question = goal < 0
+      ? tr(locale, '减脂时怎么知道掉的不是肌肉？', 'How do you know it is not muscle you are losing?')
+      : goal > 0
+        ? tr(locale, '怎么知道长的是肌肉？', 'How do you know it is muscle you are gaining?')
+        : tr(locale, '体重不动，怎么知道练得有没有用？', 'With a steady weight, how do you know the training works?');
+    return question + tr(
       locale,
-      '减脂时怎么知道掉的不是肌肉？看力量。练的时候在“记一笔”里说一句“卧推60公斤 5组8个”，同一个动作隔两周再练到，这里就有答案。',
-      'How do you know it is not muscle you are losing? Watch your lifts. Log “bench 60kg 5x8” as you train, and once the same lift is two weeks apart the answer shows up here.',
+      '看力量。练的时候在“记一笔”里说一句“卧推60公斤 5组8个”，同一个动作隔两周再练到，这里就有答案。',
+      ' Watch your lifts. Log “bench 60kg 5x8” as you train, and once the same lift is two weeks apart the answer shows up here.',
     );
   }
   if (r.verdict === 'early') {
@@ -116,8 +122,8 @@ function verdict(r: StrengthReport, unit: WeightUnit, locale: 'zh' | 'en'): stri
   if (r.verdict === 'down') {
     return body + tr(
       locale,
-      `主要动作的力量平均掉了 ${Math.abs(pct).toFixed(0)}%。先看蛋白质够不够、睡得好不好；都没问题就少减一点热量，别再加有氧。`,
-      `your main lifts dropped ${Math.abs(pct).toFixed(0)}% on average. Check protein and sleep first; if both are fine, ease the deficit rather than adding cardio.`,
+      `主要动作的力量平均掉了 ${Math.abs(pct).toFixed(0)}%。先看蛋白质够不够、睡得好不好；${goal < 0 ? '都没问题就少减一点热量，别再加有氧。' : '都没问题就歇几天，再从轻一点的重量练起。'}`,
+      `your main lifts dropped ${Math.abs(pct).toFixed(0)}% on average. Check protein and sleep first; if both are fine, ${goal < 0 ? 'ease the deficit rather than adding cardio.' : 'rest a few days and start again a little lighter.'}`,
     );
   }
   return body + tr(

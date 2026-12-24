@@ -58,6 +58,15 @@ function read(key: string): string | null {
   }
 }
 
+/** The browser lets no page keep anything. Freeing space does not help with that */
+export function storageBlocked(): boolean {
+  try {
+    return !window.localStorage;
+  } catch {
+    return true;
+  }
+}
+
 function parse(raw: string | null | undefined): Saved | null {
   if (!raw) return null;
   try {
@@ -208,7 +217,7 @@ function onOldWindowWrite(raw: string): void {
   }, OLD_WINDOW_DELAY_MS);
 }
 
-/** Listen for other windows. Returns a function that stops listening. */
+/** Listen for other windows. Returns a function that stops listening, and stops the copy still to come. */
 export function connectVault(next: VaultHost): () => void {
   host = next;
   const onStorage = (e: StorageEvent) => {
@@ -229,6 +238,7 @@ export function connectVault(next: VaultHost): () => void {
   document.addEventListener('visibilitychange', onReturn);
   return () => {
     host = null;
+    clearTimeout(mirrorTimer);
     channel?.close();
     channel = null;
     window.removeEventListener('storage', onStorage);

@@ -2,63 +2,22 @@ import type { FoodLogEntry, HealthDataState } from '@/types/health';
 import type { DailyWeightPoint } from '@/lib/nutrition';
 import { parseHhMm } from '@/lib/clock';
 import { clockName } from '@/lib/date';
+import { MAIN_SNAPSHOT_KEY } from '@/lib/durableStorage';
 import { foodLabel } from '@/lib/foodNames';
 import { MOOD_LABEL } from '@/lib/labels';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 
-export interface StorageHealthReport {
-  bytesUsed: number;
-  kbUsed: number;
-  quotaEstPct: number;
-  totalRecords: number;
-  breakdown: {
-    foods: number;
-    weights: number;
-    exercises: number;
-    water: number;
-    sleep: number;
-  };
-}
-
-export function inspectStorageHealth(
-  state: Pick<
-    HealthDataState,
-    'foodLogs' | 'weightLogs' | 'exerciseLogs' | 'waterLogs' | 'sleepLogs'
-  >,
-  storageKey = 'leanpulse-health-os-v2',
-): StorageHealthReport {
-  let bytesUsed = 0;
+/** How much room the records take on this device */
+export function recordsSize(state: HealthDataState): string {
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(storageKey);
-    bytesUsed = raw ? new Blob([raw]).size : 0;
+    raw = window.localStorage.getItem(MAIN_SNAPSHOT_KEY);
   } catch {
-    bytesUsed = 0;
+    // Not allowed to look, so weigh the records themselves
   }
-
-  const kbUsed = Number((bytesUsed / 1024).toFixed(1));
-  // Conservative 5 MB browser localStorage soft quota reference
-  const quotaEstPct = Math.min(100, Number(((bytesUsed / (5 * 1024 * 1024)) * 100).toFixed(2)));
-  const breakdown = {
-    foods: state.foodLogs.length,
-    weights: state.weightLogs.length,
-    exercises: state.exerciseLogs.length,
-    water: state.waterLogs.length,
-    sleep: state.sleepLogs.length,
-  };
-  const totalRecords =
-    breakdown.foods +
-    breakdown.weights +
-    breakdown.exercises +
-    breakdown.water +
-    breakdown.sleep;
-
-  return {
-    bytesUsed,
-    kbUsed,
-    quotaEstPct,
-    totalRecords,
-    breakdown,
-  };
+  // They may also have moved to IndexedDB, where a size is not to be had
+  const kb = new Blob([raw ?? JSON.stringify({ state })]).size / 1024;
+  return kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
 function escapeCsvCell(val: string | number | undefined): string {

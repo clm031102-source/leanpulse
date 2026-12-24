@@ -9,7 +9,8 @@ import {
   timeSinceLastMeal,
 } from '@/lib/dayClock';
 import { usualFoodsAt } from '@/lib/foodMemory';
-import { getNextSteps, kcalForMeal, type NextStepInput } from '@/lib/nextStep';
+import { addDaysIso } from '@/lib/date';
+import { getNextSteps, kcalForMeal, missedMeals, proteinAsFood, usualMeals, type NextStepInput } from '@/lib/nextStep';
 import { calculateDailyTargetPlan, computeAdaptiveTdee, computeWeeklyCaloriePool } from '@/lib/nutrition';
 import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { mergeHealthStates } from '@/lib/cloudSync';
@@ -128,7 +129,7 @@ describe('next step', () => {
   const base: NextStepInput = {
     isToday: true, nowMinutes: 18 * 60, targetKcal: 1800, eatenKcal: 1100, targetProtein: 126, eatenProtein: 96,
     loggedMeals: new Set<MealType>(['breakfast', 'lunch']), waterMl: 1700, waterTargetMl: 2200, steps: 8000,
-    stepTarget: 8500, weighedToday: true, daysSinceWeighIn: 0, fast: null, pool, checkIn: null,
+    stepTarget: 8500, weighedToday: true, daysSinceWeighIn: 0, fast: null, pool, checkIn: null, goalKgPerWeek: -0.5,
   };
 
   it('gives dinner everything that is left, and splits earlier meals', () => {
@@ -144,6 +145,96 @@ describe('next step', () => {
     const over = getNextSteps({ ...base, nowMinutes: 1290, eatenKcal: 2300, loggedMeals: new Set(['breakfast', 'lunch', 'dinner']) })[0];
     expect(over.id).toBe('over');
     expect(over.titleZh).toContain('不用补偿');
+    // A button to walk it off would say the opposite
+    expect(over.action.type).toBe('none');
+  });
+
+  it('takes a meal they usually have for eaten, not for saved', () => {
+    const all = new Set<MealType>(['breakfast', 'lunch', 'dinner']);
+    const evening = { ...base, nowMinutes: 17 * 60 + 20, targetKcal: 1500, eatenKcal: 0, eatenProtein: 0, loggedMeals: new Set<MealType>(), usualMeals: all };
+    const dinner = getNextSteps(evening).find((s) => s.id === 'meal-dinner')!;
+    expect(dinner.titleZh).toBe('晚餐可以吃到 530 千卡');
+    expect(dinner.whyZh).toBe('早餐和午餐还没记，先按吃过了算。想起来就补一句；真没吃的话，可以吃到 1,500 千卡。');
+    expect(dinner.whyEn).toContain('1,500 kcal');
+    expect(dinner.action).toEqual({ type: 'meal-ideas', mealType: 'dinner', missed: 'lunch' });
+    const noLunch = getNextSteps({ ...evening, eatenKcal: 400, loggedMeals: new Set(['breakfast']) }).find((s) => s.id === 'meal-dinner')!;
+    expect(noLunch.titleZh).toBe('晚餐可以吃到 530 千卡');
+    expect(noLunch.whyZh).toContain('午餐还没记，');
+    // Someone who only ever has dinner gets all of it
+    expect(getNextSteps({ ...evening, usualMeals: new Set(['dinner']) }).find((s) => s.id === 'meal-dinner')!.titleZh).toBe('晚餐可以吃到 1,500 千卡');
+  });
+
+  it('knows the meals they usually have, and one that was skipped from one that was missed', () => {
+    const day = (ago: number, ...meals: MealType[]) => meals.map((mealType) => ({ date: addDaysIso(TODAY, -ago), mealType }));
+    const noBreakfast = [1, 2, 3, 4, 5].flatMap((n) => day(n, 'lunch', 'dinner'));
+    expect([...usualMeals(noBreakfast, TODAY)]).toEqual(['lunch', 'dinner']);
+    expect([...usualMeals([...day(1, 'dinner'), ...day(0, 'dinner')], TODAY)]).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect([...usualMeals([20, 21, 22, 23].flatMap((n) => day(n, 'dinner')), TODAY)]).toEqual(['breakfast', 'lunch', 'dinner']);
+    const all = new Set<MealType>(['breakfast', 'lunch', 'dinner']);
+    expect(missedMeals('dinner', new Set(), all)).toEqual(['breakfast', 'lunch']);
+    expect(missedMeals('dinner', new Set(['breakfast']), all)).toEqual(['lunch']);
+    expect(missedMeals('dinner', new Set(['lunch']), all)).toEqual([]);
+    expect(missedMeals('dinner', new Set(['snack']), all)).toEqual(['breakfast', 'lunch']);
+    expect(missedMeals('lunch', new Set(), usualMeals(noBreakfast, TODAY))).toEqual([]);
+    expect(missedMeals('breakfast', new Set(), all)).toEqual([]);
+  });
+
+  describe('through the day', () => {
+    const all = new Set<MealType>(['breakfast', 'lunch', 'dinner']);
+    const nothing = { ...base, eatenKcal: 0, eatenProtein: 0, waterMl: 0, loggedMeals: new Set<MealType>(), usualMeals: all };
+    const at = (h: number, more: Partial<NextStepInput> = {}) => getNextSteps({ ...nothing, nowMinutes: h * 60, ...more });
+
+    it('sends people to bed after midnight, whatever is logged', () => {
+      expect(at(0.5)[0].id).toBe('night');
+      expect(at(0.5, { loggedMeals: new Set(['snack']), eatenKcal: 200 })[0].id).toBe('night');
+      expect(at(0.5)[0].titleZh + at(0.5)[0].whyZh).not.toMatch(/还能吃|收工/);
+      expect(at(5)[0].id).not.toBe('night');
+    });
+
+    it('asks for what was not logged in the evening, and does not work out protein from it', () => {
+      const empty = at(22);
+      expect(empty[0]).toMatchObject({ id: 'unlogged', titleZh: '今天还没记吃的', action: { type: 'log-meal', mealType: 'dinner' } });
+      expect(empty.map((s) => s.id)).not.toContain('protein-late');
+      expect(at(20, {}).map((s) => s.id)).not.toContain('protein-late');
+      const noDinner = at(22, { loggedMeals: new Set(['breakfast', 'lunch']), eatenKcal: 900, eatenProtein: 60 });
+      expect(noDinner[0].titleZh).toBe('晚餐还没记');
+      const complete = at(22, { loggedMeals: new Set(['breakfast', 'lunch', 'dinner']), eatenKcal: 1500, eatenProtein: 90 });
+      expect(complete[0].id).toBe('protein-late');
+      expect(at(22, { usualMeals: new Set(['breakfast', 'lunch']), loggedMeals: new Set(['breakfast', 'lunch']), eatenKcal: 1500, eatenProtein: 120, waterMl: 2200 })[0].id).toBe('done');
+    });
+
+    it('speaks of water only to people who log it', () => {
+      expect(at(14.7, { tracksWater: true }).find((s) => s.id === 'water')!.whyZh).toBe('到这个点一般喝了 1,100 毫升，你现在是 0。');
+      expect(at(14.7, { tracksWater: false }).map((s) => s.id)).not.toContain('water');
+    });
+
+    it('asks for a weigh-in as often as it says is enough', () => {
+      const asks = (daysSinceWeighIn: number | null, weighInsLastWeek: number) => at(7, { weighedToday: false, daysSinceWeighIn, weighInsLastWeek }).some((s) => s.id === 'weigh');
+      expect(asks(1, 7)).toBe(true); // every morning, like they do
+      expect(asks(1, 3)).toBe(false);
+      expect(asks(2, 3)).toBe(true);
+      expect(asks(null, 0)).toBe(true);
+      // Someone who has stopped weighing is asked once a week
+      expect(Array.from({ length: 14 }, (_, i) => asks(20 + i, 0)).filter(Boolean)).toHaveLength(2);
+    });
+
+    it('pictures protein in food that really holds it', () => {
+      // 150 g of chicken breast is about 46 g of protein, a cup of Greek yogurt about 15
+      expect(proteinAsFood(55).zh).toBe('一块鸡胸肉，再加一杯酸奶');
+      expect(proteinAsFood(90).zh).toBe('两块 150 克的鸡胸肉');
+      expect(proteinAsFood(126).zh).toBe('两块鸡胸肉，再加两杯酸奶');
+    });
+  });
+
+  it('gives the reason for protein that fits what they are after', () => {
+    const late = (goalKgPerWeek: number) =>
+      getNextSteps({ ...base, nowMinutes: 20 * 60, loggedMeals: new Set(['breakfast', 'lunch', 'dinner']), goalKgPerWeek }).find((s) => s.id === 'protein-late')!;
+    expect(late(-0.5).whyZh).toContain('减脂时蛋白质吃够');
+    for (const rate of [0, 0.2]) {
+      expect(late(rate).whyZh).not.toMatch(/减脂|脂肪/);
+      expect(late(rate).whyEn).not.toMatch(/loss|fat/);
+    }
+    expect(late(0.2).whyZh).toContain('长的才更多是肌肉');
   });
 
   it('does not push food while a fast is still running', () => {

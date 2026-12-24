@@ -1,7 +1,8 @@
 import { MOOD_LABEL } from '@/lib/labels';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { addDaysIso, diffDaysIso, formatMonthDay } from '@/lib/date';
+import { addDaysIso, dayTicks, diffDaysIso } from '@/lib/date';
+import { holdingKcal } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import type { AdaptiveTdeeReport, DailyWeightPoint } from '@/lib/nutrition';
 import { recentChange } from '@/lib/nutrition';
@@ -13,6 +14,8 @@ import { Chart } from '@/components/charts/Chart';
 import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 
+/** Longer than anyone has been here */
+const ALL = 36_500;
 const MOODS: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
 
 export function WeightTrend({
@@ -25,12 +28,13 @@ export function WeightTrend({
   unit: WeightUnit;
 }) {
   const locale = useLocale();
-  const [range, setRange] = useState<14 | 30 | 90 | 999>(30);
+  const [range, setRange] = useState<14 | 30 | 90 | typeof ALL>(30);
   const [rows, setRows] = useState(7);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const deleteWeightLog = useHealthStore((s) => s.deleteWeightLog);
   const updateWeightMood = useHealthStore((s) => s.updateWeightMood);
   const applyCalibration = useHealthStore((s) => s.applyAdaptiveCalibration);
+  const holdWeight = useHealthStore((s) => s.holdWeight);
 
   const upTo = useMemo(() => adaptive.weightSeries.filter((p) => p.date <= date), [adaptive.weightSeries, date]);
   const shown = useMemo(() => {
@@ -59,7 +63,7 @@ export function WeightTrend({
   }, [upTo, range, date]);
 
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
-  const month = recentChange(upTo, date, 30);
+  const change = recentChange(upTo, date, range);
   const lastWeighed = upTo.at(-1)?.date;
   const idle = lastWeighed ? diffDaysIso(lastWeighed, date) : 0;
   const u = weightUnitLabel(unit);
@@ -68,7 +72,8 @@ export function WeightTrend({
   const goalKg = formatWeight(Math.abs(profile.weeklyRateKg), unit, unit === 'kg' ? 2 : 1);
   const goalZh = profile.weeklyRateKg === 0 ? '要稳住体重' : `要每周${profile.weeklyRateKg < 0 ? '减' : '增'} ${goalKg}`;
   const goalEn = profile.weeklyRateKg === 0 ? 'To hold your weight' : `To ${profile.weeklyRateKg < 0 ? 'lose' : 'gain'} ${goalKg} a week`;
-  const propose = checkIn?.eligible && !pace.holdTarget;
+  const arrived = pace.status === 'arrived' || pace.status === 'light';
+  const propose = checkIn?.eligible && !pace.holdTarget && !arrived;
 
   return (
     <div className="space-y-5">
@@ -77,14 +82,16 @@ export function WeightTrend({
           <p className="font-display text-[28px] leading-tight text-ink">
             {idle > 7
               ? tr(locale, `上次称是 ${idle} 天前`, `Last weighed ${idle} days ago`)
-              : !month || upTo.length < 4
+              : !change || upTo.length < 4
                 ? tr(locale, '再称几次，趋势就出来了', 'A few more weigh-ins to see a trend')
-                : Math.abs(month.deltaKg) < 0.15
-                  ? tr(locale, `近 ${month.span} 天体重没怎么动`, `Flat over the last ${month.span} days`)
+                : Math.abs(change.deltaKg) < 0.15
+                  ? range === ALL
+                    ? tr(locale, '从开始到现在体重没怎么动', 'Flat since the start')
+                    : tr(locale, `近 ${change.span} 天体重没怎么动`, `Flat over the last ${change.span} days`)
                   : tr(
                       locale,
-                      `近 ${month.span} 天${month.deltaKg < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(month.deltaKg), unit, 1)}`,
-                      `${month.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(month.deltaKg), unit, 1)} in ${month.span} days`,
+                      `${range === ALL ? '一共' : `近 ${change.span} 天`}${change.deltaKg < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(change.deltaKg), unit, 1)}`,
+                      `${change.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(change.deltaKg), unit, 1)} ${range === ALL ? 'in all' : `in ${change.span} days`}`,
                     )}
           </p>
           <Segmented
@@ -95,7 +102,7 @@ export function WeightTrend({
               { id: 14, label: tr(locale, '14 天', '14 d') },
               { id: 30, label: tr(locale, '30 天', '30 d') },
               { id: 90, label: tr(locale, '90 天', '90 d') },
-              { id: 999, label: tr(locale, '全部', 'All') },
+              { id: ALL, label: tr(locale, '全部', 'All') },
             ]}
           />
         </div>
@@ -110,7 +117,7 @@ export function WeightTrend({
               label={tr(locale, '体重读数和趋势', 'Weight readings and trend')}
               height={300}
               names={shown.map((p) => p.date)}
-              ticks={shown.map((p) => formatMonthDay(p.date))}
+              ticks={dayTicks(shown.map((p) => p.date))}
               series={[
                 { id: 'scale', label: tr(locale, '称出来的', 'Scale'), color: 'var(--ink-3)', kind: 'dots', values: shown.map((p) => (p.scale === null ? null : show(p.scale))), quiet: true },
                 { id: 'trend', label: tr(locale, '趋势', 'Trend'), color: 'var(--ink)', kind: 'line', values: shown.map((p) => show(p.trend)) },
@@ -149,7 +156,13 @@ export function WeightTrend({
                   `Worked back from 21 days of food and weight. The formula alone would say ${adaptive.formulaTdee.toLocaleString()}.`,
                 )}
                 {locale === 'en' && ' '}
-                {pace.holdTarget
+                {arrived
+                  ? tr(
+                      locale,
+                      `想停在这里，每天可以吃到 ${holdingKcal(adaptive.observedTdee, checkIn.observedTdee).toLocaleString()} 千卡。`,
+                      `To stay here you can eat ${holdingKcal(adaptive.observedTdee, checkIn.observedTdee).toLocaleString()} kcal a day.`,
+                    )
+                  : pace.holdTarget
                   ? tr(locale, '这两周体重里多半有水分，算出来会偏低，先不急着改目标。', 'Water is probably hiding part of the loss, which makes this read low. Leave the target for now.')
                   : checkIn.eligible
                     ? tr(
@@ -159,6 +172,9 @@ export function WeightTrend({
                       )
                     : tr(locale, '现在的目标正合适，不用改。', 'Your current target already fits.')}
               </p>
+              {arrived && (
+                <Button className="mt-4" onClick={() => holdWeight(adaptive.observedTdee)}>{tr(locale, '改成保持体重', 'Switch to holding')}</Button>
+              )}
               {propose && (
                 <Button className="mt-4" onClick={() => applyCalibration(checkIn.proposedCalibratedTdee, checkIn.currentCalories, checkIn.proposedCalories)}>
                   {tr(locale, `改成 ${checkIn.proposedCalories.toLocaleString()} 千卡`, `Use ${checkIn.proposedCalories.toLocaleString()} kcal`)}

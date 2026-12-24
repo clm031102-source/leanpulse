@@ -13,6 +13,12 @@ export function niceTicks(lo: number, hi: number, count = 4): number[] {
   return out;
 }
 
+/** Room each x label needs. The last one is set flush right, so it reaches back by its whole width */
+export function labelGap(ticks: string[]): number {
+  const longest = ticks.reduce((n, t) => Math.max(n, t.length), 0);
+  return Math.max(56, longest * 6.5 * 1.5 + 6);
+}
+
 /** Which x labels fit, always keeping the last one */
 export function labelIndices(n: number, width: number, minGap = 56): number[] {
   if (n <= 1) return n === 1 ? [0] : [];

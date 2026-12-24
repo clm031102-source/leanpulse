@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { LIFTS } from '@/data/lifts';
-import { formatMonthDay } from '@/lib/date';
+import { formatPastDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { fromShownWeight, lastSets, liftById, liftLabel, liftNamed, liftUnit, setsText, shownWeight, type LiftUnit } from '@/lib/lifts';
 import { useLocale } from '@/lib/useLocale';
@@ -57,7 +57,7 @@ export function LiftEditor({ value, onChange, date }: { value: LiftEntry[]; onCh
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[15px] font-semibold text-ink">{liftLabel(lift, locale)}</span>
               <span className="min-w-0 truncate text-right text-xs text-ink-3">
-                {last && tr(locale, `上次 ${formatMonthDay(last.date)}：${setsText(last.sets, unit, 'zh', timed)}`, `Last ${formatMonthDay(last.date)}: ${setsText(last.sets, unit, 'en', timed)}`)}
+                {last && tr(locale, `上次 ${formatPastDay(last.date, date)}：${setsText(last.sets, unit, 'zh', timed)}`, `Last ${formatPastDay(last.date, date)}: ${setsText(last.sets, unit, 'en', timed)}`)}
               </span>
             </div>
             <ul className="mt-2">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { toLocalIsoDate, WEEKDAY_KEYS, WEEKDAY_LABELS_EN, WEEKDAY_LABELS_ZH } from '@/lib/date';
+import { goalDirection, goalReached, tooLight } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import { ACTIVITY_MULTIPLIERS, calculateDailyTargetPlan, computeAdaptiveTdee } from '@/lib/nutrition';
 import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from '@/lib/units';
@@ -14,6 +15,7 @@ import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives'
 import { useLocale } from '@/lib/useLocale';
 import { Slider } from '@/components/ui/Slider';
 import { ClockChoice } from '@/components/ui/ClockChoice';
+import { HealthyFloor } from '@/components/ui/HealthyFloor';
 import { CloudSyncCard } from './CloudSyncCard';
 import { DataVault } from './DataVault';
 
@@ -103,6 +105,8 @@ function GoalSection() {
   const pct = (Math.abs(profile.weeklyRateKg) / weightKg) * 100;
   const floor = profile.gender === 'male' ? 1400 : 1200;
   const atFloor = plan.activeTdee + plan.dailyDeficitOrSurplus < floor;
+  const goalTooLow = profile.weeklyRateKg < 0 && tooLight(profile, profile.targetWeightKg);
+  const mayGoFaster = !goalTooLow && !tooLight(profile, weightKg);
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
@@ -156,6 +160,7 @@ function GoalSection() {
           <div className="col-span-2 empty:hidden sm:col-span-4">
             <ClockChoice value={profile.clock} onChange={(clock) => update({ clock })} />
           </div>
+          {goalTooLow && <div className="col-span-2 sm:col-span-4"><HealthyFloor heightCm={profile.heightCm} unit={unit} /></div>}
         </div>
 
         <label className="mt-7 block">
@@ -241,7 +246,7 @@ function GoalSection() {
               [tr(locale, '蛋白质', 'Protein'), `${plan.proteinG} g`],
               [tr(locale, '碳水', 'Carbs'), `${plan.carbsG} g`],
               [tr(locale, '脂肪', 'Fat'), `${plan.fatG} g`],
-              ...(adaptive.projectedGoalDate ? [[adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal reached, to plan') : tr(locale, '大概到目标的日子', 'Goal reached around'), adaptive.projectedGoalDate]] : []),
+              ...(goalDirection(profile) === 0 ? [] : goalReached(profile, weightKg) ? [[tr(locale, '到目标的日子', 'Goal'), tr(locale, '已经到了', 'Reached')]] : adaptive.projectedGoalDate ? [[adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal reached, to plan') : tr(locale, '大概到目标的日子', 'Goal reached around'), adaptive.projectedGoalDate]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 py-2">
                 <dt className="text-ink-2">{k}</dt>
@@ -251,7 +256,8 @@ function GoalSection() {
           </dl>
           {atFloor && (
             <p className="mt-3 text-xs leading-relaxed text-brine-t">
-              {tr(locale, `按这个速度算会低于 ${floor} 千卡，已经停在这条安全线上。想更快，靠多动，不靠再少吃。`, `This pace would go under ${floor} kcal, so it stops at that floor. To go faster, move more rather than eat less.`)}
+              {tr(locale, `按这个速度算会低于 ${floor.toLocaleString()} 千卡，已经停在这条安全线上。`, `This pace would go under ${floor.toLocaleString()} kcal, so it stops at that floor.`)}
+              {mayGoFaster && tr(locale, '想更快，靠多动，不靠再少吃。', ' To go faster, move more rather than eat less.')}
             </p>
           )}
           {profile.calibratedTdee && (

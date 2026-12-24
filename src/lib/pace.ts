@@ -1,4 +1,5 @@
 import { computeDayMarks, withinTarget } from '@/lib/dayMarks';
+import { justArrived, lowestHealthyKg, roomToGoOn, tooLight } from '@/lib/goal';
 import { calculateBmr, type AdaptiveTdeeReport } from '@/lib/nutrition';
 import { formatWeight, type WeightUnit } from '@/lib/units';
 import { likelyWater, losingFrom, readTwoWeeks } from '@/lib/waterWeight';
@@ -6,6 +7,10 @@ import type { ExerciseLogEntry, FoodLogEntry, SleepLogEntry, UserProfile } from 
 
 export type PaceStatus =
   | 'early'
+  /** At the goal while the plan still aims past it */
+  | 'arrived'
+  /** Losing though underweight for their height */
+  | 'light'
   | 'on-pace' | 'slower' | 'faster' | 'too-fast'
   | 'water' | 'flat' | 'rising'
   /** For someone holding their weight */
@@ -62,7 +67,28 @@ export function readPace({ profile, foodLogs, exerciseLogs, sleepLogs, date, tod
   const daysWithin = finished.filter(withinTarget).length;
   const facts = { loggedDays, daysWithin, shortNights, holdTarget: false };
 
+  const LIFT_ON = say('力量训练和蛋白质别停，肌肉才留得住', 'Keep up the lifting and the protein to hold on to muscle');
   const rate = two.ratePerWeek;
+  const now = series.filter((p) => p.date <= date).at(-1)?.trendKg;
+  // Comes before everything else, however few the readings
+  if (profile.weeklyRateKg < 0 && now !== undefined && tooLight(profile, now)) {
+    const lowest = formatWeight(lowestHealthyKg(profile.heightCm), unit, 1);
+    return {
+      ...facts,
+      status: 'light',
+      ratePerWeek: rate,
+      headline: say('体重已经够轻了', 'You are light enough'),
+      explanation: say(
+        `按你的身高，低于 ${lowest} 就偏瘦了。每天的量还是按减重算的，照这样吃会继续往下掉。`,
+        `For your height, anything under ${lowest} is underweight. Your daily target is still set for losing, so eating to it takes you further down.`,
+      ),
+      steps: [
+        say('改成保持体重，先把量加回来', 'Switch to holding and bring your food back up'),
+        say('最近要是总觉得累、怕冷、头晕，去看看医生', 'If you often feel tired, cold or dizzy, see a doctor'),
+        LIFT_ON,
+      ],
+    };
+  }
   if (rate === null) {
     return {
       ...facts,
@@ -124,6 +150,26 @@ export function readPace({ profile, foodLogs, exerciseLogs, sleepLogs, date, tod
   /** On pace while the target says something else: what they eat is right, the target is not */
   const keepEating = say(`照现在的量吃就好，目标改成 ${to} 千卡更贴合`, `Keep eating as you do; ${to} kcal fits better as the target`);
   const onPace = proposed ? ate : join(ate, say('照现在这样就好。', 'Keep going as you are.'));
+
+  // ---- Where they wanted to be, with a plan that goes on
+  if (justArrived(profile, kg)) {
+    const losing = goal < 0;
+    const moving = losing ? rate <= -0.1 : rate >= 0.1;
+    return result(
+      'arrived',
+      moving
+        ? say(`到目标了，每周还在${losing ? '掉' : '长'} ${w}`, `At your goal, still ${losing ? 'losing' : 'gaining'} ${w} a week`)
+        : say('到目标了', 'You are at your goal'),
+      losing
+        ? say('每天的量还是按减重算的，照这样吃会继续往下掉。', 'Your daily target is still set for losing, so eating to it takes you further down.')
+        : say('每天的量还是按增重算的，照这样吃会继续往上长。', 'Your daily target is still set for gaining, so eating to it takes you further up.'),
+      [
+        say('想停在这里，就改成保持体重', 'To stay here, switch to holding'),
+        ...(roomToGoOn(profile, kg) ? [say(`还想再${losing ? '瘦' : '长'}一点，去“方案和数据”定个新目标`, 'To go on, set a new goal under Plan & data')] : []),
+        LIFT_ON,
+      ],
+    );
+  }
 
   // ---- Holding this weight
   if (goal === 0) {

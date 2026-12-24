@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
-import { formatMonthDay } from '@/lib/date';
+import { dayTicks, formatPastDay } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { calculateBmi, computeSleepWeightCorrelation } from '@/lib/nutrition';
 import { formatWeightDelta, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
@@ -120,14 +120,14 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
                     label={tr(locale, `${f.zh}变化`, `${f.en} over time`)}
                     height={120}
                     names={pts.map((p) => p.date)}
-                    ticks={pts.map((p) => formatMonthDay(p.date))}
+                    ticks={dayTicks(pts.map((p) => p.date))}
                     series={[{ id: f.id, label: tr(locale, f.zh, f.en), color: 'var(--ink)', kind: 'line', values: pts.map((p) => p[f.id] as number) }]}
                     format={(v) => `${v} cm`}
                     axisFormat={(v) => String(v)}
                     minSpan={cmSpan}
                   />
                   <p className="text-xs text-ink-3">
-                    {tr(locale, `从 ${formatMonthDay(pts[0].date)} 起 ${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm`, `${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm since ${formatMonthDay(pts[0].date)}`)}
+                    {tr(locale, `从 ${formatPastDay(pts[0].date, date)} 起 ${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm`, `${last - first > 0 ? '+' : ''}${(last - first).toFixed(1)} cm since ${formatPastDay(pts[0].date, date)}`)}
                   </p>
                 </div>
               );

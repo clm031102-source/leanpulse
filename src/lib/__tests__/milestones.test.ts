@@ -37,15 +37,18 @@ describe('buildWeightMilestonePlan', () => {
     expect(plan.completedMilestones).toBe(plan.totalMilestones);
   });
 
-  it('returns applicable=false cleanly for maintenance or gain goals', () => {
-    const plan = buildWeightMilestonePlan({
-      startWeightKg: 68,
-      currentWeightKg: 68,
-      targetWeightKg: 72,
-      weeklyRateKg: 0.2,
-    });
+  it('has nothing to draw for someone who starts where they want to stay', () => {
+    const plan = buildWeightMilestonePlan({ startWeightKg: 68, currentWeightKg: 68.4, targetWeightKg: 68, weeklyRateKg: 0 });
     expect(plan.applicable).toBe(false);
     expect(plan.nodes).toHaveLength(0);
+  });
+
+  it('goes up for someone gaining', () => {
+    const plan = buildWeightMilestonePlan({ startWeightKg: 66, currentWeightKg: 68.4, targetWeightKg: 72, weeklyRateKg: 0.2 });
+    expect(plan.nodes.map((n) => [n.weightKg, n.reached])).toEqual([[68, true], [70, false], [72, false]]);
+    expect(plan).toMatchObject({ applicable: true, goalReached: false, nextMilestoneKg: 70, kgToNextMilestone: 1.6, overallPct: 40, daysToNextMilestone: 56 });
+    expect(buildWeightMilestonePlan({ startWeightKg: 66, currentWeightKg: 72.1, targetWeightKg: 72, weeklyRateKg: 0.2 })).toMatchObject({ goalReached: true, overallPct: 100, nextMilestoneKg: null });
+    expect(buildWeightMilestonePlan({ startWeightKg: 66, currentWeightKg: 65, targetWeightKg: 72, weeklyRateKg: 0.2 })).toMatchObject({ goalReached: false, overallPct: 0, nextMilestoneKg: 68 });
   });
 
   it('scales step size dynamically for larger journeys (>24kg) without exceeding 6 nodes', () => {

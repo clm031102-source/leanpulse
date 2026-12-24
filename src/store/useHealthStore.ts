@@ -20,7 +20,7 @@ import type {
   WaterLogEntry,
   WeightLogEntry,
 } from '@/types/health';
-import { createDemoHealthState, createFreshHealthState } from '@/data/demoSeed';
+import { createDemoHealthState, createFreshHealthState, sampleForToday } from '@/data/demoSeed';
 import {
   EMPTY_COMMAND_PALETTE_CONFIG,
   normalizeCommandPaletteConfig,
@@ -130,6 +130,8 @@ interface HealthStore extends HealthDataState {
   // Profile & calibration
   updateProfile: (patch: Partial<UserProfile>) => void;
   applyAdaptiveCalibration: (observedTdee: number, previousTarget: number, newTarget: number) => void;
+  /** At the goal: eat what the body burns from here on. Null keeps the burn worked out before */
+  holdWeight: (observedTdee: number | null) => void;
 
   // Food & meal templates
   addFoodLog: (entry: NewFoodLog) => void;
@@ -401,7 +403,10 @@ export const useHealthStore = create<HealthStore>()(
       askAi: (text) => set({ aiDraft: text, activeTab: 'ai', quickLog: { open: false } }),
       setAiDraft: (aiDraft) => set({ aiDraft }),
       rollToToday: (previousToday, today) =>
-        set((s) => (s.selectedDate === previousToday ? { selectedDate: today } : {})),
+        set((s) => ({
+          ...sampleForToday(s, today),
+          ...(s.selectedDate === previousToday ? { selectedDate: today } : {}),
+        })),
 
       showToast: (message, undo) =>
         set({ toast: { id: uid('toast'), message, undo } }),
@@ -432,6 +437,18 @@ export const useHealthStore = create<HealthStore>()(
             message: say(`每天的目标改成 ${newTarget} 千卡了`, `Daily target is now ${newTarget} kcal`),
           },
         })),
+
+      holdWeight: (observedTdee) => {
+        const { weeklyRateKg, goalMode, calibratedTdee } = get().profile;
+        set((s) => ({
+          profile: { ...s.profile, weeklyRateKg: 0, goalMode: 'maintain', calibratedTdee: observedTdee === null ? s.profile.calibratedTdee : Math.round(observedTdee) },
+          toast: {
+            id: uid('toast'),
+            message: say('改成保持体重了', 'Switched to holding your weight'),
+            undo: () => set((s) => ({ profile: { ...s.profile, weeklyRateKg, goalMode, calibratedTdee }, toast: null })),
+          },
+        }));
+      },
 
       addFoodLog: (entry) => {
         get().commitQuickLog({ foods: [entry] });
@@ -1106,6 +1123,8 @@ export const useHealthStore = create<HealthStore>()(
           profile: { ...freshDemo.profile, clock: s.profile.clock },
           preferences: { ...freshDemo.preferences, ...s.preferences, showDemoBanner: true },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
+          // Nothing in it is theirs yet
+          updatedAt: 0,
           selectedDate: toLocalIsoDate(),
           toast: {
             id: uid('toast'),
@@ -1296,13 +1315,15 @@ export const useHealthStore = create<HealthStore>()(
       name: 'leanpulse-health-os-v2',
       storage: vaultStorage,
       merge: (persisted, current) => {
-        const saved = persisted as Partial<HealthDataState> | undefined;
+        const saved = persisted as HealthDataState | undefined;
         setClock(saved?.profile?.clock);
+        const today = toLocalIsoDate();
+        const records = saved && (sampleForToday(saved, today) ?? saved);
         return {
           ...current,
-          ...saved,
-          foodLogs: normalizeMealTimes(saved?.foodLogs ?? current.foodLogs),
-          selectedDate: toLocalIsoDate(),
+          ...records,
+          foodLogs: normalizeMealTimes(records?.foodLogs ?? current.foodLogs),
+          selectedDate: today,
         };
       },
       partialize: (s) => ({

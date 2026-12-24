@@ -1,3 +1,5 @@
+import { goalReached as reachedGoal } from '@/lib/goal';
+
 export interface WeightMilestoneNode {
   index: number;
   labelZh: string;
@@ -12,8 +14,8 @@ export interface WeightMilestonePlan {
   applicable: boolean;
   goalReached: boolean;
   stepKg: number;
-  totalToLoseKg: number;
-  lostSoFarKg: number;
+  totalKg: number;
+  movedKg: number;
   remainingToGoalKg: number;
   overallPct: number;
   completedMilestones: number;
@@ -25,8 +27,8 @@ export interface WeightMilestonePlan {
 }
 
 /**
- * Splits a fat-loss journey into motivating, winnable mini-milestones (typically every 2kg,
- * or dynamically scaled when total journey > 12kg so at most 6 visual nodes are rendered).
+ * Splits the way to a goal weight, down or up, into winnable stops: every 2 kg as a rule, and
+ * further apart on a long way so that no more than 6 are drawn.
  */
 export function buildWeightMilestonePlan(params: {
   startWeightKg: number;
@@ -35,15 +37,16 @@ export function buildWeightMilestonePlan(params: {
   weeklyRateKg: number;
 }): WeightMilestonePlan {
   const { startWeightKg, currentWeightKg, targetWeightKg, weeklyRateKg } = params;
-  const totalToLoseKg = Number((startWeightKg - targetWeightKg).toFixed(2));
+  const way = targetWeightKg > startWeightKg ? 1 : -1;
+  const totalKg = Number(Math.abs(targetWeightKg - startWeightKg).toFixed(2));
 
-  if (totalToLoseKg < 0.8) {
+  if (totalKg < 0.8) {
     return {
       applicable: false,
       goalReached: false,
       stepKg: 2,
-      totalToLoseKg: 0,
-      lostSoFarKg: 0,
+      totalKg: 0,
+      movedKg: 0,
       remainingToGoalKg: 0,
       overallPct: 0,
       completedMilestones: 0,
@@ -57,25 +60,25 @@ export function buildWeightMilestonePlan(params: {
 
   // Pick a clean step size so total checkpoints stay between 2 and 6
   const stepKg =
-    totalToLoseKg <= 4 ? 1 : totalToLoseKg <= 12 ? 2 : totalToLoseKg <= 24 ? 4 : 5;
+    totalKg <= 4 ? 1 : totalKg <= 12 ? 2 : totalKg <= 24 ? 4 : 5;
 
   const checkpointWeights: number[] = [];
-  let cursor = startWeightKg - stepKg;
-  while (cursor > targetWeightKg + stepKg * 0.45 && checkpointWeights.length < 5) {
-    checkpointWeights.push(Number(cursor.toFixed(1)));
-    cursor -= stepKg;
+  let gone = stepKg;
+  while (gone < totalKg - stepKg * 0.45 && checkpointWeights.length < 5) {
+    checkpointWeights.push(Number((startWeightKg + gone * way).toFixed(1)));
+    gone += stepKg;
   }
   checkpointWeights.push(Number(targetWeightKg.toFixed(1)));
 
-  const lostSoFarKg = Number(Math.max(0, startWeightKg - currentWeightKg).toFixed(2));
-  const remainingToGoalKg = Number(Math.max(0, currentWeightKg - targetWeightKg).toFixed(2));
-  const goalReached = currentWeightKg <= targetWeightKg + 0.05;
-  const overallPct = Math.min(100, Math.max(0, Math.round((lostSoFarKg / totalToLoseKg) * 100)));
+  const movedKg = Number(Math.max(0, (currentWeightKg - startWeightKg) * way).toFixed(2));
+  const remainingToGoalKg = Number(Math.max(0, (targetWeightKg - currentWeightKg) * way).toFixed(2));
+  const goalReached = reachedGoal({ startWeightKg, targetWeightKg }, currentWeightKg);
+  const overallPct = Math.min(100, Math.max(0, Math.round((movedKg / totalKg) * 100)));
 
   let foundNext = false;
   const nodes: WeightMilestoneNode[] = checkpointWeights.map((w, idx) => {
     const isFinalGoal = idx === checkpointWeights.length - 1;
-    const reached = currentWeightKg <= w + 0.05;
+    const reached = (currentWeightKg - w) * way >= -0.05;
     const isCurrentNext = !reached && !foundNext;
     if (isCurrentNext) foundNext = true;
     return {
@@ -93,22 +96,21 @@ export function buildWeightMilestonePlan(params: {
   const nextNode = nodes.find((n) => n.isCurrentNext) ?? null;
   const nextMilestoneKg = nextNode ? nextNode.weightKg : null;
   const kgToNextMilestone = nextNode
-    ? Number(Math.max(0, currentWeightKg - nextNode.weightKg).toFixed(2))
+    ? Number(Math.max(0, (nextNode.weightKg - currentWeightKg) * way).toFixed(2))
     : 0;
 
-  const effectiveWeeklyDrop =
-    weeklyRateKg < -0.05 ? Math.abs(weeklyRateKg) : 0.45;
+  const weeklyKg = weeklyRateKg * way > 0.05 ? Math.abs(weeklyRateKg) : 0.45;
   const daysToNextMilestone =
     nextNode && kgToNextMilestone > 0
-      ? Math.max(1, Math.round((kgToNextMilestone / effectiveWeeklyDrop) * 7))
+      ? Math.max(1, Math.round((kgToNextMilestone / weeklyKg) * 7))
       : null;
 
   return {
     applicable: true,
     goalReached,
     stepKg,
-    totalToLoseKg,
-    lostSoFarKg,
+    totalKg,
+    movedKg,
     remainingToGoalKg,
     overallPct,
     completedMilestones,

@@ -24,19 +24,17 @@ export function WhatsNewNotice() {
     setSeen(true);
   };
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink">
-        <p className="min-w-0 flex-1 basis-64 text-balance">
-          {tr(
-            locale,
-            `更新到 ${NEWS_VERSION} 了，能记力量了，话也能随便说。`,
-            `Updated to ${NEWS_VERSION}. Log sets and weights, and say things your own way.`,
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" onClick={() => { done(); setNewsOpen(true); }}>{tr(locale, '看看有什么新的', 'See what is new')}</Button>
-          <Button size="sm" variant="ghost" onClick={done}>{tr(locale, '知道了', 'Got it')}</Button>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink">
+      <p className="min-w-0 flex-1 basis-64 text-balance">
+        {tr(
+          locale,
+          `更新到 ${NEWS_VERSION} 了，能记力量了，话也能随便说。`,
+          `Updated to ${NEWS_VERSION}. Log sets and weights, and say things your own way.`,
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="sm" onClick={() => { done(); setNewsOpen(true); }}>{tr(locale, '看看有什么新的', 'See what is new')}</Button>
+        <Button size="sm" variant="ghost" onClick={done}>{tr(locale, '知道了', 'Got it')}</Button>
       </div>
     </div>
   );

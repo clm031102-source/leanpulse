@@ -125,6 +125,19 @@ export function formatMonthDay(iso: string): string {
   return `${m}/${d}`;
 }
 
+/** Past this many days, a month and a day alone could be read as this year's */
+const NEEDS_YEAR_DAYS = 300;
+
+export function formatPastDay(iso: string, todayIso: string): string {
+  return diffDaysIso(iso, todayIso) > NEEDS_YEAR_DAYS ? iso.replace(/-/g, '/') : formatMonthDay(iso);
+}
+
+/** Labels under a chart: days, or months of a year once it covers that long */
+export function dayTicks(dates: string[]): string[] {
+  const long = dates.length > 1 && diffDaysIso(dates[0], dates[dates.length - 1]) > NEEDS_YEAR_DAYS;
+  return dates.map((d) => (long ? `${d.slice(0, 4)}/${Number(d.slice(5, 7))}` : formatMonthDay(d)));
+}
+
 export function formatDisplayDate(iso: string, todayIso: string, locale: 'zh' | 'en' = 'zh'): string {
   const diff = diffDaysIso(todayIso, iso);
   if (locale === 'zh') {

@@ -70,10 +70,12 @@ export function TrendsView() {
         {section === 'body' && <BodyTrend date={date} unit={unit} weightKg={weightKg} />}
         {section === 'whatif' && (
           <WhatIf
+            startKg={profile.startWeightKg}
             weightKg={weightKg}
             targetKg={profile.targetWeightKg}
             weeklyRateKg={adaptive.weeklyRateKg ?? profile.weeklyRateKg}
             planned={adaptive.weeklyRateKg === null}
+            light={pace.status === 'light'}
             date={date}
             unit={unit}
           />

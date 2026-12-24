@@ -1,12 +1,13 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HabitsView } from '@/components/habits/HabitsView';
+import { PlanView } from '@/components/plan/PlanView';
 import { TodayView } from '@/components/today/TodayView';
 import { TrendsView } from '@/components/trends/TrendsView';
 import { createDemoHealthState } from '@/data/demoSeed';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { HealthDataState } from '@/types/health';
-import { back, forgetsDinner, gaining, holding, newcomer, NOW, onlyWeighs, TODAY } from './fixtures/people';
+import { arrived, back, forgetsDinner, gaining, holding, newcomer, NOW, onlyWeighs, TODAY, tooLight, twoYears } from './fixtures/people';
 
 /** What each page says, in words, to people who are not the sample journey */
 type Page = 'today' | 'weight' | 'food' | 'body' | 'whatif' | 'habits';
@@ -117,5 +118,162 @@ describe('someone who only steps on the scale', () => {
     expect(read(onlyWeighs(), 'today')).toContain('照这个速度，2027 年 3 月');
     expect(read(onlyWeighs(), 'whatif')).toContain('照现在是 2027-03');
     expect(read(onlyWeighs(), 'weight')).toContain('近两周没记吃的');
+  });
+});
+
+describe('two years in', () => {
+  const pick = (name: string) => act(() => screen.getByRole('button', { name }).click());
+  const text = () => document.body.textContent ?? '';
+
+  it('does not take the December before last for this one', () => {
+    expect(read(twoYears(), 'body')).toContain('从 2024/12/05 起 -3.9 cm');
+    pick('体重');
+    pick('全部');
+    expect(text()).toContain('2025/');
+  });
+
+  it('gets a headline for the range that is picked', () => {
+    const who = twoYears();
+    expect(read(who, 'weight')).toContain('近 30 天体重没怎么动');
+    pick('全部');
+    expect(text()).toContain('一共轻了 15.5 kg');
+    pick('90 天');
+    expect(text()).toContain('近 90 天体重没怎么动');
+    expect(read(createDemoHealthState(TODAY), 'weight')).toContain('近 30 天轻了 2.0 kg');
+    pick('14 天');
+    expect(text()).toMatch(/近 14 天轻了 0\.\d kg/);
+  });
+
+  it('is not given a date for a goal reached long ago', () => {
+    cleanup();
+    act(() => useHealthStore.setState({ ...twoYears(), selectedDate: TODAY }));
+    render(<PlanView />);
+    expect(text()).not.toMatch(/到目标的日子2026/);
+    expect(text()).toContain('到目标的日子已经到了');
+  });
+
+  it('keeps every badge and still has rest passes', () => {
+    const habits = read(twoYears(), 'habits');
+    expect(habits).toContain('8 / 8');
+    expect(habits).toContain('你现在有 3 张');
+  });
+});
+
+describe('an evening with nothing logged yet', () => {
+  it('has one figure for dinner, on the card and on the dial', () => {
+    const who = createDemoHealthState(TODAY);
+    const today = read({ ...who, foodLogs: who.foodLogs.filter((f) => f.date < TODAY) }, 'today');
+    const kcal = /晚餐可以吃到 ([\d,]+) 千卡/.exec(today)![1];
+    expect(Number(kcal.replace(',', ''))).toBeLessThan(750);
+    expect(screen.getByRole('button', { name: `记晚餐，建议 ${kcal} 千卡以内` })).toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: '补记午餐' }).click());
+    expect(useHealthStore.getState().quickLog?.mealType).toBe('lunch');
+    act(() => useHealthStore.getState().closeQuickLog());
+  });
+});
+
+describe('the day a goal is reached', () => {
+  const text = () => document.body.textContent ?? '';
+  const target = () => Number(text().match(/能量[\d,]+千卡([\d,]+)/)![1].replace(',', ''));
+
+  it('comes first, and one tap ends the diet', () => {
+    expect(read(arrived(), 'today')).toContain('到目标了，接下来守住它');
+    const before = target();
+    act(() => screen.getByRole('button', { name: '改成保持体重' }).click());
+    expect(text()).not.toContain('到目标了，接下来守住它');
+    expect(target()).toBeGreaterThan(before + 300);
+    expect(useHealthStore.getState().profile).toMatchObject({ weeklyRateKg: 0, goalMode: 'maintain' });
+    act(() => useHealthStore.getState().toast!.undo!());
+    expect(target()).toBe(before);
+    expect(text()).toContain('到目标了，接下来守住它');
+  });
+
+  it('is the same news on the trend page', () => {
+    const kcal = /加到 ([\d,]+) 千卡/.exec(read(arrived(), 'today'))![1];
+    const weight = read(arrived(), 'weight');
+    expect(weight).toContain('到目标了，每周还在掉 0.45 kg');
+    expect(weight).toContain(`想停在这里，每天可以吃到 ${kcal} 千卡`);
+    expect(weight).not.toMatch(/速度正好|正合适|别因为着急/);
+    act(() => screen.getByRole('button', { name: '改成保持体重' }).click());
+    expect(useHealthStore.getState().profile.weeklyRateKg).toBe(0);
+    expect(text()).not.toContain('到目标了');
+  });
+
+  it('can be followed by another goal', () => {
+    read(arrived(), 'today');
+    act(() => screen.getByRole('button', { name: '换个目标' }).click());
+    expect(useHealthStore.getState().activeTab).toBe('plan');
+  });
+
+  it('is not announced early, nor to someone who already holds', () => {
+    expect(read(createDemoHealthState(TODAY), 'today')).not.toContain('到目标了');
+    expect(read(holding(), 'today')).not.toContain('到目标了，');
+    expect(read(gaining(), 'today')).not.toContain('到目标了');
+  });
+
+  it('is also reached from below', () => {
+    const who = gaining();
+    const text2 = read({ ...who, profile: { ...who.profile, targetWeightKg: 68.2 } }, 'today');
+    expect(text2).toContain('到目标了，接下来守住它');
+    expect(text2).toMatch(/每天的量可以从 [\d,]+ 减到 [\d,]+ 千卡/);
+  });
+});
+
+describe('someone light enough already', () => {
+  const text = () => document.body.textContent ?? '';
+
+  it('is asked to stop before anything else, on both pages', () => {
+    const today = read(tooLight(), 'today');
+    expect(today).toContain('体重已经够轻了，先别再减');
+    expect(today).toContain('按你的身高，低于 50.4 kg 就偏瘦了');
+    expect(screen.queryByRole('button', { name: '换个目标' })).toBeNull();
+    const weight = read(tooLight(), 'weight');
+    expect(weight).toContain('体重已经够轻了');
+    expect(weight).not.toMatch(/速度正好|比计划的|再瘦一点/);
+    expect(read(tooLight(), 'whatif')).not.toMatch(/早 \d+ 天|每天多走/);
+    read(tooLight(), 'weight');
+    act(() => screen.getByRole('button', { name: '改成保持体重' }).click());
+    expect(useHealthStore.getState().profile.weeklyRateKg).toBe(0);
+  });
+
+  it('is not congratulated on a goal below what is healthy', () => {
+    const today = read(tooLight(46.8), 'today');
+    expect(today).toContain('先别再减');
+    expect(today).not.toContain('到目标了');
+  });
+
+  it('is not invited to lose more from a goal just above it', () => {
+    const today = read(tooLight(51, 51.2), 'today');
+    expect(today).toContain('到目标了，接下来守住它');
+    expect(screen.queryByRole('button', { name: '换个目标' })).toBeNull();
+    expect(read(tooLight(51, 51.2), 'weight')).not.toContain('再瘦一点');
+  });
+
+  it('hears of it where the goal is changed', () => {
+    const plan = (who: HealthDataState) => {
+      cleanup();
+      act(() => useHealthStore.setState({ ...who, selectedDate: TODAY }));
+      render(<PlanView />);
+      return text();
+    };
+    expect(plan(tooLight(56, 47))).toContain('按你的身高，低于 50.4 kg 就偏瘦了');
+    expect(plan(tooLight(56, 52))).not.toContain('就偏瘦了');
+    // At the lowest target there is, moving more is no advice for someone who should not lose
+    expect(plan(tooLight())).toContain('已经停在这条安全线上');
+    expect(plan(tooLight())).not.toContain('想更快');
+    expect(plan(tooLight(56, 52))).toContain('想更快，靠多动');
+    expect(plan(createDemoHealthState(TODAY))).not.toContain('就偏瘦了');
+  });
+});
+
+describe('the way there', () => {
+  it('is drawn for someone gaining too', () => {
+    const today = read(gaining(), 'today');
+    expect(today).toMatch(/下一站 70\.0，还有 1\.\d kg/);
+  });
+
+  it('turns into how long it has been held', () => {
+    expect(read(twoYears(), 'today')).toMatch(/在目标附近守住 4\d 周了/);
+    expect(read(holding(), 'today')).toMatch(/在目标附近守住 \d 周了/);
   });
 });

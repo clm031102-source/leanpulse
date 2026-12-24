@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { diffDaysIso, formatMonthDay, parseIsoDate } from '@/lib/date';
+import { diffDaysIso, formatPastDay, parseIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
+import { daysHeld } from '@/lib/goal';
 import { buildWeightMilestonePlan } from '@/lib/milestones';
 import { formatWeight, formatWeightNumber, weightUnitLabel } from '@/lib/units';
 import { recentChange, type AdaptiveTdeeReport, type DailyWeightPoint } from '@/lib/nutrition';
@@ -8,7 +9,7 @@ import type { DayData } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, PanelTitle } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
-import { weightTypeStyle } from '@/lib/weightType';
+import { lightness, weightTypeStyle } from '@/lib/weightType';
 
 /** Readings as dots, the trend as a line. Drawn by hand so Today does not load a chart library. */
 function TrendSketch({ points, label }: { points: DailyWeightPoint[]; label: string }) {
@@ -63,8 +64,10 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
   const recent = upTo.slice(-42);
   const last = upTo[upTo.length - 1];
   const week = recentChange(series, date, 7);
-  const weighedOn = last && last.date !== date ? formatMonthDay(last.date) : null;
-  const progress = plan.applicable ? plan.overallPct / 100 : 0.5;
+  const weighedOn = last && last.date !== date ? formatPastDay(last.date, date) : null;
+  const progress = plan.overallPct / 100;
+  const weeksHeld = profile.weeklyRateKg === 0 ? Math.floor(daysHeld(profile, upTo) / 7) : 0;
+  const held = weeksHeld >= 2 ? tr(locale, `在目标附近守住 ${weeksHeld} 周了。`, `Held near your goal for ${weeksHeld} weeks.`) : null;
   const u = weightUnitLabel(unit);
   const num = (kg: number) => formatWeightNumber(kg, unit, 1);
   const goalDate = adaptive.projectedGoalDate;
@@ -93,7 +96,7 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
       <div className="mt-4 grid items-center gap-x-10 gap-y-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <div className="flex items-end gap-3">
-            <span className="text-[88px] leading-[0.82] text-ink sm:text-[108px]" style={weightTypeStyle(progress)}>
+            <span className="text-[88px] leading-[0.82] text-ink sm:text-[108px]" style={weightTypeStyle(lightness(profile, weightKg))}>
               {num(weightKg)}
             </span>
             <span className="pb-1 text-base text-ink-2">{u}</span>
@@ -114,6 +117,7 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
                     `近 ${week.span} 天${week.deltaKg < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(week.deltaKg), unit, 1)}。`,
                     `${week.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(week.deltaKg), unit, 1)} in ${week.span} days.`,
                   ))}
+            {held && !plan.applicable && ` ${held}`}
           </p>
         </div>
         <div className="lg:col-span-7">
@@ -127,11 +131,13 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
       {plan.applicable && (
         <div className="mt-8">
           <div className="flex items-end justify-between gap-4 text-ink">
-            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(0)}>
+            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(lightness(profile, profile.startWeightKg))}>
               {num(profile.startWeightKg)}
             </span>
             <p className="pb-0.5 text-center text-sm text-ink-2">
-              {plan.goalReached
+              {held
+                ? held
+                : plan.goalReached
                 ? tr(locale, '目标到了。接下来试试保持住。', 'You reached your goal. Next: hold it.')
                 : tr(
                     locale,
@@ -139,7 +145,7 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
                     `Next stop ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}, ${formatWeight(plan.kgToNextMilestone, unit, 1)} away${goalText ? `. Goal around ${goalText}${adaptive.goalDateByPlan ? ' if you keep to the plan' : ''}` : ''}`,
                   )}
             </p>
-            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(1)}>
+            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(lightness(profile, profile.targetWeightKg))}>
               {num(profile.targetWeightKg)}
             </span>
           </div>
@@ -150,7 +156,7 @@ export function WeightJourney({ data, adaptive }: { data: DayData; adaptive: Ada
               style={{ width: `${progress * 100}%` }}
             />
             {plan.nodes.slice(0, -1).map((n) => {
-              const at = ((profile.startWeightKg - n.weightKg) / Math.max(0.1, plan.totalToLoseKg)) * 100;
+              const at = (Math.abs(profile.startWeightKg - n.weightKg) / Math.max(0.1, plan.totalKg)) * 100;
               return (
                 <span
                   key={n.index}

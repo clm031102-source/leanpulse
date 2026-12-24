@@ -3,7 +3,7 @@ import { decryptBackupJson, encryptBackupJson, inspectVaultStatus, isEncryptedBa
 import { countRecords } from '@/lib/archive';
 import { toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
-import { buildFoodCsv, buildWeightCsv, inspectStorageHealth } from '@/lib/pwaAndStorage';
+import { buildFoodCsv, buildWeightCsv, recordsSize } from '@/lib/pwaAndStorage';
 import { useWeightSeries } from '@/lib/useDayData';
 import { useSaveFile } from '@/lib/useSaveFile';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -21,9 +21,7 @@ export function DataVault() {
   const locale = useLocale();
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const weightLogs = useHealthStore((s) => s.weightLogs);
-  const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
-  const waterLogs = useHealthStore((s) => s.waterLogs);
-  const sleepLogs = useHealthStore((s) => s.sleepLogs);
+  const changedAt = useHealthStore((s) => s.updatedAt);
   const exportJsonBackup = useHealthStore((s) => s.exportJsonBackup);
   const importJsonBackup = useHealthStore((s) => s.importJsonBackup);
   const loadDemoData = useHealthStore((s) => s.loadDemoData);
@@ -56,10 +54,8 @@ export function DataVault() {
     return () => window.removeEventListener('beforeinstallprompt', on);
   }, []);
 
-  const health = useMemo(
-    () => inspectStorageHealth({ foodLogs, weightLogs, exerciseLogs, waterLogs, sleepLogs }),
-    [foodLogs, weightLogs, exerciseLogs, waterLogs, sleepLogs],
-  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- weighed again after every change
+  const size = useMemo(() => recordsSize(useHealthStore.getState().getHealthDataSnapshot()), [changedAt]);
 
   const exportEncrypted = async () => {
     if (pass.trim().length < 4) {
@@ -114,8 +110,8 @@ export function DataVault() {
       <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
         {tr(
           locale,
-          `记录存在这台设备上，现在有 ${total.toLocaleString()} 条，占 ${health.kbUsed} KB${vault?.indexedDbReady ? '，另有一份自动副本' : ''}。导出的文件里不含 AI 的 Key。`,
-          `Your ${total.toLocaleString()} records (${health.kbUsed} KB) live on this device${vault?.indexedDbReady ? ', with an automatic second copy' : ''}. Exports never include your AI key.`,
+          `记录存在这台设备上，现在有 ${total.toLocaleString()} 条，占 ${size}${vault?.indexedDbReady ? '，另有一份自动副本' : ''}。导出的文件里不含 AI 的 Key。`,
+          `Your ${total.toLocaleString()} records (${size}) live on this device${vault?.indexedDbReady ? ', with an automatic second copy' : ''}. Exports never include your AI key.`,
         )}
       </p>
 

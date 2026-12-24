@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { computeHabitStreakStats } from '@/lib/nutrition';
-import { posterFile, renderPoster, type PosterData, type PosterTheme } from '@/lib/posterExporter';
+import { posterFile, posterMove, renderPoster, type PosterData, type PosterTheme } from '@/lib/posterExporter';
 import { toDisplayWeight, weightUnitLabel } from '@/lib/units';
 import { weightAsOf } from '@/lib/dayMarks';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
@@ -38,13 +38,13 @@ export function PosterPreviewModal({ open, onClose }: { open: boolean; onClose: 
     const days = first < 0 ? marks.slice(-7) : marks.slice(first);
     const week = marks.slice(-8, -1).filter((d) => d.kcal > 0);
     const n = Math.max(1, week.length);
+    const move = posterMove(profile, kg);
     return {
       today,
       days,
       streak: computeHabitStreakStats(habits, checkIns, foodLogs, waterLogs, freezes, today).currentStreak,
-      lost: toDisplayWeight(profile.startWeightKg - kg, unit),
+      move: move && { heavier: move.heavier, amount: toDisplayWeight(move.kg, unit), progress: move.progress },
       unit: weightUnitLabel(unit),
-      progress: (profile.startWeightKg - kg) / Math.max(0.1, profile.startWeightKg - profile.targetWeightKg),
       avgKcal: Math.round(week.reduce((s, d) => s + d.kcal, 0) / n),
       avgProtein: Math.round(week.reduce((s, d) => s + d.proteinG, 0) / n),
       workouts: exerciseLogs.filter((e) => e.date > addDaysIso(today, -7) && e.date <= today).length,

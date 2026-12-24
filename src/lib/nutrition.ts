@@ -13,6 +13,7 @@ import type {
   WeightLogEntry,
 } from '@/types/health';
 import { addDaysIso, diffDaysIso, getWeekDates, getWeekdayKey, toLocalIsoDate } from '@/lib/date';
+import { goalReached } from '@/lib/goal';
 import { fitWeightTrend } from '@/lib/weightTrend';
 
 export const KCAL_PER_KG = 7700;
@@ -461,7 +462,7 @@ export function computeAdaptiveTdee(
     goalDateByPlan = measured === null || !((remainingKg < 0 && measured <= -LEAST_PACE_KG) || (remainingKg > 0 && measured >= LEAST_PACE_KG));
     const effectiveRate = goalDateByPlan ? profile.weeklyRateKg : measured!;
 
-    if (Math.abs(remainingKg) <= 0.2) {
+    if (goalReached(profile, latestPoint.trendKg)) {
       weeksToGoal = 0;
       projectedGoalDate = referenceDateIso;
     } else if ((remainingKg < 0 && effectiveRate < 0) || (remainingKg > 0 && effectiveRate > 0)) {
@@ -829,14 +830,11 @@ export function estimateExerciseBurn(met: number, weightKg: number, durationMin:
 export interface HabitStreakStats {
   currentStreak: number;
   bestStreak: number;
+  /** Rest passes left. Each stands in for one missed day */
   availableShields: number;
-  usedShields: number;
-  completionRate30d: number;
 }
 
-/**
- * Calculates adherence streak with Streak Freeze Shield support (anti-guilt persistence)
- */
+/** Runs of days with records, over everything there is. A rest pass holds a run together. */
 export function computeHabitStreakStats(
   habits: HabitDefinition[],
   habitCheckIns: Record<string, string[]>,
@@ -846,59 +844,30 @@ export function computeHabitStreakStats(
   todayIso: string,
 ): HabitStreakStats {
   const activeHabitIds = new Set(habits.filter((h) => !h.archived).map((h) => h.id));
-  const freezeSet = new Set(streakFreezeDates);
-  const foodDateSet = new Set(foodLogs.map((f) => f.date));
-  const waterDateSet = new Set(waterLogs.map((w) => w.date));
+  const enough = Math.max(1, Math.ceil(activeHabitIds.size * 0.4));
+  const foodDays = new Set(foodLogs.map((f) => f.date));
+  const waterDays = new Set(waterLogs.map((w) => w.date));
+  const passes = new Set(streakFreezeDates);
 
-  const isActiveDay = (dateIso: string): boolean => {
-    const done = (habitCheckIns[dateIso] ?? []).filter((id) => activeHabitIds.has(id)).length;
-    if (done >= Math.max(1, Math.ceil(activeHabitIds.size * 0.4))) return true;
-    return foodDateSet.has(dateIso) && waterDateSet.has(dateIso);
-  };
+  const isActiveDay = (d: string) =>
+    (foodDays.has(d) && waterDays.has(d)) || (habitCheckIns[d] ?? []).filter((id) => activeHabitIds.has(id)).length >= enough;
+  const active = [...new Set([...foodDays, ...Object.keys(habitCheckIns)])].filter((d) => d <= todayIso && isActiveDay(d));
 
-  // Current streak counting backwards from today (or yesterday if today not yet finished)
-  let currentStreak = 0;
-  let cursor = todayIso;
-  if (!isActiveDay(cursor) && !freezeSet.has(cursor)) {
-    cursor = addDaysIso(todayIso, -1);
-  }
-  for (let i = 0; i < 365; i++) {
-    if (isActiveDay(cursor) || freezeSet.has(cursor)) {
-      currentStreak++;
-      cursor = addDaysIso(cursor, -1);
-    } else {
-      break;
-    }
-  }
-
-  // Best streak over past 120 days + 30-day completion rate
+  let run = 0;
   let bestStreak = 0;
-  let running = 0;
-  let activeDaysTotal = 0;
-  let done30 = 0;
-  for (let i = 119; i >= 0; i--) {
-    const d = addDaysIso(todayIso, -i);
-    const active = isActiveDay(d);
-    if (active) activeDaysTotal++;
-    if (active || freezeSet.has(d)) {
-      running++;
-      if (running > bestStreak) bestStreak = running;
-      if (i < 30) done30++;
-    } else {
-      running = 0;
-    }
+  let last = '';
+  for (const d of [...new Set([...active, ...passes])].filter((x) => x <= todayIso).sort()) {
+    run = last && addDaysIso(last, 1) === d ? run + 1 : 1;
+    bestStreak = Math.max(bestStreak, run);
+    last = d;
   }
-
-  const earnedShields = Math.floor(activeDaysTotal / 7);
-  const usedShields = streakFreezeDates.length;
-  const availableShields = Math.max(0, Math.min(3, earnedShields - usedShields));
+  // Today is not over, so a run up to yesterday still stands
+  const stands = last !== '' && last >= addDaysIso(todayIso, -1);
 
   return {
-    currentStreak,
-    bestStreak: Math.max(bestStreak, currentStreak),
-    availableShields,
-    usedShields,
-    completionRate30d: Math.round((done30 / 30) * 100),
+    currentStreak: stands ? run : 0,
+    bestStreak,
+    availableShields: Math.max(0, Math.min(3, Math.floor(active.length / 7) - passes.size)),
   };
 }
 

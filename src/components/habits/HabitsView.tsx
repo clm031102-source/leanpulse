@@ -1,5 +1,5 @@
 import { isAutoHabit } from '@/lib/autoHabits';
-import { habitLabel, habitNote } from '@/lib/labels';
+import { habitLabel, habitNote, noStreakLabel } from '@/lib/labels';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
@@ -7,8 +7,9 @@ import { addDaysIso, parseIsoDate, toLocalIsoDate } from '@/lib/date';
 import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { computeHabitStreakStats, recentChange } from '@/lib/nutrition';
-import { formatWeight, formatWeightDelta } from '@/lib/units';
-import { TARGET_ROOM, weightAsOf, type DayMark } from '@/lib/dayMarks';
+import { formatWeightDelta } from '@/lib/units';
+import { TARGET_ROOM, type DayMark } from '@/lib/dayMarks';
+import { places } from '@/lib/places';
 import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
 import type { HabitCategory } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -26,7 +27,7 @@ const CATEGORY_COLOR: Record<HabitCategory, string> = {
   nutrition: '#f0664c', hydration: '#4a97cf', movement: '#2ba08a', recovery: '#9a84ee', mindfulness: '#ffb81f',
 };
 
-function DayWall({ today, currentStreak }: { today: string; currentStreak: number }) {
+function DayWall({ today, currentStreak, hasEarlier }: { today: string; currentStreak: number; hasEarlier: boolean }) {
   const locale = useLocale();
   const [lens, setLens] = useState<Lens>('days');
   const [hover, setHover] = useState<string | null>(null);
@@ -79,7 +80,7 @@ function DayWall({ today, currentStreak }: { today: string; currentStreak: numbe
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="font-display text-[34px] leading-tight text-ink sm:text-[40px]">
-          {currentStreak > 0 ? tr(locale, `连续 ${currentStreak} 天`, `${currentStreak} days in a row`) : tr(locale, '从今天开始', 'Start today')}
+          {currentStreak > 0 ? tr(locale, `连续 ${currentStreak} 天`, `${currentStreak} days in a row`) : noStreakLabel(hasEarlier, locale)}
         </p>
         <Segmented<Lens>
           label={tr(locale, '看什么', 'Show')}
@@ -269,7 +270,6 @@ export function HabitsView() {
     [foodLogs, habitCheckIns, today],
   );
   const adherence = useMemo(() => analyzeHabitAdherence(habits, habitCheckIns, today, 8, since), [habits, habitCheckIns, today, since]);
-  const weightKg = weightAsOf(series, today, profile.startWeightKg);
   const week = useDayMarks(addDaysIso(today, -1), 7).filter((d) => d.kcal > 0);
   const weekAvg = week.length ? Math.round(week.reduce((s, d) => s + d.kcal, 0) / week.length) : 0;
   const weekProtein = week.length ? Math.round(week.reduce((s, d) => s + d.proteinG, 0) / week.length) : 0;
@@ -278,24 +278,10 @@ export function HabitsView() {
   const workouts = exerciseLogs.filter((e) => e.date > addDaysIso(today, -7) && e.date <= today).length;
   const yesterday = addDaysIso(today, -1);
 
-  const milestones = useMemo(() => {
-    const lost = Math.max(0, profile.startWeightKg - weightKg);
-    const loggedDays = new Set(foodLogs.map((f) => f.date)).size;
-    const byDay = new Map<string, number>();
-    for (const w of waterLogs) byDay.set(w.date, (byDay.get(w.date) ?? 0) + w.amountMl);
-    const waterDays = [...byDay.values()].filter((v) => v >= profile.waterTargetMl * 0.9).length;
-    const kg = (n: number) => formatWeight(n, unit, unit === 'lbs' ? 1 : 0);
-    return [
-      { zh: '连续 7 天', en: '7 days in a row', has: streak.bestStreak, need: 7 },
-      { zh: '连续 21 天', en: '21 days in a row', has: streak.bestStreak, need: 21 },
-      { zh: '记满 14 天饮食', en: '14 days of food logged', has: loggedDays, need: 14 },
-      { zh: '运动 12 次', en: '12 workouts', has: exerciseLogs.length, need: 12 },
-      { zh: '喝够水 15 天', en: '15 days of enough water', has: waterDays, need: 15 },
-      { zh: `轻了 ${kg(1)}`, en: `Down ${kg(1)}`, has: lost, need: 1 },
-      { zh: `轻了 ${kg(3)}`, en: `Down ${kg(3)}`, has: lost, need: 3 },
-      { zh: `轻了 ${kg(5)}`, en: `Down ${kg(5)}`, has: lost, need: 5 },
-    ];
-  }, [profile, weightKg, foodLogs, waterLogs, exerciseLogs, streak.bestStreak, unit]);
+  const milestones = useMemo(
+    () => places({ profile, series, foodLogs, waterLogs, exerciseLogs, bestStreak: streak.bestStreak, unit }),
+    [profile, series, foodLogs, waterLogs, exerciseLogs, streak.bestStreak, unit],
+  );
   const reached = milestones.filter((m) => m.has >= m.need).length;
 
   const copyReport = async () => {
@@ -316,7 +302,7 @@ export function HabitsView() {
 
   return (
     <div className="space-y-12">
-      <DayWall today={today} currentStreak={streak.currentStreak} />
+      <DayWall today={today} currentStreak={streak.currentStreak} hasEarlier={since < today} />
 
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-7">

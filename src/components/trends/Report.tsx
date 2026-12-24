@@ -6,6 +6,7 @@ import { Chart } from '@/components/charts/Chart';
 import { MiniDial } from '@/components/today/MiniDial';
 import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
+import { goalDirection, goalReached } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
 import { calculateBmi, calculateDailyTargetPlan, recentChange, type AdaptiveTdeeReport } from '@/lib/nutrition';
@@ -71,6 +72,14 @@ export function Report({
     };
   }, [onClose]);
 
+  const goalDate: [string, string][] = goalDirection(profile) === 0
+    ? []
+    : goalReached(profile, weightKg)
+      ? [[tr(locale, '到目标的日子', 'Goal date'), tr(locale, '已经到了', 'Reached')]]
+      : [[
+          adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal date to plan') : tr(locale, '大概到目标的日子', 'Likely goal date'),
+          adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet'),
+        ]];
   const facts: { title: string; rows: [string, string][] }[] = [
     {
       title: tr(locale, '体重', 'Weight'),
@@ -79,7 +88,7 @@ export function Report({
         [month && month.span < 30 ? tr(locale, `${month.span} 天变化`, `${month.span}-day change`) : tr(locale, '30 天变化', '30-day change'), month ? formatWeightDelta(month.deltaKg, unit, 1) : tr(locale, '数据不够', 'Not enough data')],
         [tr(locale, '从开始到现在', 'Since the start'), formatWeightDelta(weightKg - profile.startWeightKg, unit, 1)],
         [tr(locale, '目标', 'Goal'), formatWeight(profile.targetWeightKg, unit, 1)],
-        [adaptive.goalDateByPlan ? tr(locale, '照计划到目标的日子', 'Goal date to plan') : tr(locale, '大概到目标的日子', 'Likely goal date'), adaptive.projectedGoalDate ?? tr(locale, '还看不出来', 'Unclear yet')],
+        ...goalDate,
       ],
     },
     {

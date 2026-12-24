@@ -11,11 +11,11 @@ const base: UserProfile = {
   ...createFreshHealthState().profile, gender: 'male', age: 30, heightCm: 175, startWeightKg: 78, targetWeightKg: 70, calibratedTdee: 2150,
 };
 
-interface Case { goal: number; rate: number; eat?: number; tdee?: number; sleep?: number; unit?: 'kg' | 'jin' | 'lbs' }
+interface Case { goal: number; rate: number; eat?: number; tdee?: number; sleep?: number; unit?: 'kg' | 'jin' | 'lbs'; start?: number; target?: number }
 
 /** A month of someone whose weight moves by `rate` a week while they eat `eat` a day */
-function person({ goal, rate, eat = 1600, tdee = 2150, sleep = 7.6, unit }: Case) {
-  const profile = { ...base, weeklyRateKg: goal, calibratedTdee: tdee };
+function person({ goal, rate, eat = 1600, tdee = 2150, sleep = 7.6, unit, start = base.startWeightKg, target = base.targetWeightKg }: Case) {
+  const profile = { ...base, weeklyRateKg: goal, calibratedTdee: tdee, startWeightKg: start, targetWeightKg: target };
   const days = Array.from({ length: 31 }, (_, i) => addDaysIso(TODAY, i - 30));
   const weightLogs: WeightLogEntry[] = days.map((date, i) => ({ id: `w${i}`, date, weightKg: 76 + (rate / 7) * i, createdAt: i }));
   const foodLogs: FoodLogEntry[] = eat === 0 ? [] : days.map((date, i) => ({
@@ -27,6 +27,29 @@ function person({ goal, rate, eat = 1600, tdee = 2150, sleep = 7.6, unit }: Case
   return { pace, adaptive, checkIn: adaptive.weeklyCheckIn, eats: adaptive.avgIntake21d };
 }
 const all = (p: Pace, lang: 'zh' | 'en') => [p.headline, p.explanation, ...p.steps].map((s) => s[lang]).join(' ');
+
+describe('someone who got to where they wanted to be', () => {
+  const at = (targetWeightKg: number, c: Case) => {
+    const { pace, adaptive } = person({ ...c, target: targetWeightKg });
+    return { pace, adaptive };
+  };
+  it('is not told to keep losing', () => {
+    const { pace } = at(75, { goal: -0.5, rate: -0.5 });
+    expect(pace.status).toBe('arrived');
+    expect(all(pace, 'zh')).toContain('每天的量还是按减重算的');
+    expect(all(pace, 'en')).toContain('still set for losing');
+    expect(all(pace, 'zh')).not.toMatch(/正好|太快|再砍/);
+  });
+  it('is not told to keep gaining', () => {
+    const { pace } = at(76.5, { goal: 0.2, rate: 0.2, eat: 2400, start: 70 });
+    expect(pace.status).toBe('arrived');
+    expect(all(pace, 'zh')).toContain('按增重算的');
+  });
+  it('is told nothing of it while there is still a way to go, or once they hold', () => {
+    expect(at(70, { goal: -0.5, rate: -0.5 }).pace.status).not.toBe('arrived');
+    expect(at(74, { goal: 0, rate: 0 }).pace.status).toBe('steady');
+  });
+});
 
 describe('how the last two weeks went', () => {
   it('counts days the way the food page does, without the day still being eaten', () => {

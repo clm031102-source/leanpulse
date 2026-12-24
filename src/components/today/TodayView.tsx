@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { toHhMm } from '@/lib/clock';
 import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { tr } from '@/lib/i18n';
-import { kcalForMeal } from '@/lib/nextStep';
+import { kcalForMeal, missedMeals } from '@/lib/nextStep';
 import { computeDailyVitalityScore } from '@/lib/nutrition';
 import { useDayData, type DayData } from '@/lib/useDayData';
 import type { MealType } from '@/types/health';
@@ -42,12 +42,12 @@ export function TodayView() {
     return {
       mealType: upcoming,
       minutes: Math.max(MEAL_DEFAULT_MINUTES[upcoming], nowMinutes),
-      kcal: kcalForMeal(left, upcoming, logged),
+      kcal: kcalForMeal(left, upcoming, logged, missedMeals(upcoming, logged, next.usual)),
     };
-  }, [isToday, left, logged, nowMinutes]);
+  }, [isToday, left, logged, nowMinutes, next.usual]);
 
   const budgetFor = (m: MealType) =>
-    m === 'snack' ? Math.min(Math.max(0, left), 250) : kcalForMeal(Math.max(0, left), m, logged);
+    m === 'snack' ? Math.min(Math.max(0, left), 250) : kcalForMeal(Math.max(0, left), m, logged, missedMeals(m, logged, next.usual));
 
   const active = dial.meals.find((m) => m.key === activeKey) ?? null;
 

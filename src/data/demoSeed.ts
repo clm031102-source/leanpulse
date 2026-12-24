@@ -65,6 +65,9 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   },
 ];
 
+/** The sample starts this many days before the day it is paused on */
+const SAMPLE_DAYS = 84;
+
 export function createDefaultProfile(todayIso: string): UserProfile {
   return {
     name: '林晨',
@@ -98,8 +101,13 @@ export function createDefaultProfile(todayIso: string): UserProfile {
     fastingProtocol: '16:8',
     customFastingHours: 16,
     onboardingCompleted: true,
-    startDate: addDaysIso(todayIso, -84),
+    startDate: addDaysIso(todayIso, -SAMPLE_DAYS),
   };
+}
+
+/** The sample's person has already been calibrated once, and eats inside a 14:10 window */
+function sampleProfile(todayIso: string): UserProfile {
+  return { ...createDefaultProfile(todayIso), calibratedTdee: 2150, fastingProtocol: '14:10' };
 }
 
 /** Deterministic pseudo-random helper so demo data stays realistic and reproducible */
@@ -127,12 +135,7 @@ const DINNERS_OUT = new Set([1, 9, 13, 20, 26, 37, 44, 48, 57, 66, 73, 80]);
  * occasional social dinners, sleep correlations, strength/cardio sessions, and habit streaks.
  */
 export function createDemoHealthState(todayIso: string = toLocalIsoDate()): HealthDataState {
-  const profile: UserProfile = {
-    ...createDefaultProfile(todayIso),
-    // This person has already been calibrated once, and eats inside a 14:10 window
-    calibratedTdee: 2150,
-    fastingProtocol: '14:10',
-  };
+  const profile = sampleProfile(todayIso);
   const foodLogs: FoodLogEntry[] = [];
   const weightLogs: WeightLogEntry[] = [];
   const bodyMeasurements: BodyMeasurementEntry[] = [];
@@ -143,7 +146,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
   const habitCheckIns: Record<string, string[]> = {};
 
   let strengthDays = 0;
-  const totalDays = 84;
+  const totalDays = SAMPLE_DAYS;
   const startW = 81.2;
   const endTrueW = 75.3; // ~5.9 kg true fat loss over 12 weeks (~0.49 kg/wk)
 
@@ -566,6 +569,27 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     fastingSessions,
     checkInHistory: [],
   };
+}
+
+/** The day the sample is paused on */
+export function sampleDay(sample: Pick<HealthDataState, 'profile'>): string {
+  return addDaysIso(sample.profile.startDate, SAMPLE_DAYS);
+}
+
+/**
+ * The sample made again for today, so that someone who looked around and comes back another
+ * day finds it full and not abandoned. Null means leave things as they are: as soon as anything
+ * in it is theirs, it stays word for word.
+ */
+export function sampleForToday(state: HealthDataState, todayIso: string): HealthDataState | null {
+  if (!state.preferences?.showDemoBanner || state.updatedAt || !state.profile?.startDate) return null;
+  const made = sampleDay(state);
+  if (made === todayIso) return null;
+  // 2.x did not note every change. The person in its sample was another one, so it stays too.
+  const { clock } = state.profile;
+  if (JSON.stringify(state.profile) !== JSON.stringify({ ...sampleProfile(made), clock })) return null;
+  const fresh = createDemoHealthState(todayIso);
+  return { ...fresh, profile: { ...fresh.profile, clock }, preferences: state.preferences, updatedAt: 0 };
 }
 
 /** Creates a clean fresh user state when user chooses "清空演示数据，开启我的真实记录" */

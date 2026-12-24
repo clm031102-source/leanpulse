@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { goalDirection, goalReached } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import { simulateWhatIfTrajectory } from '@/lib/labelAndSimulator';
 import { LEAST_PACE_KG } from '@/lib/nutrition';
@@ -9,13 +10,16 @@ import { useLocale } from '@/lib/useLocale';
 import { Slider } from '@/components/ui/Slider';
 
 export function WhatIf({
-  weightKg, targetKg, weeklyRateKg, planned = false, date, unit,
+  startKg, weightKg, targetKg, weeklyRateKg, planned = false, light = false, date, unit,
 }: {
+  startKg: number;
   weightKg: number;
   targetKg: number;
   weeklyRateKg: number;
   /** The scale cannot tell the pace yet, so this is the planned one */
   planned?: boolean;
+  /** Underweight already, so nothing here should help them lose more */
+  light?: boolean;
   date: string;
   unit: WeightUnit;
 }) {
@@ -34,15 +38,17 @@ export function WhatIf({
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
   const u = weightUnitLabel(unit);
 
-  if (targetKg > weightKg + 0.1) {
+  const goal = { startWeightKg: startKg, targetWeightKg: targetKg };
+  const reached = goalReached(goal, weightKg);
+  if (light || (goalDirection(goal) > 0 && !reached)) {
     return (
       <Card>
-        <p className="font-display text-[28px] leading-tight text-ink">{tr(locale, '你在增重', 'You are gaining')}</p>
+        <p className="font-display text-[28px] leading-tight text-ink">{light ? tr(locale, '体重已经够轻了', 'You are light enough') : tr(locale, '你在增重', 'You are gaining')}</p>
         <p className="mt-2 text-sm text-ink-2">{tr(locale, '这一页算的是怎么减得更快，现在先用不上。', 'This page works out how to lose faster, so there is nothing for it to do now.')}</p>
       </Card>
     );
   }
-  if (weightKg <= targetKg + 0.1) {
+  if (reached || weightKg <= targetKg + 0.1) {
     return (
       <Card>
         <p className="font-display text-[28px] leading-tight text-ink">{tr(locale, '已经到目标了', 'You are at your goal')}</p>

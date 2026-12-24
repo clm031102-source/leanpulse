@@ -3,7 +3,9 @@ import { dateAtMinutes, isSameLocalDate, minutesOfDay } from '@/lib/clock';
 import {
   addDaysIso,
   dateTimeMs,
+  dayTicks,
   diffDaysIso,
+  formatPastDay,
   formatTime,
   getWeekDates,
   getWeekdayKey,
@@ -55,5 +57,20 @@ describe('Beijing date and clock', () => {
       '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31',
       '2027-01-01', '2027-01-02', '2027-01-03',
     ]);
+  });
+});
+
+describe('days in the past', () => {
+  it('bring their year once leaving it out could mislead', () => {
+    expect(formatPastDay('2026-12-05', '2026-12-24')).toBe('12/05');
+    expect(formatPastDay('2025-12-05', '2026-02-24')).toBe('12/05');
+    expect(formatPastDay('2024-12-05', '2026-12-24')).toBe('2024/12/05');
+    expect(formatPastDay('2025-12-20', '2026-12-24')).toBe('2025/12/20');
+  });
+
+  it('are months of a year under a chart that covers years', () => {
+    expect(dayTicks(['2026-12-01', '2026-12-24'])).toEqual(['12/01', '12/24']);
+    expect(dayTicks(['2024-12-05', '2025-02-02', '2026-12-24'])).toEqual(['2024/12', '2025/2', '2026/12']);
+    expect(dayTicks([])).toEqual([]);
   });
 });

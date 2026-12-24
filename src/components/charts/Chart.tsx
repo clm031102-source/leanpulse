@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { labelIndices, niceTicks } from './scale';
+import { labelGap, labelIndices, niceTicks } from './scale';
 
 export interface Series {
   id: string;
@@ -153,7 +153,7 @@ export function Chart({
               </text>
             </g>
           ))}
-          {labelIndices(n, iw).map((i) => (
+          {labelIndices(n, iw, labelGap(ticks)).map((i) => (
             <text key={i} x={Math.min(W - R - 2, Math.max(L, x(i)))} y={height - 6} textAnchor={i === n - 1 && !bars.length ? 'end' : 'middle'} fontSize={12} fill="var(--ink-3)">
               {ticks[i]}
             </text>

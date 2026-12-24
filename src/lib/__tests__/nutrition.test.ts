@@ -12,6 +12,7 @@ import {
   scaleFoodMacros,
 } from '@/lib/nutrition';
 import { createDemoHealthState, createDefaultProfile } from '@/data/demoSeed';
+import { addDaysIso } from '@/lib/date';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 
 describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
@@ -126,6 +127,44 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
       today,
     );
     expect(streak.currentStreak).toBeGreaterThanOrEqual(14);
+  });
+
+  describe('streaks of people who have been here for years', () => {
+    const day = (ago: number) => addDaysIso(today, -ago);
+    const run = (from: number, to = 0) => Array.from({ length: from - to + 1 }, (_, i) => day(from - i));
+    const stats = (dates: string[], passes: string[] = []) =>
+      computeHabitStreakStats(
+        [], {},
+        dates.map((date) => ({ id: `f${date}`, date, mealType: 'lunch', name: '饭', grams: 100, servingLabel: '', calories: 100, protein: 1, carbs: 1, fat: 1, fiber: 0, timestamp: 0 })),
+        dates.map((date) => ({ id: `w${date}`, date, amountMl: 300, timestamp: 0 })),
+        passes, today,
+      );
+
+    it('keeps counting past a year', () => {
+      expect(stats(run(399)).currentStreak).toBe(400);
+    });
+
+    it('remembers the longest run, however long ago it was', () => {
+      const s = stats([...run(400, 371), ...run(2)]);
+      expect(s.currentStreak).toBe(3);
+      expect(s.bestStreak).toBe(30);
+    });
+
+    it('goes on giving rest passes after years of using them', () => {
+      const used = Array.from({ length: 20 }, (_, i) => day(150 + i * 28));
+      expect(stats(run(729).filter((d) => !used.includes(d)), used).availableShields).toBe(3);
+    });
+
+    it('gives one for seven days and shows no more than three', () => {
+      expect(stats(run(5)).availableShields).toBe(0);
+      expect(stats(run(6)).availableShields).toBe(1);
+      expect(stats(run(60)).availableShields).toBe(3);
+      expect(stats(run(13).filter((d) => d !== day(5)), [day(5)]).availableShields).toBe(0);
+    });
+
+    it('is nothing for someone with no records', () => {
+      expect(stats([])).toMatchObject({ currentStreak: 0, bestStreak: 0, availableShields: 0 });
+    });
   });
 
   it('enforces safe minimum calorie floors for female (1200) and male (1400) extreme cuts', () => {
