@@ -6,7 +6,7 @@ import { guessMealType } from '@/lib/dayClock';
 import { isOwnEstimate, learnFoods, usualFoodsAt } from '@/lib/foodMemory';
 import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
 import { estimateExerciseBurn, scaleFoodMacros } from '@/lib/nutrition';
-import { macrosFor, parseQuickLog, portionOf, type QuickItem, type QuickUnknown } from '@/lib/quickLog';
+import { itemMinutes, macrosFor, parseQuickLog, portionOf, type QuickFood, type QuickItem, type QuickUnknown } from '@/lib/quickLog';
 import { useDayData } from '@/lib/useDayData';
 import { cn } from '@/lib/cn';
 import { lastSets, liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
@@ -57,6 +57,7 @@ export function QuickLogSheet() {
   const [mealPick, setMealPick] = useState<MealType | null>(preset.mealType ?? null);
   const [mealTapped, setMealTapped] = useState(false);
   const [time, setTime] = useState<number | null>(preset.minutes ?? null);
+  const [timeTapped, setTimeTapped] = useState(false);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
   const [grams, setGrams] = useState<Record<number, number>>({});
   const [manual, setManual] = useState<Record<number, { kcal?: string; protein?: string }>>({});
@@ -98,10 +99,18 @@ export function QuickLogSheet() {
     setOpenRow(null);
   };
 
-  // "中午…" in the sentence moves the buttons; tapping one of them moves the whole sentence
-  const meals = new Set(items.flatMap((i) => (i.kind === 'food' || i.kind === 'unknown' ? [i.mealType] : [])));
-  const oneMeal = meals.size === 1 ? [...meals][0] : null;
-  const shownMeal = mealTapped ? meal : (oneMeal ?? meal);
+  // "中午…" in the sentence moves the buttons, and a button tapped after that moves the meal. With several
+  // meals in one sentence each keeps its own time, and the buttons are for what the sentence left open.
+  const eaten = items.filter((x, i): x is QuickFood | QuickUnknown => (x.kind === 'food' || x.kind === 'unknown') && !removed.has(i));
+  const open = eaten.filter((x) => !x.placed);
+  const moments = new Set(eaten.map((x) => `${x.date} ${x.mealType} ${itemMinutes(x, data.now)}`));
+  const oneMeal = eaten.length > 0 && open.length === 0 && moments.size === 1 ? eaten[0] : null;
+  const severalMeals = eaten.length > 0 && open.length === 0 && !oneMeal;
+  const shownMeal = oneMeal && !mealTapped ? oneMeal.mealType : meal;
+  const shownTime = itemMinutes(
+    { mealType: shownMeal, date: (oneMeal ?? open[0])?.date ?? data.date, minutes: oneMeal && !timeTapped ? oneMeal.minutes : time },
+    data.now,
+  );
 
   /** Choosing another food for a row, or none of them, changes what the row is */
   const resolve = (said: QuickItem, i: number): QuickItem => {
@@ -113,7 +122,7 @@ export function QuickLogSheet() {
       return { ...said, lift: { ...said.lift, sets } };
     }
     if (said.kind !== 'food' && said.kind !== 'unknown') return said;
-    const item = mealTapped && oneMeal ? { ...said, mealType: meal } : said;
+    const item = oneMeal && said.placed ? { ...said, mealType: mealTapped ? meal : said.mealType, minutes: timeTapped ? time : said.minutes } : said;
     const pick = swapped[i];
     if (pick === null) return { ...item, kind: 'unknown' };
     const food = pick ?? (item.kind === 'food' ? item.food : undefined);
@@ -232,10 +241,11 @@ export function QuickLogSheet() {
   /** Which day a row goes to, when that is not the day on screen */
   const dayOf = (item: QuickItem) => (item.date === data.date ? '' : `${item.date.slice(5).replace('-', '/')} `);
 
-  /** Where the number came from, and which meal it goes to when that is not the one picked */
+  /** Where the number came from, and which meal it goes to when the buttons do not say so */
   const note = (item: Extract<QuickItem, { kind: 'food' }>): string => {
-    const where = item.mealType !== shownMeal || item.date !== data.date
-      ? `${dayOf(item)}${tr(locale, MEAL_LABEL[item.mealType].zh, MEAL_LABEL[item.mealType].en)}${tr(locale, '，', ', ')}`
+    const own = severalMeals || (!oneMeal && item.placed);
+    const where = own || item.date !== data.date
+      ? `${dayOf(item)}${tr(locale, MEAL_LABEL[item.mealType].zh, MEAL_LABEL[item.mealType].en)}${own ? ` ${toHhMm(itemMinutes(item, data.now))}` : ''}${tr(locale, '，', ', ')}`
       : '';
     if (item.kcal !== undefined) return where + tr(locale, '按你说的热量', 'Your own figure');
     if (item.guess) return where + tr(locale, `按「${shortFoodName(item.food.name)}」算的`, `Counted as ${item.food.enName ?? item.food.name}`);
@@ -269,32 +279,35 @@ export function QuickLogSheet() {
         className="w-full resize-none rounded-2xl bg-ink/7 px-4 py-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:bg-ink/10"
       />
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Segmented
-          label={tr(locale, '记到哪一餐', 'Which meal')}
-          value={shownMeal}
-          onChange={(m) => {
-            setMealPick(m);
-            setMealTapped(true);
-          }}
-          options={(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => ({
-            id: m,
-            label: tr(locale, MEAL_LABEL[m].zh, MEAL_LABEL[m].en),
-          }))}
-        />
-        <label className="flex h-9 items-center gap-2 rounded-full bg-ink/8 px-3.5 text-xs text-ink-2">
-          {tr(locale, '时间', 'Time')}
-          <TimeField
-            minutes={time ?? startMinutes}
-            label={tr(locale, '吃的时间', 'Time eaten')}
-            onCommit={(m) => {
-              setTime(m);
-              if (preset.mealType === undefined) setMealPick(guessMealType(m));
+      {!severalMeals && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Segmented
+            label={tr(locale, '记到哪一餐', 'Which meal')}
+            value={shownMeal}
+            onChange={(m) => {
+              setMealPick(m);
+              setMealTapped(true);
             }}
-            className="w-11 text-xs font-semibold text-ink"
+            options={(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => ({
+              id: m,
+              label: tr(locale, MEAL_LABEL[m].zh, MEAL_LABEL[m].en),
+            }))}
           />
-        </label>
-      </div>
+          <label className="flex h-9 items-center gap-2 rounded-full bg-ink/8 px-3.5 text-xs text-ink-2">
+            {tr(locale, '时间', 'Time')}
+            <TimeField
+              minutes={shownTime}
+              label={tr(locale, '吃的时间', 'Time eaten')}
+              onCommit={(m) => {
+                setTime(m);
+                setTimeTapped(true);
+                if (preset.mealType === undefined && !mealTapped) setMealPick(guessMealType(m));
+              }}
+              className="w-11 text-xs font-semibold text-ink"
+            />
+          </label>
+        </div>
+      )}
 
       {shown.length > 0 ? (
         <>

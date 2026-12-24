@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuickLogSheet } from '@/components/modals/QuickLogSheet';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -72,5 +72,86 @@ describe('the log sheet', () => {
     save();
     expect(s().foodLogs).toHaveLength(1);
     expect(screen.getByLabelText('用一句话记录')).toHaveValue('一份佛跳墙');
+  });
+});
+
+describe('the time a meal is put down for', () => {
+  const box = () => screen.getByLabelText('吃的时间') as HTMLInputElement;
+  const setTime = (time: string) => {
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: time } });
+    fireEvent.blur(box());
+  };
+  const saved = () => s().foodLogs.map((f) => [f.name, f.mealType, f.eatenAt]);
+
+  beforeEach(() => {
+    // 17:20 in Beijing
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T09:20:00Z') });
+    s().resetToFreshProfile({ name: 'Test', startWeightKg: 71 });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('is when it was eaten, not when it is being typed', () => {
+    type('中午一碗牛肉面');
+    expect(screen.getByRole('button', { name: '午餐' })).toHaveAttribute('aria-pressed', 'true');
+    expect(box().value).toBe('12:15');
+  });
+
+  it('is the hour they said', () => {
+    type('早上8点两个鸡蛋');
+    expect(box().value).toBe('08:00');
+  });
+
+  it('is now when the sentence does not say', () => {
+    type('一碗牛肉面');
+    expect(box().value).toBe('17:20');
+    save();
+    expect(saved()).toEqual([['牛肉面', 'dinner', '17:20']]);
+  });
+
+  it('can be set by hand, whatever part of the day the sentence names', () => {
+    type('中午一碗牛肉面');
+    setTime('14:30');
+    expect(box().value).toBe('14:30');
+    save();
+    expect(saved()).toEqual([['牛肉面', 'lunch', '14:30']]);
+  });
+
+  it('moves with the meal that is tapped', () => {
+    type('一碗牛肉面');
+    fireEvent.click(screen.getByRole('button', { name: '午餐' }));
+    expect(box().value).toBe('12:15');
+  });
+
+  it('comes from the sentence rather than from where the sheet was opened', () => {
+    act(() => s().openQuickLog({ mealType: 'dinner', minutes: 18 * 60 + 40 }));
+    render(<QuickLogSheet />);
+    expect(box().value).toBe('18:40');
+    fireEvent.change(screen.getByLabelText('用一句话记录'), { target: { value: '中午一碗牛肉面' } });
+    expect(box().value).toBe('12:15');
+    save();
+    expect(saved()).toEqual([['牛肉面', 'lunch', undefined]]);
+  });
+
+  it('is shown for each meal when there are several, with no buttons that would do nothing', () => {
+    type('早上两个鸡蛋，中午一碗牛肉面');
+    expect(screen.queryByLabelText('吃的时间')).toBeNull();
+    expect(screen.queryByRole('button', { name: '午餐' })).toBeNull();
+    expect(screen.getByText(/^早餐 08:00/)).toBeInTheDocument();
+    expect(screen.getByText(/^午餐 12:15/)).toBeInTheDocument();
+  });
+
+  it('is the usual hour of that meal on another day', () => {
+    type('昨天一碗牛肉面');
+    expect(box().value).toBe('18:40');
+    expect(screen.getByText(/^12\/23 晚餐，/)).toBeInTheDocument();
+  });
+
+  it('set by hand only moves what the sentence left open', () => {
+    type('一个苹果，中午一碗牛肉面');
+    expect(screen.getByText(/^午餐 12:15/)).toBeInTheDocument();
+    setTime('16:00');
+    save();
+    expect(saved()).toEqual([['苹果', 'snack', '16:00'], ['牛肉面', 'lunch', undefined]]);
   });
 });

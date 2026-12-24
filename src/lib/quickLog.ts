@@ -2,7 +2,7 @@ import { EXERCISE_PRESETS, MORE_SPORTS } from '@/data/exercisePresets';
 import { ENERGY, findAmounts, gramsOf, NUMBER, parseChineseNumber, spokenDecimals, typicalServing, usualUnit, type Amount } from '@/lib/amounts';
 import { addDaysIso } from '@/lib/date';
 import { findDates } from '@/lib/findDates';
-import { guessMealType, MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
+import { defaultEatenAt, guessMealType, MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { liftUnit } from '@/lib/lifts';
 import { readLifts, type LiftGaps } from '@/lib/readLifts';
 import { isKnownName, isNote, isPlaceOnly, isShop, readFoods, shield, stripFiller } from '@/lib/foodMatch';
@@ -30,6 +30,8 @@ interface FoodPiece {
   stated?: Partial<Pick<MacroValues, 'protein' | 'carbs' | 'fat'>>;
   mealType: MealType;
   minutes: number | null;
+  /** The sentence says when it was, so the buttons do not decide it */
+  placed?: true;
   date: string;
 }
 
@@ -647,6 +649,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
   let lastNight = false;
   let mealType: MealType = ctx.mealType ?? guessMealType(ctx.minutes ?? ctx.nowMinutes);
   let minutes: number | null = ctx.minutes ?? null;
+  let placed: { placed?: true } = {};
   const items: QuickItem[] = [];
   /** Where the foods of the latest clause that had any begin */
   let lastEaten = 0;
@@ -742,7 +745,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       const at = items.map((i) => i.kind).lastIndexOf('weight');
       const weight = items[at];
       if (weight?.kind === 'weight') items[at] = { ...weight, bodyFatPct: Number(fat[1]) };
-      else items.push({ kind: 'unknown', raw: fat[0].trim(), said: fat[0].trim(), amounts: [], mealType, minutes, date });
+      else items.push({ kind: 'unknown', raw: fat[0].trim(), said: fat[0].trim(), amounts: [], mealType, minutes, ...placed, date });
     }
 
     for (let measure; (measure = take(/(?:左|右|\bleft |\bright )?(腰围|臀围|胸围|臂围?|(?:手|大|上)臂围?|大腿围?|腿围|\bwaist|\bhips?|\bchest|\barm|\bthigh)\s*(?:是|为|:)?\s*(\d{2,3}(?:\.\d+)?)\s*(cm|厘米|in(?:ch(?:es)?)?)?(?![\d个gk克])/i)); ) {
@@ -862,6 +865,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       // "半小时前喝了杯咖啡"
       minutes = Math.max(0, Math.round(ctx.nowMinutes - (parseChineseNumber(ago[1]) ?? 0) * (ago[2] === '小时' ? 60 : 1)));
       mealType = guessMealType(minutes);
+      placed = { placed: true };
     }
     rest = rest.replace(new RegExp(`${NUMBER}\\s*个?\\s*(?:小时|分钟)(?:之|以)?(?:后|内)`, 'g'), ' ');
     const clock = readClock(rest);
@@ -869,11 +873,13 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       rest = clock.rest;
       minutes = clock.minutes;
       mealType = guessMealType(clock.minutes);
+      placed = { placed: true };
     }
     const meal = MEAL_WORDS.find(([, re]) => re.test(rest)) ?? (clock || ago ? undefined : DAY_PARTS.find(([, re]) => re.test(rest)));
     if (meal) {
       mealType = meal[0];
       if (!clock && !ago) minutes = null;
+      placed = { placed: true };
     }
     for (const [, re] of [...MEAL_WORDS, ...DAY_PARTS]) rest = rest.replace(re, ' ');
 
@@ -957,7 +963,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
           if (ml >= 20 && ml <= 6000) items.push({ kind: 'water', raw, ml, date });
           continue;
         }
-        const base = { raw, said, amounts: piece.amounts, mealType, minutes, date };
+        const base = { raw, said, amounts: piece.amounts, mealType, minutes, ...placed, date };
         const found = readFoods(name, ctx.catalog, ctx.words).map((hit) => (inches ? { ...hit, food: bySize(hit.food, Number(inches[1])) } : hit));
         if (!found.length) {
           if ((said.length >= 2 || /[肉鸭鹅鱼蟹菜瓜果豆酒糕饼粥面饭汤茶奶枣梨桃饺串]/.test(said)) && !CHATTER.test(said)) items.push({ kind: 'unknown', ...base, ...(piece.kcal ? { kcal: piece.kcal } : {}) });
@@ -988,15 +994,15 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
       const eaten = items[at];
       if (eaten?.kind === 'food') items[at] = { ...eaten, stated: { ...eaten.stated, ...stated }, macros: { ...eaten.macros, ...stated } };
       else if (eaten?.kind === 'unknown') items[at] = { ...eaten, stated: { ...eaten.stated, ...stated } };
-      else items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], stated, mealType, minutes, date });
+      else items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], stated, mealType, minutes, ...placed, date });
     }
     if (figure !== null && items.length === sofar) {
       // "中午800大卡", with nothing about what it was
       const label = MEAL_LABEL[mealType][/[一-龥]/.test(clause) ? 'zh' : 'en'];
-      items.push({ kind: 'unknown', raw: clause, said: label, amounts: [], kcal: figure, mealType, minutes, date });
+      items.push({ kind: 'unknown', raw: clause, said: label, amounts: [], kcal: figure, mealType, minutes, ...placed, date });
     }
     // "两个鸡蛋，一杯": a cup of what?
-    if (cutUp.length > 1 && items.length === sofar && isAmountOnly(clause)) items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], mealType, minutes, date });
+    if (cutUp.length > 1 && items.length === sofar && isAmountOnly(clause)) items.push({ kind: 'unknown', raw: clause, said: clause, amounts: [], mealType, minutes, ...placed, date });
     const share = some?.slice(1).find(Boolean);
     if (share) {
       const part = share === '大半' ? 0.7 : share === '小半' ? 0.4 : (parseChineseNumber(share) ?? 0.5);
@@ -1033,7 +1039,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
   return items.filter((i, at) => !saidAgain(i) && !(ate && ((i.kind === 'unknown' && isShop(i.said)) || (i.kind === 'food' && listed(i, at)))));
 }
 
-/** Where an item with no stated time should sit on the dial */
-export function itemMinutes(item: { mealType: MealType; minutes: number | null }): number {
-  return item.minutes ?? MEAL_DEFAULT_MINUTES[item.mealType];
+/** When a meal will be put down as eaten: the hour they said, else now if that fits the meal, else its usual hour */
+export function itemMinutes(item: { mealType: MealType; minutes: number | null; date: string }, now: Date): number {
+  return item.minutes ?? defaultEatenAt(item.mealType, item.date, now) ?? MEAL_DEFAULT_MINUTES[item.mealType];
 }
