@@ -73,7 +73,8 @@ export function BodyTrend({ date, unit, weightKg }: { date: string; unit: Weight
   const short = mean(sleep.filter((p) => p.sleepHours < 6.5));
   const long = mean(sleep.filter((p) => p.sleepHours >= 7));
 
-  const upTo = measurements.filter((m) => m.date <= date);
+  // The command line tool can add an older one at the end
+  const upTo = measurements.filter((m) => m.date <= date).sort((a, b) => (a.date < b.date ? -1 : 1));
   const latest = upTo[upTo.length - 1];
   const u = weightUnitLabel(unit);
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));

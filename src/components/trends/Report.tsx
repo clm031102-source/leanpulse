@@ -49,7 +49,7 @@ export function Report({
     () => analyzeBodyCompositionAndDeficit({ profile, weightLogs, foodLogs, exerciseLogs, referenceDateIso: date, windowDays: 30, weightUnit: unit }),
     [profile, weightLogs, foodLogs, exerciseLogs, date, unit],
   );
-  const waists = measurements.filter((m) => m.waistCm && m.date <= date);
+  const waists = measurements.filter((m) => m.waistCm && m.date <= date).sort((a, b) => (a.date < b.date ? -1 : 1));
   const waist = waists.at(-1);
   const waistBefore = waists.find((m) => m.date >= from) ?? waists[0];
   const bmi = calculateBmi(weightKg, profile.heightCm);
