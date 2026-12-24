@@ -25,6 +25,7 @@ export function WeekStrip({ today }: { today: string }) {
         const on = d.date === selected;
         const dt = parseIsoDate(d.date);
         const over = d.kcal > d.target * 1.08;
+        const day = d.date === today ? tr(locale, '今天', 'Today') : `${tr(locale, ZH[dt.getUTCDay()], EN[dt.getUTCDay()])} ${dt.getUTCDate()}`;
         const summary = d.kcal
           ? tr(locale, `${Math.round(d.kcal)} / ${d.target} 千卡`, `${Math.round(d.kcal)} / ${d.target} kcal`)
           : tr(locale, '没有记录', 'nothing logged');
@@ -33,7 +34,7 @@ export function WeekStrip({ today }: { today: string }) {
             key={d.date}
             type="button"
             aria-pressed={on}
-            aria-label={`${d.date} ${summary}`}
+            aria-label={tr(locale, `${day}，${summary}`, `${day}, ${summary}`)}
             title={summary}
             onClick={() => setSelectedDate(d.date)}
             className={cn(
@@ -43,7 +44,7 @@ export function WeekStrip({ today }: { today: string }) {
           >
             <MiniDial meals={d.meals} fill={d.kcal / Math.max(1, d.target)} over={over} className="h-12 w-12 sm:h-16 sm:w-16" />
             <span className={cn('mt-0.5 text-xs tabular-nums', on ? 'font-semibold text-ink' : 'text-ink-3')}>
-              {d.date === today ? tr(locale, '今天', 'Today') : `${tr(locale, ZH[dt.getUTCDay()], EN[dt.getUTCDay()])} ${dt.getUTCDate()}`}
+              {day}
             </span>
           </button>
         );

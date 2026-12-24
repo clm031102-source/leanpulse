@@ -9,7 +9,7 @@ vi.mock('@/components/shell/CloudSyncManager', () => ({ CloudSyncManager: () => 
 
 const CJK = /[一-鿿]/;
 /** The language switch and the app's own name stay as they are */
-const OWN = /^(中文|轻律|LeanPulse 轻律)$/;
+const OWN = /^(中文|轻律|轻律 LeanPulse)$/;
 const SPOKEN = ['aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'title', 'alt'];
 
 /** Every Chinese text a person could read or hear on the page */

@@ -202,7 +202,7 @@ export function WeightTrend({
                   {[
                     tr(locale, '日期', 'Date'), tr(locale, '称出来', 'Scale'), tr(locale, '趋势', 'Trend'),
                     tr(locale, '差多少', 'Gap'), tr(locale, '体脂', 'Fat'), tr(locale, '当天感觉', 'Felt'), '',
-                  ].map((h, i) => <th key={i} className="py-2 pr-3 font-medium">{h}</th>)}
+                  ].map((h, i) => (h ? <th key={i} className="py-2 pr-3 font-medium">{h}</th> : <td key={i} />))}
                 </tr>
               </thead>
               <tbody>

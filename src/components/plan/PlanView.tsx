@@ -310,7 +310,7 @@ function WeekSection() {
               className={cn('cursor-pointer rounded-2xl px-4 py-3 text-left transition', same ? 'bg-yolk text-on-yolk' : 'bg-ink/8 text-ink hover:bg-ink/14')}
             >
               <span className="block text-sm font-semibold">{tr(locale, p.zh, p.en)}</span>
-              <span className={cn('mt-0.5 block text-xs', same ? 'opacity-80' : 'text-ink-3')}>{tr(locale, p.noteZh, p.noteEn)}</span>
+              <span className={cn('mt-0.5 block text-xs', same ? 'opacity-80' : 'text-ink-2')}>{tr(locale, p.noteZh, p.noteEn)}</span>
             </button>
           );
         })}

@@ -244,7 +244,7 @@ export function Chart({
           <caption>{label}</caption>
           <thead>
             <tr>
-              <th scope="col" />
+              <td />
               {series.map((s) => <th key={s.id} scope="col">{s.label}</th>)}
             </tr>
           </thead>

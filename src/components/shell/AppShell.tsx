@@ -173,7 +173,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
     <div className="flex min-h-screen flex-col md:flex-row">
       {/* Desktop rail */}
       <aside className="hidden w-[212px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
-        <button type="button" onClick={() => go('dashboard')} className="cursor-pointer px-3 text-left" aria-label="LeanPulse 轻律">
+        <button type="button" onClick={() => go('dashboard')} className="cursor-pointer px-3 text-left" aria-label="轻律 LeanPulse">
           <span className="font-display block text-[40px] leading-none text-ink">轻律</span>
           <span className="mt-1.5 block text-xs text-ink-3">LeanPulse</span>
         </button>

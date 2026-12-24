@@ -293,7 +293,6 @@ export function QuickLogSheet() {
                         type="button"
                         onClick={() => setOpenRow(openRow === i ? null : i)}
                         aria-expanded={openRow === i}
-                        aria-label={tr(locale, `${nameFor(item.said, item.food)}，换成别的食物`, `${foodLabel({ name: item.food.name, foodId: item.food.id }, locale)}, change food`)}
                         className="min-w-0 flex-1 cursor-pointer text-left"
                       >
                         <span className="flex items-center gap-1 text-sm font-medium text-ink">
@@ -301,6 +300,7 @@ export function QuickLogSheet() {
                           <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform', openRow === i && 'rotate-180')} />
                         </span>
                         <span className={cn('block text-xs', item.guess ? 'text-brine-t' : 'text-ink-3')}>{note(item)}</span>
+                        <span className="sr-only">{tr(locale, '换成别的食物', 'Change food')}</span>
                       </button>
                       <label className="flex shrink-0 items-center rounded-full bg-ink/8 pr-3 text-xs text-ink-2 focus-within:bg-ink/16">
                         <input
