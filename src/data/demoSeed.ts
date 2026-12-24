@@ -4,6 +4,7 @@ import type {
   FoodLogEntry,
   HabitDefinition,
   HealthDataState,
+  LiftEntry,
   SleepLogEntry,
   UserProfile,
   WaterLogEntry,
@@ -107,6 +108,17 @@ function seededNoise(seed: number): number {
   return x - Math.floor(x);
 }
 
+/** Two sessions taken in turn. The bar stays up while body weight comes down; a short night costs a rep. */
+function sampleLifts(turn: number, progress: number, tired: boolean): LiftEntry[] {
+  const lift = (id: string, kg: number, reps: number, sets: number): LiftEntry => ({
+    id,
+    sets: Array.from({ length: sets }, () => ({ kg, reps: tired ? reps - 1 : reps })),
+  });
+  return turn % 2 === 0
+    ? [progress < 0.7 ? lift('bench-press', 60, 8, 5) : lift('bench-press', 62.5, 7, 5), lift('squat', 90, progress < 0.6 ? 5 : 6, 4)]
+    : [lift('deadlift', 110, 5, 4), lift('pull-up', 0, progress < 0.5 ? 6 : progress < 0.8 ? 7 : 8, 4)];
+}
+
 /** Days ago with a dinner out. Irregular on purpose, like real life. */
 const DINNERS_OUT = new Set([1, 9, 13, 20, 26, 37, 44, 48, 57, 66, 73, 80]);
 
@@ -130,6 +142,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
   const dailySteps: Record<string, number> = {};
   const habitCheckIns: Record<string, string[]> = {};
 
+  let strengthDays = 0;
   const totalDays = 84;
   const startW = 81.2;
   const endTrueW = 75.3; // ~5.9 kg true fat loss over 12 weeks (~0.49 kg/wk)
@@ -237,6 +250,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         durationMin: isStrength ? 45 : 35,
         met: isStrength ? 5.0 : i % 3 === 0 ? 7.2 : 4.3,
         caloriesBurned: isStrength ? 295 : i % 3 === 0 ? 320 : 198,
+        lifts: isStrength ? sampleLifts(strengthDays++, progress, (i + 1) % 9 === 3) : undefined,
         timestamp: at((weekend ? 10 * 60 + 40 : 20 * 60 + 25) + n3 * 35),
       });
     } else if (isToday) {
