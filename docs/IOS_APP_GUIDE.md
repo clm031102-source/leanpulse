@@ -1,48 +1,40 @@
-# LeanPulse 轻律 · 苹果 iPhone 手机使用与原生 iOS App 打包指南
+# 在 iPhone 上用轻律
 
-LeanPulse（轻律）同时支持 **免编译 30 秒直装 iPhone 桌面 App（iOS Standalone PWA）** 以及 **真·原生 iOS App（Capacitor + Xcode）** 两种方式。
+三种装法。只想用起来，选第一种就行。
 
----
+## 一、添加到主屏幕（推荐）
 
-## 方式一：30 秒免编译安装到自己 iPhone（推荐，无需 Mac / 永久不掉签）
+1. 用 Safari 打开 https://clm031102-source.github.io/leanpulse/
+2. 点底部的分享图标（方框加向上的箭头）。
+3. 选“添加到主屏幕”，再点“添加”。
 
-LeanPulse 已针对 iOS Safari 深度定制：
-- 180×180 高清 `apple-touch-icon.png` 桌面图标
-- `apple-mobile-web-app-capable="yes"` 全屏无浏览器地址栏沉浸体验
-- 灵动岛 / 刘海屏与底部 Home Indicator 安全区适配 (`env(safe-area-inset-*)`)
-- Service Worker 本地离线缓存
-- 原生相册 / 最近截屏 / 相机直传 + **DeepSeek 官方多模态 API 直连识图自动填表**
+以后从桌面打开就是全屏的，有新版本会自己更新，打开过一次之后没有网络也能用。
 
-### 安装步骤
-1. 在 iPhone 上用 **Safari 浏览器** 打开：
-   `https://clm031102-source.github.io/leanpulse/`
-2. 点击 Safari 底部中间的 **「分享」** 图标（方框带向上箭头）。
-3. 下滑点击 **「添加到主屏幕」** → 右上角点击 **「添加」**。
-4. 回到 iPhone 桌面即可看到 **LeanPulse 轻律** 图标，点击即全屏运行！
+记录存在这台手机上。删掉图标，或者清除 Safari 的网站数据，记录可能会跟着没了，动手前先在“方案和数据”里导出备份，或者打开多设备同步。
 
-### 日常 5 秒截图自动记账工作流（配合 DeepSeek API）
-1. 在美团/饿了么/体脂秤/Apple Health/食品包装上随手 **截图或拍照**。
-2. 打开桌面上的 **LeanPulse 轻律**，点击右下角 **「✨ 识图」** 按钮（首次使用填入你的 DeepSeek API Key，仅存于本机）。
-3. 选刚拍的截图 → 点击 **「开始 AI 识图解析」** → 核对后点击 **「一键自动填入系统」**，饮食/体重/体脂/步数/运动/睡眠自动入账！
+## 二、下载 .ipa 自己签名
 
----
+[最新的 Release](https://github.com/clm031102-source/leanpulse/releases/latest) 里有 `LeanPulse-iOS-Unsigned.ipa`，用 Sideloadly 或 AltStore 签上自己的 Apple ID 就能装。免费的 Apple ID 每 7 天要续签一次。
 
-## 方式二：打包真·原生 iOS App（Capacitor + Xcode / TestFlight）
+## 三、用 Xcode 打包
 
-仓库根目录已预置 [`capacitor.config.ts`](../capacitor.config.ts)。在 macOS（装有 Xcode 15+）环境下执行：
+需要一台装了 Xcode 的 Mac。仓库里已经有 [`capacitor.config.ts`](../capacitor.config.ts)，照着做：
 
 ```bash
-# 1. 安装依赖与 Capacitor iOS 运行时
 npm install
-npm install @capacitor/core @capacitor/cli @capacitor/ios
-
-# 2. 构建前端产物并生成原生 iOS Xcode 工程
-npm run build
+VITE_BASE_PATH=/ npm run build
+npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/filesystem@7 @capacitor/share@7
 npx cap add ios
 npx cap sync ios
-
-# 3. 打开 Xcode，选择自己的 Apple ID 签名并连接 iPhone 点击 Run
 npx cap open ios
 ```
 
-> 说明：个人免费 Apple ID 可直接通过 Xcode 真机安装使用（每 7 天续签一次）；加入 Apple Developer Program 后可发布至 TestFlight 或 App Store 永久使用。如果不需要接入 Apple HealthKit 原生底层 API，**方式一（Safari 添加到主屏幕）体验几乎完全一致且永不掉签、自动获取每次更新**。
+最后两个插件（filesystem 和 share）是导出备份用的，少了它们，应用里导出的文件存不下来。
+
+在 Xcode 里选自己的 Apple ID 签名，连上手机点 Run。识图要用到相机和相册，记得在 `Info.plist` 里加上 `NSCameraUsageDescription` 和 `NSPhotoLibraryUsageDescription`，写法可以照抄[自动打包的流程](../.github/workflows/build-ios-ipa.yml)。
+
+## 用截图记一天
+
+1. 外卖订单、体脂秤、食品包装，截图或者拍下来。
+2. 打开轻律，点右上角的相机。第一次要填自己的 AI Key，只存在这台手机。
+3. 选好图，识别完先核对，再存。

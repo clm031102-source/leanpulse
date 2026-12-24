@@ -232,3 +232,41 @@
 - Same storage key and format. `eatenAt` on food records is the only new field, and it is optional. Data from 2.1.0 opens unchanged.
 
 **Tests**: 116. The week-ribbon tests left with that component; a few others changed because wording or the trend method changed.
+
+## 3.1.0
+
+**Records are safe**
+- Two windows on the same data join their records. The last one to save used to win.
+- A full `localStorage` moves the records to IndexedDB; if that fails too, the app says so instead of losing them quietly.
+- One copy a day, and one before a restore, a clear or a lossy sync, each a tap away.
+- Sync remembers unsent edits across a restart, compares records by the time they were edited, and compresses a vault the server would refuse (from about 200 days of records).
+- A restore is no longer undone by the next sync.
+- Phone apps: a download link does nothing in their web view, yet the app said "backup saved". Files now go through the system share sheet, and the app says saved only when they are.
+- One visit is enough to work offline, and an update no longer breaks windows that were left open.
+
+**Say it your way**
+- The sentence reader is rewritten: piece weights, oz / lb / cup / pint, run-on lists, shared dishes, figures of their own ("火锅 1500 大卡"), dates such as 12/20, several days in one sentence, sports by name, naps and deep sleep kept apart from the night, and things that did not happen.
+- 498 foods (115 before) with nicknames and piece weights. The single foods were checked against public tables.
+- The log teaches the app: a corrected food, its energy, the usual amount and dishes of their own are remembered.
+- On 95 sentences kept aside and never tuned against, 93 are read right and 2 wrong. 3.0 read 20 right and logged 10 wrong.
+- The time box shows, and keeps, the time a meal is saved at.
+
+**New**
+- Strength sets by sentence or by form, one session a day, and a card that tells whether strength holds while the weight comes down.
+- Any past entry can be edited as a whole, with undo.
+- Protein, water, steps, sleep and full logging days tick themselves from the records.
+- Home-screen shortcuts, a share target, and `?log=` / `?weigh` links. They fill in a sentence and never save it on their own.
+- The whole app in English. A test opens every page and dialog and fails on any Chinese left over.
+- Days follow Beijing time as before; outside it, they can follow the device.
+- After the update, one line says what changed. A new person never sees it.
+
+**Counted differently from 3.0**
+- A bowl of rice is 200 g (150 g before). A latte has whole milk, yogurt is sweetened, hot pot includes the sauce. Records made before stay as they were.
+
+**Compatibility**
+- Same storage key and format, only optional new fields. 2.1 and 3.0 data open unchanged, and 3.0 can still read what 3.1 wrote.
+- Update synced devices together: a device still on 3.0 can undo edits when it syncs.
+- A 3.0 page that is open while 3.1 goes live may need one refresh.
+- Opens on iPhones before iOS 16.4 as well: no regular-expression lookbehind in the source, and a test keeps it that way.
+
+**Tests**: 943, up from 258. All of them pass in Beijing, UTC and Pacific time.
