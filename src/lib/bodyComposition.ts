@@ -1,4 +1,4 @@
-import { addDaysIso, formatMonthDay } from '@/lib/date';
+import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import {
   calculateDailyTargetPlan,
   computeWeightTrendSeries,
@@ -61,6 +61,7 @@ export function analyzeBodyCompositionAndDeficit(params: {
   referenceDateIso: string;
   windowDays?: number;
   weightUnit?: AppPreferences['weightUnit'];
+  todayIso?: string;
 }): BodyCompositionSummary {
   const {
     profile,
@@ -70,6 +71,7 @@ export function analyzeBodyCompositionAndDeficit(params: {
     referenceDateIso,
     windowDays = 30,
     weightUnit = 'kg',
+    todayIso = toLocalIsoDate(),
   } = params;
 
   const weightSeries = computeWeightTrendSeries(weightLogs);
@@ -97,7 +99,8 @@ export function analyzeBodyCompositionAndDeficit(params: {
   let cumulativeDeficitKcal = 0;
   let loggedFoodDays = 0;
   for (const [date, intakeKcal] of foodByDate.entries()) {
-    if (intakeKcal <= 0) continue;
+    // Skip the day still in progress: its uneaten meals are not a deficit
+    if (intakeKcal <= 0 || date >= todayIso) continue;
     loggedFoodDays += 1;
     const exBurn = exByDate.get(date) ?? 0;
     const dayPlan = calculateDailyTargetPlan(profile, latestWeightKg, date, exBurn);

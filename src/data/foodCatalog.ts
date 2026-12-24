@@ -1,4 +1,5 @@
 import type { FoodItem, MealTemplate } from '@/types/health';
+import { EVERYDAY_FOODS } from '@/data/everydayFoods';
 
 export const FOOD_CATEGORIES: { id: FoodItem['category'] | 'all' | 'favorites'; labelZh: string; labelEn: string }[] = [
   { id: 'all', labelZh: '全部', labelEn: 'All' },
@@ -926,6 +927,7 @@ export const BUILTIN_FOODS: FoodItem[] = [
     defaultServingGrams: 36,
     tags: ['解馋优选', '低卡'],
   },
+  ...EVERYDAY_FOODS,
 ];
 
 export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [

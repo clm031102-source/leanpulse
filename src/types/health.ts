@@ -120,6 +120,8 @@ export interface FoodLogEntry {
   fat: number;
   fiber: number;
   timestamp: number;
+  /** Local time the food was eaten, 'HH:mm'. Absent on records from before v3. */
+  eatenAt?: string;
 }
 
 export interface WeightLogEntry {

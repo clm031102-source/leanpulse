@@ -12,10 +12,10 @@ import type {
   WeekdayKey,
   WeightLogEntry,
 } from '@/types/health';
-import { addDaysIso, diffDaysIso, getWeekDates, getWeekdayKey } from '@/lib/date';
+import { addDaysIso, diffDaysIso, getWeekDates, getWeekdayKey, toLocalIsoDate } from '@/lib/date';
+import { fitWeightTrend } from '@/lib/weightTrend';
 
 export const KCAL_PER_KG = 7700;
-const EMA_ALPHA_PER_DAY = 0.1;
 
 export const ACTIVITY_MULTIPLIERS: Record<
   ActivityLevel,
@@ -237,15 +237,16 @@ export interface DailyWeightPoint {
   date: string;
   scaleKg: number;
   trendKg: number;
+  /** Slope of the trend on this day, kg per week */
+  weeklyRateKg: number;
+  /** One standard deviation of the trend value */
+  trendSdKg: number;
   bodyFatPct?: number;
   mood?: WeightLogEntry['mood'];
   entryId: string;
 }
 
-/**
- * Deduplicates by date (latest entry wins) and computes time-adjusted EMA trend
- * alphaEff = 1 - (1 - 0.1)^deltaDays (adapted from openCalory / MacroFactor concept)
- */
+/** One reading per day (the latest wins), with the lag-free trend from weightTrend.ts */
 export function computeWeightTrendSeries(entries: WeightLogEntry[]): DailyWeightPoint[] {
   const byDate = new Map<string, WeightLogEntry>();
   for (const e of entries) {
@@ -257,29 +258,30 @@ export function computeWeightTrendSeries(entries: WeightLogEntry[]): DailyWeight
   }
 
   const sorted = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const out: DailyWeightPoint[] = [];
-  let trend: number | null = null;
-  let prevDate: string | null = null;
+  if (sorted.length === 0) return [];
+  const trend = fitWeightTrend(
+    sorted.map((e) => ({ day: diffDaysIso(sorted[0].date, e.date), kg: e.weightKg })),
+  );
+  return sorted.map((e, i) => ({
+    date: e.date,
+    scaleKg: Number(e.weightKg.toFixed(2)),
+    trendKg: Number(trend[i].trendKg.toFixed(2)),
+    weeklyRateKg: Number(trend[i].weeklyRateKg.toFixed(2)),
+    trendSdKg: Number(trend[i].sdKg.toFixed(2)),
+    bodyFatPct: e.bodyFatPct,
+    mood: e.mood,
+    entryId: e.id,
+  }));
+}
 
-  for (const e of sorted) {
-    if (trend === null || prevDate === null) {
-      trend = e.weightKg;
-    } else {
-      const delta = Math.max(1, diffDaysIso(prevDate, e.date));
-      const alphaEff = 1 - Math.pow(1 - EMA_ALPHA_PER_DAY, delta);
-      trend = trend + alphaEff * (e.weightKg - trend);
-    }
-    prevDate = e.date;
-    out.push({
-      date: e.date,
-      scaleKg: Number(e.weightKg.toFixed(2)),
-      trendKg: Number(trend.toFixed(2)),
-      bodyFatPct: e.bodyFatPct,
-      mood: e.mood,
-      entryId: e.id,
-    });
-  }
-  return out;
+/** Trend change over the last `days` calendar days (not the last `days` readings) */
+export function trendDeltaOverDays(series: DailyWeightPoint[], endIso: string, days: number): number {
+  const upTo = series.filter((p) => p.date <= endIso);
+  const last = upTo[upTo.length - 1];
+  if (!last || upTo.length < 2) return 0;
+  const from = addDaysIso(last.date, -days);
+  const base = [...upTo].reverse().find((p) => p.date <= from) ?? upTo[0];
+  return Number((last.trendKg - base.trendKg).toFixed(2));
 }
 
 export interface TdeeSeriesPoint {
@@ -327,6 +329,7 @@ export function computeAdaptiveTdee(
   foodLogs: FoodLogEntry[],
   weightLogs: WeightLogEntry[],
   referenceDateIso: string,
+  todayIso: string = toLocalIsoDate(),
 ): AdaptiveTdeeReport {
   const REQUIRED_FOOD_DAYS = 10;
   const REQUIRED_WEIGH_INS = 4;
@@ -356,6 +359,8 @@ export function computeAdaptiveTdee(
 
     for (let i = 0; i < WINDOW_DAYS; i++) {
       const d = addDaysIso(startDate, i);
+      // Today is still being eaten: counting it as a full day drags the average down
+      if (d >= todayIso) continue;
       const kcal = calByDate.get(d) ?? 0;
       if (kcal >= partialFloor) {
         loggedFoodDays++;
@@ -507,12 +512,20 @@ export interface WeeklyCaloriePool {
   daysElapsed: number;
   daysRemaining: number;
   suggestedDailyForRestOfWeek: number;
+  /** Finished days this week with nothing logged. They count as neutral, never as savings. */
+  unloggedDays: number;
+  /** Budget minus intake over finished, logged days (plus any overshoot so far today) */
+  bankedKcal: number;
   status: 'on-track' | 'flex-buffer' | 'gentle-rebalance';
   messageZh: string;
+  messageEn: string;
 }
 
 /**
- * Anti-guilt Weekly Rolling Calorie Pool ("本周弹性热量池")
+ * Weekly flexible budget.
+ *
+ * Only finished days can put calories in the bank. Two things used to be counted as
+ * "saved" that were not: the part of today not eaten yet, and days nobody logged.
  */
 export function computeWeeklyCaloriePool(
   profile: UserProfile,
@@ -520,59 +533,75 @@ export function computeWeeklyCaloriePool(
   foodLogs: FoodLogEntry[],
   exerciseLogs: ExerciseLogEntry[],
   selectedDateIso: string,
+  todayIso: string = toLocalIsoDate(),
 ): WeeklyCaloriePool {
   const weekDates = getWeekDates(selectedDateIso);
+  const minFloor = profile.gender === 'male' ? 1400 : 1200;
   let weeklyBudgetTotal = 0;
   let weeklyConsumedTotal = 0;
   let daysElapsed = 0;
+  let unloggedDays = 0;
+  let bankedKcal = 0;
+  let openBudget = 0;
+  let openDays = 0;
 
   for (const d of weekDates) {
     const exBurn = exerciseLogs
       .filter((e) => e.date === d)
       .reduce((s, e) => s + e.caloriesBurned, 0);
-    const plan = calculateDailyTargetPlan(profile, currentWeightKg, d, exBurn);
-    weeklyBudgetTotal += plan.targetCalories;
+    const target = calculateDailyTargetPlan(profile, currentWeightKg, d, exBurn).targetCalories;
+    const consumed = foodLogs.filter((f) => f.date === d).reduce((s, f) => s + f.calories, 0);
+    weeklyBudgetTotal += target;
+    if (d <= selectedDateIso) daysElapsed++;
 
-    const consumed = foodLogs
-      .filter((f) => f.date === d)
-      .reduce((s, f) => s + f.calories, 0);
-    weeklyConsumedTotal += consumed;
-    if (d <= selectedDateIso) {
-      daysElapsed++;
+    const finished = d <= selectedDateIso && d < todayIso;
+    if (finished) {
+      if (consumed > 0) {
+        weeklyConsumedTotal += consumed;
+        bankedKcal += target - consumed;
+      } else {
+        unloggedDays++;
+        weeklyConsumedTotal += target;
+      }
+    } else {
+      weeklyConsumedTotal += consumed;
+      if (d <= selectedDateIso) bankedKcal += Math.min(0, target - consumed);
+      if (d > selectedDateIso) {
+        openBudget += target;
+        openDays++;
+      }
     }
   }
 
+  bankedKcal = Math.round(bankedKcal);
   const weeklyRemaining = Math.round(weeklyBudgetTotal - weeklyConsumedTotal);
-  const daysRemaining = Math.max(0, 7 - daysElapsed);
-
-  // Budget accumulated up through selectedDate
-  const budgetUpToToday = weekDates
-    .filter((d) => d <= selectedDateIso)
-    .reduce((sum, d) => {
-      const exBurn = exerciseLogs
-        .filter((e) => e.date === d)
-        .reduce((s, e) => s + e.caloriesBurned, 0);
-      return sum + calculateDailyTargetPlan(profile, currentWeightKg, d, exBurn).targetCalories;
-    }, 0);
-
-  const driftSoFar = weeklyConsumedTotal - budgetUpToToday;
   const suggestedDailyForRestOfWeek =
-    daysRemaining > 0
-      ? Math.max(1200, Math.round(weeklyRemaining / daysRemaining))
+    openDays > 0
+      ? Math.max(minFloor, Math.round((openBudget + bankedKcal) / openDays / 10) * 10)
       : Math.round(weeklyBudgetTotal / 7);
 
   let status: WeeklyCaloriePool['status'] = 'on-track';
-  let messageZh = '本周节奏稳健，保持正常饮食即可自然达成周缺口。';
+  let messageZh = '这周吃得很稳，照常吃就行。';
+  let messageEn = 'A steady week so far. Eat as planned.';
 
-  if (driftSoFar < -150) {
+  if (bankedKcal > 150) {
     status = 'flex-buffer';
-    messageZh = `本周已攒下 ${Math.abs(Math.round(driftSoFar))} kcal 弹性额度，聚餐或加餐也毫无压力。`;
-  } else if (driftSoFar > 250) {
+    messageZh = `前几天省下 ${bankedKcal} 千卡，周末聚餐可以从这里出。`;
+    messageEn = `${bankedKcal} kcal saved on earlier days. Spend it on a dinner out if you like.`;
+  } else if (bankedKcal < -250) {
     status = 'gentle-rebalance';
-    messageZh =
-      daysRemaining > 0
-        ? `单日超标没关系！接下来 ${daysRemaining} 天平均控制在 ${suggestedDailyForRestOfWeek} kcal 就能拉回周目标。`
-        : '本周略有超出，无需节食补偿，下周重新稳步推进即可。';
+    const over = Math.abs(bankedKcal);
+    if (openDays > 0) {
+      messageZh = `目前多吃了 ${over} 千卡。后面 ${openDays} 天每天吃到 ${suggestedDailyForRestOfWeek} 千卡左右就能拉平，不用饿一顿来补。`;
+      messageEn = `${over} kcal over so far. About ${suggestedDailyForRestOfWeek} kcal a day for the next ${openDays} days evens it out. No need to skip a meal.`;
+    } else {
+      messageZh = `这周多吃了 ${over} 千卡，过去就过去了，下周照常吃。`;
+      messageEn = `${over} kcal over this week. Leave it there and eat normally next week.`;
+    }
+  }
+  if (unloggedDays > 0) {
+    messageZh += `有 ${unloggedDays} 天没记，按正常吃算。`;
+    messageEn += ` ${unloggedDays} unlogged ${unloggedDays === 1 ? 'day is' : 'days are'} counted as on budget.`;
   }
 
   return {
@@ -581,10 +610,13 @@ export function computeWeeklyCaloriePool(
     weeklyConsumedTotal: Math.round(weeklyConsumedTotal),
     weeklyRemaining,
     daysElapsed,
-    daysRemaining,
+    daysRemaining: openDays,
     suggestedDailyForRestOfWeek,
+    unloggedDays,
+    bankedKcal,
     status,
     messageZh,
+    messageEn,
   };
 }
 
@@ -709,14 +741,14 @@ export const FASTING_STAGES: FastingStageInfo[] = [
     stageIndex: 2,
     minHours: 12,
     labelZh: '脂肪动员期',
-    descZh: '糖原耗尽，开始高效分解脂肪供能',
+    descZh: '肝糖原减少，用脂肪供能的比例上升',
     color: '#f59e0b',
   },
   {
     stageIndex: 3,
     minHours: 16,
-    labelZh: '轻度生酮与自噬启动',
-    descZh: '代谢灵活度提升，减脂效率进入黄金区',
+    labelZh: '脂肪供能为主',
+    descZh: '酮体开始上升。减不减脂仍看全天总热量，不必硬撑',
     color: '#a78bfa',
   },
 ];
@@ -848,8 +880,8 @@ export function computeSleepWeightCorrelation(
   weightLogs: WeightLogEntry[],
 ): SleepWeightCorrelationPoint[] {
   const byDateWeight = new Map<string, number>();
-  for (const w of weightLogs) {
-    byDateWeight.set(w.date, w.weightKg);
+  for (const p of computeWeightTrendSeries(weightLogs)) {
+    byDateWeight.set(p.date, p.scaleKg);
   }
   const points: SleepWeightCorrelationPoint[] = [];
   for (const s of sleepLogs) {

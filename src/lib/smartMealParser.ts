@@ -10,7 +10,7 @@ export interface ParsedMealLine {
   confidence: 'high' | 'medium';
 }
 
-const SYNONYM_MAP: Record<string, string[]> = {
+export const SYNONYM_MAP: Record<string, string[]> = {
   'boiled-egg': ['鸡蛋', '水煮蛋', '茶叶蛋', '荷包蛋', '蛋', 'egg'],
   'egg-white': ['蛋白', '鸡蛋白'],
   'chicken-breast-cooked': ['鸡胸肉', '鸡胸', '鸡肉', 'chicken'],

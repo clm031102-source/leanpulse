@@ -9,7 +9,8 @@ import type {
   WaterLogEntry,
   WeightLogEntry,
 } from '@/types/health';
-import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import { dateAtMinutes, toHhMm } from '@/lib/clock';
+import { addDaysIso, getWeekdayKey, toLocalIsoDate } from '@/lib/date';
 import { DEFAULT_MEAL_TEMPLATES } from '@/data/foodCatalog';
 
 export const DEFAULT_HABITS: HabitDefinition[] = [
@@ -107,11 +108,16 @@ function seededNoise(seed: number): number {
 }
 
 /**
- * Generates a realistic 42-day fat-loss journey with natural water-weight oscillations,
+ * Generates a realistic 84-day fat-loss journey with natural water-weight oscillations,
  * occasional social dinners, sleep correlations, strength/cardio sessions, and habit streaks.
  */
 export function createDemoHealthState(todayIso: string = toLocalIsoDate()): HealthDataState {
-  const profile = createDefaultProfile(todayIso);
+  const profile: UserProfile = {
+    ...createDefaultProfile(todayIso),
+    // This person has already been calibrated once, and eats inside a 14:10 window
+    calibratedTdee: 2150,
+    fastingProtocol: '14:10',
+  };
   const foodLogs: FoodLogEntry[] = [];
   const weightLogs: WeightLogEntry[] = [];
   const bodyMeasurements: BodyMeasurementEntry[] = [];
@@ -133,8 +139,15 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     const n3 = seededNoise(i * 7 + 19);
 
     const isToday = i === 0;
+    const weekend = ['sat', 'sun'].includes(getWeekdayKey(date));
+    const at = (minutes: number) => dateAtMinutes(date, Math.round(minutes));
+    const wake = (weekend ? 8 * 60 + 10 : 6 * 60 + 50) + n1 * 35;
+    const tBreakfast = wake + 70 + n2 * 25;
+    const tLunch = 12 * 60 + (weekend ? 30 : 5) + n3 * 45;
+    const tSnack = 15 * 60 + 10 + n1 * 80;
     const isSocialDay = i % 7 === 1 && i > 0; // occasional weekend dinner
     const isPoorSleep = i % 9 === 3;
+    const tDinner = isSocialDay ? 19 * 60 + 20 + n2 * 40 : 18 * 60 + 5 + n2 * 50;
 
     // Sleep record
     const sleepHours = isPoorSleep
@@ -175,7 +188,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             : isToday
               ? '晨起空腹称重'
               : undefined,
-        createdAt: Date.now() - i * 86_400_000,
+        createdAt: at(wake + 12),
       });
     }
 
@@ -202,7 +215,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         id: `wtr-${date}-${c}`,
         date,
         amountMl: c % 2 === 0 ? 350 : 300,
-        timestamp: Date.now() - i * 86_400_000 + c * 7_200_000,
+        timestamp: at(wake + 25 + c * (isToday ? 118 : 104) + seededNoise(i * 13 + c) * 40),
       });
     }
 
@@ -217,7 +230,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         durationMin: isStrength ? 45 : 35,
         met: isStrength ? 5.0 : i % 3 === 0 ? 7.2 : 4.3,
         caloriesBurned: isStrength ? 295 : i % 3 === 0 ? 320 : 198,
-        timestamp: Date.now() - i * 86_400_000 + 36_000_000,
+        timestamp: at((weekend ? 10 * 60 + 40 : 20 * 60 + 25) + n3 * 35),
       });
     } else if (isToday) {
       exerciseLogs.push({
@@ -229,12 +242,11 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         met: 4.3,
         caloriesBurned: 170,
         notes: '午休户外快走 30 分钟',
-        timestamp: Date.now() - 3_600_000,
+        timestamp: at(13 * 60 + 25),
       });
     }
 
     // Food logs (for past days full day; for today breakfast + lunch + snack so user has room to log dinner!)
-    const tsBase = Date.now() - i * 86_400_000;
     // Breakfast
     foodLogs.push(
       {
@@ -250,7 +262,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         carbs: 1.2,
         fat: 10.8,
         fiber: 0,
-        timestamp: tsBase + 28_800_000,
+        eatenAt: toHhMm(tBreakfast),
+        timestamp: at(tBreakfast),
       },
       {
         id: `fl-${date}-b2`,
@@ -265,7 +278,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         carbs: n1 > 0.5 ? 30.2 : 29.8,
         fat: n1 > 0.5 ? 2.5 : 3.0,
         fiber: n1 > 0.5 ? 4.8 : 4.5,
-        timestamp: tsBase + 29_000_000,
+        eatenAt: toHhMm(tBreakfast),
+        timestamp: at(tBreakfast),
       },
       {
         id: `fl-${date}-b3`,
@@ -280,7 +294,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         carbs: 13.7,
         fat: 2.7,
         fiber: 0,
-        timestamp: tsBase + 29_200_000,
+        eatenAt: toHhMm(tBreakfast + 4),
+        timestamp: at(tBreakfast + 4),
       },
     );
 
@@ -300,7 +315,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
           carbs: 0.9,
           fat: 3.6,
           fiber: 0,
-          timestamp: tsBase + 43_200_000,
+          eatenAt: toHhMm(tLunch),
+        timestamp: at(tLunch),
         },
         {
           id: `fl-${date}-l2`,
@@ -315,7 +331,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
           carbs: 40.3,
           fat: 2.0,
           fiber: 5.0,
-          timestamp: tsBase + 43_400_000,
+          eatenAt: toHhMm(tLunch),
+        timestamp: at(tLunch),
         },
         {
           id: `fl-${date}-l3`,
@@ -330,7 +347,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
           carbs: 13.2,
           fat: 0.8,
           fiber: 6.6,
-          timestamp: tsBase + 43_600_000,
+          eatenAt: toHhMm(tLunch),
+        timestamp: at(tLunch),
         },
       );
     } else {
@@ -347,7 +365,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
         carbs: 50.4,
         fat: 16.2,
         fiber: 11.3,
-        timestamp: tsBase + 43_200_000,
+        eatenAt: toHhMm(tLunch),
+        timestamp: at(tLunch),
       });
     }
 
@@ -365,7 +384,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
       carbs: n3 > 0.5 ? 6.2 : 2.1,
       fat: n3 > 0.5 ? 3.0 : 1.1,
       fiber: n3 > 0.5 ? 0 : 0.3,
-      timestamp: tsBase + 57_600_000,
+      eatenAt: toHhMm(tSnack),
+        timestamp: at(tSnack),
     });
 
     // Dinner (for past days complete; for today leave open or add a light snack so user sees realistic in-progress day)
@@ -385,7 +405,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             carbs: 21.7,
             fat: 28.5,
             fiber: 11.2,
-            timestamp: tsBase + 68_400_000,
+            eatenAt: toHhMm(tDinner),
+        timestamp: at(tDinner),
           },
           {
             id: `fl-${date}-d2`,
@@ -400,7 +421,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             carbs: 18.5,
             fat: 7.2,
             fiber: 0,
-            timestamp: tsBase + 70_000_000,
+            eatenAt: toHhMm(tDinner + 35),
+        timestamp: at(tDinner + 35),
           },
         );
       } else {
@@ -418,7 +440,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             carbs: n1 > 0.45 ? 1.8 : 0.6,
             fat: n1 > 0.45 ? 6.2 : 1.4,
             fiber: 0,
-            timestamp: tsBase + 66_600_000,
+            eatenAt: toHhMm(tDinner),
+        timestamp: at(tDinner),
           },
           {
             id: `fl-${date}-d2`,
@@ -433,7 +456,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             carbs: 40.2,
             fat: 0.2,
             fiber: 6.0,
-            timestamp: tsBase + 66_800_000,
+            eatenAt: toHhMm(tDinner),
+        timestamp: at(tDinner),
           },
           {
             id: `fl-${date}-d3`,
@@ -448,7 +472,8 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
             carbs: 7.9,
             fat: 6.2,
             fiber: 4.8,
-            timestamp: tsBase + 67_000_000,
+            eatenAt: toHhMm(tDinner),
+        timestamp: at(tDinner),
           },
         );
       }
@@ -473,19 +498,13 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     habitCheckIns[date] = checked;
   }
 
-  // Active fasting session started 13.5 hours ago so user immediately sees live metabolic ring!
+  // One hand-timed fast; the rest are read straight from the meal times
   const fastingSessions = [
     {
       id: 'fast-prev-1',
-      startAt: Date.now() - 40 * 3_600_000,
-      targetHours: 16,
-      endAt: Date.now() - 23.5 * 3_600_000,
-    },
-    {
-      id: 'fast-active',
-      startAt: Date.now() - 13.4 * 3_600_000,
-      targetHours: 16,
-      endAt: null,
+      startAt: dateAtMinutes(addDaysIso(todayIso, -3), 18 * 60 + 50),
+      targetHours: 14,
+      endAt: dateAtMinutes(addDaysIso(todayIso, -2), 9 * 60 + 20),
     },
   ];
 

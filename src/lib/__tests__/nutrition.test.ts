@@ -54,15 +54,17 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(planWithEx.targetCalories - planNoEx.targetCalories).toBe(90);
   });
 
-  it('smooths weight spikes via time-adjusted EMA', () => {
+  it('keeps the trend calm through a one-day sodium spike', () => {
     const series = computeWeightTrendSeries([
       { id: '1', date: '2026-11-28', weightKg: 75.0, createdAt: 1 },
       { id: '2', date: '2026-11-29', weightKg: 76.2, createdAt: 2 }, // sudden sodium spike
       { id: '3', date: '2026-11-30', weightKg: 75.1, createdAt: 3 },
     ]);
     expect(series).toHaveLength(3);
-    expect(series[1].trendKg).toBeLessThan(75.3);
+    // The scale jumped 1.2 kg; the trend moves by under a third of that
+    expect(series[1].trendKg).toBeLessThan(75.4);
     expect(series[1].trendKg).toBeGreaterThan(75.0);
+    expect(series[2].trendKg).toBeLessThan(75.4);
   });
 
   it('calibrates Adaptive TDEE from realistic 84-day demo data with consistent stepped check-in', () => {
@@ -165,7 +167,7 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(bulk.baseCalories).toBeGreaterThan(2200);
   });
 
-  it('handles empty and single-entry weight logs safely in EMA trend series', () => {
+  it('handles empty and single-entry weight logs safely in the trend series', () => {
     expect(computeWeightTrendSeries([])).toEqual([]);
     const single = computeWeightTrendSeries([
       { id: 'w1', date: today, weightKg: 74.2, createdAt: Date.now() },

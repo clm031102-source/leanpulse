@@ -6,6 +6,7 @@ import type {
   BodyMeasurementEntry,
   ExerciseLogEntry,
   FoodItem,
+  FastingSession,
   FoodLogEntry,
   HabitDefinition,
   HealthDataState,
@@ -13,6 +14,7 @@ import type {
   MealType,
   SleepLogEntry,
   UserProfile,
+  WaterLogEntry,
   WeightLogEntry,
 } from '@/types/health';
 import { createDemoHealthState, createFreshHealthState } from '@/data/demoSeed';
@@ -25,6 +27,10 @@ import {
   type CustomPaletteCommandDraft,
 } from '@/lib/commandShortcuts';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import { dateAtMinutes, getNow, toHhMm } from '@/lib/clock';
+import { defaultEatenAt, FAST_BREAKING_KCAL, foodMinutes } from '@/lib/dayClock';
+import { scaleEntryToGrams } from '@/lib/foodEntry';
+import { formatWeight } from '@/lib/units';
 import { getProtocolHours } from '@/lib/nutrition';
 import type { CloudSyncRuntimeStatus } from '@/lib/cloudSync';
 
@@ -43,6 +49,18 @@ export interface CloudSyncMetaPatch {
   cloudSyncError?: string | null;
 }
 
+export type NewFoodLog = Omit<FoodLogEntry, 'id' | 'timestamp'>;
+
+export interface QuickLogBatch {
+  foods?: NewFoodLog[];
+  waterMl?: { date: string; ml: number }[];
+  exercises?: Omit<ExerciseLogEntry, 'id' | 'timestamp'>[];
+  weight?: Omit<WeightLogEntry, 'id' | 'createdAt'>;
+  steps?: { date: string; steps: number };
+  sleep?: Omit<SleepLogEntry, 'id'>;
+  measurement?: Omit<BodyMeasurementEntry, 'id'>;
+}
+
 interface HealthStore extends HealthDataState {
   // Ephemeral UI state (not persisted)
   activeTab: AppTab;
@@ -54,6 +72,10 @@ interface HealthStore extends HealthDataState {
   onboardingOpen: boolean;
   aiScreenshotOpen: boolean;
   iphoneGuideOpen: boolean;
+  /** Universal log sheet; `minutes` pre-fills the time when opened from the dial */
+  quickLog: { open: boolean; mealType?: MealType; minutes?: number };
+  /** Text handed to the AI tab from elsewhere in the app */
+  aiDraft: string | null;
   cloudSyncEnabled: boolean;
   cloudSyncStatus: CloudSyncRuntimeStatus;
   cloudSyncRev: number;
@@ -78,6 +100,12 @@ interface HealthStore extends HealthDataState {
   setOnboardingOpen: (open: boolean) => void;
   setAiScreenshotOpen: (open: boolean) => void;
   setIphoneGuideOpen: (open: boolean) => void;
+  openQuickLog: (preset?: { mealType?: MealType; minutes?: number }) => void;
+  closeQuickLog: () => void;
+  askAi: (text: string) => void;
+  setAiDraft: (text: string | null) => void;
+  /** Follow midnight: a view left on 'today' moves to the new day */
+  rollToToday: (previousToday: string, today: string) => void;
   showToast: (message: string, undo?: () => void) => void;
   clearToast: () => void;
 
@@ -86,7 +114,11 @@ interface HealthStore extends HealthDataState {
   applyAdaptiveCalibration: (observedTdee: number, previousTarget: number, newTarget: number) => void;
 
   // Food & meal templates
-  addFoodLog: (entry: Omit<FoodLogEntry, 'id' | 'timestamp'>) => void;
+  addFoodLog: (entry: NewFoodLog) => void;
+  /** Save several records from one sentence, with a single undo */
+  commitQuickLog: (batch: QuickLogBatch) => number;
+  setFoodTime: (ids: string[], minutes: number) => void;
+  setFoodGrams: (id: string, grams: number) => void;
   deleteFoodLog: (id: string) => void;
   copyMealFromYesterday: (targetDate: string, mealType: MealType) => number;
   applyMealTemplate: (templateId: string, targetDate: string, mealType?: MealType) => void;
@@ -166,11 +198,84 @@ function withoutTombstone(prev: Record<string, number> | undefined, id: string):
   return copy;
 }
 
+const DATA_KEYS = [
+  'profile',
+  'favoriteFoodIds',
+  'customFoods',
+  'mealTemplates',
+  'foodLogs',
+  'weightLogs',
+  'bodyMeasurements',
+  'waterLogs',
+  'exerciseLogs',
+  'sleepLogs',
+  'dailySteps',
+  'habits',
+  'habitCheckIns',
+  'streakFreezeDates',
+  'fastingSessions',
+  'checkInHistory',
+  'commandPaletteConfig',
+] as const satisfies readonly (keyof HealthDataState)[];
+
+/** Deleted IDs stay deleted on every device, so a restored record comes back under a new ID. */
+function revive<T extends { id: string }>(item: T, prefix: string): T {
+  return { ...item, id: uid(prefix) };
+}
+
+function tombstones(prev: Record<string, number> | undefined, ids: Iterable<string>): Record<string, number> {
+  const next = { ...(prev ?? {}) };
+  const at = Date.now();
+  for (const id of ids) next[id] = at;
+  return next;
+}
+
+/**
+ * Eating ends a running fast. Returns the sessions to store and, if one was closed, how
+ * long it lasted.
+ */
+function closeFastOnMeal(
+  sessions: FastingSession[],
+  foods: FoodLogEntry[],
+): { sessions: FastingSession[]; closedHours: number | null } {
+  const active = sessions.find((s) => s.endAt === null);
+  if (!active) return { sessions, closedHours: null };
+  const mealTimes = foods
+    .filter((f) => f.calories >= FAST_BREAKING_KCAL && f.date === toLocalIsoDate())
+    .map((f) => dateAtMinutes(f.date, foodMinutes(f).minutes))
+    .filter((ms) => ms > active.startAt + 30 * 60_000 && ms <= Date.now() + 60_000);
+  if (mealTimes.length === 0) return { sessions, closedHours: null };
+  const endAt = Math.min(...mealTimes);
+  return {
+    sessions: sessions.map((s) => (s.id === active.id ? { ...s, endAt } : s)),
+    closedHours: (endAt - active.startAt) / 3_600_000,
+  };
+}
+
 const initialSeed = createDemoHealthState();
 
 export const useHealthStore = create<HealthStore>()(
   persist(
-    (set, get) => ({
+    (rawSet, get) => {
+      /**
+       * Every change to health data stamps `updatedAt`. Sync uses it to decide which
+       * device is newer; most actions used to forget it, so a fresh check-in could lose
+       * to an older copy.
+       */
+      const set = (partial: Partial<HealthStore> | ((s: HealthStore) => Partial<HealthStore>)) =>
+        rawSet((s) => {
+          const patch = typeof partial === 'function' ? partial(s) : partial;
+          if (patch === s || patch.updatedAt !== undefined) return patch;
+          const touched = DATA_KEYS.some((k) => k in patch && patch[k] !== s[k]);
+          return touched ? { ...patch, updatedAt: Date.now() } : patch;
+        });
+
+      const eatenAtFor = (mealType: MealType, date: string): string | undefined => {
+        const m = defaultEatenAt(mealType, date, getNow(get().preferences.showDemoBanner));
+        return m === null ? undefined : toHhMm(m);
+      };
+
+      return {
       ...initialSeed,
       activeTab: 'dashboard',
       selectedDate: toLocalIsoDate(),
@@ -181,6 +286,8 @@ export const useHealthStore = create<HealthStore>()(
       onboardingOpen: false,
       aiScreenshotOpen: false,
       iphoneGuideOpen: false,
+      quickLog: { open: false },
+      aiDraft: null,
       cloudSyncEnabled: false,
       cloudSyncStatus: 'off',
       cloudSyncRev: 0,
@@ -225,6 +332,12 @@ export const useHealthStore = create<HealthStore>()(
       setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
       setAiScreenshotOpen: (aiScreenshotOpen) => set({ aiScreenshotOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
+      openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
+      closeQuickLog: () => set({ quickLog: { open: false } }),
+      askAi: (text) => set({ aiDraft: text, activeTab: 'ai', quickLog: { open: false } }),
+      setAiDraft: (aiDraft) => set({ aiDraft }),
+      rollToToday: (previousToday, today) =>
+        set((s) => (s.selectedDate === previousToday ? { selectedDate: today } : {})),
 
       showToast: (message, undo) =>
         set({ toast: { id: uid('toast'), message, undo } }),
@@ -257,24 +370,166 @@ export const useHealthStore = create<HealthStore>()(
         })),
 
       addFoodLog: (entry) => {
-        const created: FoodLogEntry = {
-          ...entry,
-          id: uid('fl'),
-          timestamp: Date.now(),
-        };
-        set((s) => ({
-          foodLogs: [created, ...s.foodLogs],
-          toast: {
-            id: uid('toast'),
-            message: `已记录「${created.name}」+${created.calories} kcal`,
-            undo: () =>
-              set((curr) => ({
-                foodLogs: curr.foodLogs.filter((f) => f.id !== created.id),
-                toast: null,
-              })),
-          },
-        }));
+        get().commitQuickLog({ foods: [entry] });
       },
+
+      commitQuickLog: (batch) => {
+        const before = get();
+        const isEn = before.preferences.locale === 'en';
+        const now = getNow(before.preferences.showDemoBanner);
+        const stamp = Date.now();
+
+        const foods: FoodLogEntry[] = (batch.foods ?? []).map((entry) => {
+          const guess = entry.eatenAt ? null : defaultEatenAt(entry.mealType, entry.date, now);
+          return {
+            ...entry,
+            ...(guess !== null ? { eatenAt: toHhMm(guess) } : {}),
+            id: uid('fl'),
+            timestamp: stamp,
+          };
+        });
+        const waters: WaterLogEntry[] = (batch.waterMl ?? []).map((w) => ({
+          id: uid('wtr'),
+          date: w.date,
+          amountMl: w.ml,
+          timestamp: now.getTime(),
+        }));
+        const exercises: ExerciseLogEntry[] = (batch.exercises ?? []).map((e) => ({
+          ...e,
+          id: uid('ex'),
+          timestamp: now.getTime(),
+        }));
+        const weight: WeightLogEntry | null = batch.weight
+          ? { ...batch.weight, id: uid('wt'), createdAt: now.getTime() }
+          : null;
+        const sleep: SleepLogEntry | null = batch.sleep ? { ...batch.sleep, id: uid('slp') } : null;
+        const count =
+          foods.length + waters.length + exercises.length + (weight ? 1 : 0) + (sleep ? 1 : 0) +
+          (batch.steps ? 1 : 0) + (batch.measurement ? 1 : 0);
+        if (count === 0) return 0;
+
+        const fast = closeFastOnMeal(before.fastingSessions, foods);
+        const kcal = foods.reduce((sum, f) => sum + f.calories, 0);
+
+        let message: string;
+        if (count === 1 && foods.length === 1) {
+          message = isEn ? `Logged ${foods[0].name}, ${kcal} kcal` : `记下了：${foods[0].name}，${kcal} 千卡`;
+        } else if (count === 1 && waters.length === 1) {
+          message = isEn ? `Water +${waters[0].amountMl} ml` : `喝水 +${waters[0].amountMl} 毫升`;
+        } else if (count === 1 && weight) {
+          const shown = formatWeight(weight.weightKg, before.preferences.weightUnit ?? 'kg', 1);
+          message = isEn ? `Weight logged: ${shown}` : `体重记下了：${shown}`;
+        } else if (count === 1 && exercises.length === 1) {
+          message = isEn
+            ? `Logged ${exercises[0].name}, ${exercises[0].caloriesBurned} kcal burned`
+            : `记下了：${exercises[0].name}，消耗约 ${exercises[0].caloriesBurned} 千卡`;
+        } else if (count === 1 && sleep) {
+          message = isEn ? `Sleep logged: ${sleep.hours} h` : `睡眠记下了：${sleep.hours} 小时`;
+        } else {
+          message = isEn
+            ? `Logged ${count} records${kcal > 0 ? `, ${kcal} kcal eaten` : ''}`
+            : `一次记下 ${count} 条${kcal > 0 ? `，共 ${kcal} 千卡` : ''}`;
+        }
+        if (fast.closedHours !== null) {
+          message += isEn
+            ? `. Fast ended at ${fast.closedHours.toFixed(1)} h`
+            : `。断食到此结束，共 ${fast.closedHours.toFixed(1)} 小时`;
+        }
+
+        const prevSteps = batch.steps ? before.dailySteps[batch.steps.date] : undefined;
+        const prevSleep = sleep ? before.sleepLogs.filter((x) => x.date === sleep.date) : [];
+        const prevMeasure = batch.measurement
+          ? before.bodyMeasurements.filter((x) => x.date === batch.measurement!.date)
+          : [];
+        const measurement: BodyMeasurementEntry | null = batch.measurement
+          ? { ...prevMeasure[0], ...batch.measurement, id: uid('bm') }
+          : null;
+        const prevBodyFat = before.profile.bodyFatPct;
+
+        const undo = () =>
+          set((curr) => {
+            const ids = new Set([
+              ...foods.map((f) => f.id),
+              ...waters.map((w) => w.id),
+              ...exercises.map((e) => e.id),
+              ...(weight ? [weight.id] : []),
+              ...(sleep ? [sleep.id] : []),
+              ...(measurement ? [measurement.id] : []),
+            ]);
+            const steps = { ...curr.dailySteps };
+            if (batch.steps) {
+              if (prevSteps === undefined) delete steps[batch.steps.date];
+              else steps[batch.steps.date] = prevSteps;
+            }
+            return {
+              foodLogs: curr.foodLogs.filter((f) => !ids.has(f.id)),
+              waterLogs: curr.waterLogs.filter((w) => !ids.has(w.id)),
+              exerciseLogs: curr.exerciseLogs.filter((e) => !ids.has(e.id)),
+              weightLogs: curr.weightLogs.filter((w) => !ids.has(w.id)),
+              ...(weight?.bodyFatPct ? { profile: { ...curr.profile, bodyFatPct: prevBodyFat } } : {}),
+              ...(sleep
+                ? { sleepLogs: [...curr.sleepLogs.filter((x) => !ids.has(x.id)), ...prevSleep.map((x) => revive(x, 'slp'))] }
+                : {}),
+              ...(measurement
+                ? {
+                    bodyMeasurements: [
+                      ...curr.bodyMeasurements.filter((x) => !ids.has(x.id)),
+                      ...prevMeasure.map((x) => revive(x, 'bm')),
+                    ].sort((a, b) => (a.date < b.date ? -1 : 1)),
+                  }
+                : {}),
+              ...(batch.steps ? { dailySteps: steps } : {}),
+              ...(fast.closedHours !== null
+                ? {
+                    fastingSessions: curr.fastingSessions.map(
+                      (f) => before.fastingSessions.find((o) => o.id === f.id && o.endAt === null) ?? f,
+                    ),
+                  }
+                : {}),
+              // Without this, a device that already synced the record would bring it back
+              deletedIds: tombstones(curr.deletedIds, ids),
+              toast: null,
+            };
+          });
+
+        set((s) => ({
+          ...(foods.length ? { foodLogs: [...foods, ...s.foodLogs] } : {}),
+          ...(waters.length ? { waterLogs: [...s.waterLogs, ...waters] } : {}),
+          ...(exercises.length ? { exerciseLogs: [...exercises, ...s.exerciseLogs] } : {}),
+          ...(weight ? { weightLogs: [...s.weightLogs, weight] } : {}),
+          ...(weight?.bodyFatPct && weight.bodyFatPct > 3
+            ? { profile: { ...s.profile, bodyFatPct: weight.bodyFatPct } }
+            : {}),
+          ...(sleep ? { sleepLogs: [...s.sleepLogs.filter((x) => x.date !== sleep.date), sleep] } : {}),
+          ...(measurement
+            ? {
+                bodyMeasurements: [
+                  ...s.bodyMeasurements.filter((x) => x.date !== measurement.date),
+                  measurement,
+                ].sort((a, b) => (a.date < b.date ? -1 : 1)),
+              }
+            : {}),
+          ...(batch.steps
+            ? { dailySteps: { ...s.dailySteps, [batch.steps.date]: Math.max(0, Math.round(batch.steps.steps)) } }
+            : {}),
+          ...(fast.closedHours !== null ? { fastingSessions: fast.sessions } : {}),
+          toast: { id: uid('toast'), message, undo },
+        }));
+        return count;
+      },
+
+      setFoodTime: (ids, minutes) =>
+        set((s) => {
+          const wanted = new Set(ids);
+          return {
+            foodLogs: s.foodLogs.map((f) => (wanted.has(f.id) ? { ...f, eatenAt: toHhMm(minutes) } : f)),
+          };
+        }),
+
+      setFoodGrams: (id, grams) =>
+        set((s) => ({
+          foodLogs: s.foodLogs.map((f) => (f.id === id ? scaleEntryToGrams(f, grams) : f)),
+        })),
 
       deleteFoodLog: (id) => {
         const target = get().foodLogs.find((f) => f.id === id);
@@ -288,9 +543,7 @@ export const useHealthStore = create<HealthStore>()(
             message: `已删除「${target.name}」`,
             undo: () =>
               set((curr) => ({
-                foodLogs: [target, ...curr.foodLogs],
-                deletedIds: withoutTombstone(curr.deletedIds, id),
-                updatedAt: Date.now(),
+                foodLogs: [revive(target, 'fl'), ...curr.foodLogs],
                 toast: null,
               })),
           },
@@ -310,6 +563,7 @@ export const useHealthStore = create<HealthStore>()(
           ...item,
           id: uid('fl'),
           date: targetDate,
+          eatenAt: eatenAtFor(mealType, targetDate),
           timestamp: Date.now(),
         }));
         const cloneIds = new Set(clones.map((c) => c.id));
@@ -321,6 +575,7 @@ export const useHealthStore = create<HealthStore>()(
             undo: () =>
               set((curr) => ({
                 foodLogs: curr.foodLogs.filter((f) => !cloneIds.has(f.id)),
+                deletedIds: tombstones(curr.deletedIds, cloneIds),
                 toast: null,
               })),
           },
@@ -337,6 +592,7 @@ export const useHealthStore = create<HealthStore>()(
           id: uid('fl'),
           date: targetDate,
           mealType: mType,
+          eatenAt: eatenAtFor(mType, targetDate),
           timestamp: Date.now(),
         }));
         const ids = new Set(created.map((c) => c.id));
@@ -349,6 +605,7 @@ export const useHealthStore = create<HealthStore>()(
             undo: () =>
               set((curr) => ({
                 foodLogs: curr.foodLogs.filter((f) => !ids.has(f.id)),
+                deletedIds: tombstones(curr.deletedIds, ids),
                 toast: null,
               })),
           },
@@ -416,27 +673,7 @@ export const useHealthStore = create<HealthStore>()(
       },
 
       addWeightLog: (entry) => {
-        const created: WeightLogEntry = {
-          ...entry,
-          id: uid('wt'),
-          createdAt: Date.now(),
-        };
-        set((s) => ({
-          weightLogs: [...s.weightLogs, created],
-          profile:
-            entry.bodyFatPct && entry.bodyFatPct > 3
-              ? { ...s.profile, bodyFatPct: entry.bodyFatPct }
-              : s.profile,
-          toast: {
-            id: uid('toast'),
-            message: `已记录体重 ${created.weightKg.toFixed(1)} kg`,
-            undo: () =>
-              set((curr) => ({
-                weightLogs: curr.weightLogs.filter((w) => w.id !== created.id),
-                toast: null,
-              })),
-          },
-        }));
+        get().commitQuickLog({ weight: entry });
       },
 
       updateWeightMood: (id, mood) =>
@@ -461,19 +698,7 @@ export const useHealthStore = create<HealthStore>()(
         })),
 
       addWater: (date, amountMl) => {
-        const entry = { id: uid('wtr'), date, amountMl, timestamp: Date.now() };
-        set((s) => ({
-          waterLogs: [...s.waterLogs, entry],
-          toast: {
-            id: uid('toast'),
-            message: `饮水 +${amountMl} ml`,
-            undo: () =>
-              set((curr) => ({
-                waterLogs: curr.waterLogs.filter((w) => w.id !== entry.id),
-                toast: null,
-              })),
-          },
-        }));
+        get().commitQuickLog({ waterMl: [{ date, ml: amountMl }] });
       },
 
       undoLastWater: (date) =>
@@ -489,23 +714,7 @@ export const useHealthStore = create<HealthStore>()(
         }),
 
       addExerciseLog: (entry) => {
-        const created: ExerciseLogEntry = {
-          ...entry,
-          id: uid('ex'),
-          timestamp: Date.now(),
-        };
-        set((s) => ({
-          exerciseLogs: [created, ...s.exerciseLogs],
-          toast: {
-            id: uid('toast'),
-            message: `已记录运动「${created.name}」消耗 ${created.caloriesBurned} kcal`,
-            undo: () =>
-              set((curr) => ({
-                exerciseLogs: curr.exerciseLogs.filter((e) => e.id !== created.id),
-                toast: null,
-              })),
-          },
-        }));
+        get().commitQuickLog({ exercises: [entry] });
       },
 
       deleteExerciseLog: (id) =>
@@ -615,6 +824,7 @@ export const useHealthStore = create<HealthStore>()(
             undo: () =>
               set((prev) => ({
                 fastingSessions: prev.fastingSessions.filter((f) => f.id !== created.id),
+                deletedIds: tombstones(prev.deletedIds, [created.id]),
                 toast: null,
               })),
           },
@@ -835,7 +1045,7 @@ export const useHealthStore = create<HealthStore>()(
         const freshDemo = createDemoHealthState(toLocalIsoDate());
         set((s) => ({
           ...freshDemo,
-          preferences: { ...freshDemo.preferences, theme: s.preferences.theme },
+          preferences: { ...freshDemo.preferences, ...s.preferences, showDemoBanner: true },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           toast: { id: uid('toast'), message: '已载入 84 天完整减脂示范数据' },
@@ -846,7 +1056,7 @@ export const useHealthStore = create<HealthStore>()(
         const fresh = createFreshHealthState(overrides);
         set((s) => ({
           ...fresh,
-          preferences: { ...fresh.preferences, theme: s.preferences.theme, showDemoBanner: false },
+          preferences: { ...fresh.preferences, ...s.preferences, showDemoBanner: false },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           onboardingOpen: false,
@@ -964,7 +1174,8 @@ export const useHealthStore = create<HealthStore>()(
           set({ cloudSyncApplyingRemote: false });
         });
       },
-    }),
+      };
+    },
     {
       name: 'leanpulse-health-os-v2',
       partialize: (s) => ({
