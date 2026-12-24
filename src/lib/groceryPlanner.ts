@@ -17,12 +17,12 @@ export interface GroceryAisleGroup {
   items: GroceryItem[];
 }
 
-export const AISLE_META: Record<GroceryAisle, { labelZh: string; order: number }> = {
-  meat: { labelZh: '肉禽海鲜与蛋白', order: 1 },
-  veggie: { labelZh: '新鲜蔬果与菌菇', order: 2 },
-  staple: { labelZh: '主食杂粮与薯类', order: 3 },
-  dairy: { labelZh: '蛋奶与豆制品', order: 4 },
-  other: { labelZh: '咖啡饮品与加餐', order: 5 },
+export const AISLE_META: Record<GroceryAisle, { labelZh: string; labelEn: string; order: number }> = {
+  meat: { labelZh: '肉和海鲜', labelEn: 'Meat and seafood', order: 1 },
+  veggie: { labelZh: '蔬菜水果', labelEn: 'Vegetables and fruit', order: 2 },
+  staple: { labelZh: '主食', labelEn: 'Staples', order: 3 },
+  dairy: { labelZh: '蛋奶豆', labelEn: 'Eggs, dairy, soy', order: 4 },
+  other: { labelZh: '其他', labelEn: 'Other', order: 5 },
 };
 
 function mapCategoryToAisle(cat?: FoodCategory): GroceryAisle {
@@ -134,12 +134,12 @@ export function formatGroceryListText(
   checkedIds: string[],
 ): string {
   const checked = new Set(checkedIds);
-  const lines: string[] = [`【LeanPulse 轻律 · ${prepDays} 天减脂备餐采买清单】`];
+  const lines: string[] = [`轻律采购清单（${prepDays} 天）`];
   for (const g of groups) {
-    lines.push(`\n▸ ${g.labelZh}`);
+    lines.push(`\n${g.labelZh}`);
     for (const item of g.items) {
       const mark = checked.has(item.id) ? '[x]' : '[ ]';
-      lines.push(`  ${mark} ${item.name} — ${item.displayAmount}`);
+      lines.push(`${mark} ${item.name}  ${item.displayAmount}`);
     }
   }
   return lines.join('\n');

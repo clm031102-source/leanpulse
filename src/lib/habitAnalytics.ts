@@ -123,14 +123,14 @@ export function analyzeHabitAdherence(
   const strongestHabit = rankings[0] ?? null;
   const weakestHabit = rankings.length > 1 ? rankings[rankings.length - 1] : null;
 
-  let coachingTipZh = '开启每日微习惯打卡后，系统会自动识别你最稳固的锚点习惯与需要减阻的薄弱项。';
+  let coachingTipZh = '打几天卡，这里会告诉你哪个习惯最稳，哪个该减量。';
   if (activeHabits.length > 0 && avg8WeekPct > 0) {
     if (weakestHabit && weakestHabit.adherencePct < 60 && strongestHabit) {
-      coachingTipZh = `「${strongestHabit.name}」执行率高达 ${strongestHabit.adherencePct}%，非常稳固！而「${weakestHabit.name}」目前为 ${weakestHabit.adherencePct}%，建议把它绑定在「${strongestHabit.name}」之后顺手完成，或把目标先减半降低摩擦。`;
+      coachingTipZh = `「${strongestHabit.name}」最稳，「${weakestHabit.name}」只做到 ${weakestHabit.adherencePct}%。试试把它排在「${strongestHabit.name}」后面顺手做，或者先把目标减半。`;
     } else if (momentumDeltaPct >= 5) {
-      coachingTipZh = `近两周习惯执行率较此前提升 +${momentumDeltaPct}%，正处于极佳的正反馈爬坡期，继续守住节奏即可！`;
+      coachingTipZh = `近两周比之前高了 ${momentumDeltaPct} 个百分点，照这样就好。`;
     } else {
-      coachingTipZh = `近 8 周平均习惯达成率 ${avg8WeekPct}%，各项习惯均衡稳定；遇到加班聚餐日可善用「豁免盾」不断连。`;
+      coachingTipZh = `八周平均做到 ${avg8WeekPct}%，各项都比较均匀。加班聚餐的日子可以用休息券。`;
     }
   }
 

@@ -1,42 +1,42 @@
 import { useEffect } from 'react';
-import { RotateCcw, X } from 'lucide-react';
 import { useHealthStore } from '@/store/useHealthStore';
+import { tr } from '@/lib/i18n';
 
 export function UndoToast() {
   const toast = useHealthStore((s) => s.toast);
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const clearToast = useHealthStore((s) => s.clearToast);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => clearToast(), 4500);
+    const timer = window.setTimeout(() => clearToast(), toast.undo ? 6500 : 3500);
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
 
-  if (!toast) return null;
-
   return (
-    <div className="fixed bottom-20 left-1/2 z-[70] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 md:bottom-6">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur-md">
-        <span className="leading-snug">{toast.message}</span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {toast.undo && (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-24 z-[70] flex justify-center md:bottom-6"
+    >
+      {toast && (
+        <div
+          key={toast.id}
+          className="sheet-up pointer-events-auto flex max-w-lg items-center gap-4 rounded-full bg-ink py-2.5 pl-5 pr-2.5 text-sm text-canvas"
+        >
+          <span className="py-1 leading-snug">{toast.message}</span>
+          {toast.undo ? (
             <button
+              type="button"
               onClick={toast.undo}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/30"
+              className="shrink-0 cursor-pointer rounded-full bg-yolk px-3.5 py-1.5 text-xs font-semibold text-on-yolk"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              撤销
+              {tr(locale, '撤销', 'Undo')}
             </button>
+          ) : (
+            <span className="w-2" />
           )}
-          <button
-            onClick={clearToast}
-            aria-label="关闭提示"
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

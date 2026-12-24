@@ -202,3 +202,33 @@
 - **Flagship Documentation & 4-Platform Production Verification**:
   - Refreshed `README.md` to `v2.1.0` covering all 24 iterations, all 4 build pipelines (`Web/PWA`, `Windows Portable .exe`, `Signed Android .apk`, `Native iOS .ipa`), E2EE Multi-Device Cloud Sync, customizable `Ctrl+K` Command Palette CRUD, 7-Day Adherence Ribbon, DeepSeek multi-photo AI coach, and 80 unit tests.
   - Verified live GitHub Pages production deployment (`https://clm031102-source.github.io/leanpulse/`) across Dark/Light themes, ZH/EN locales, and `1440px / 390px / 320px` viewports with `0` console errors and `0` failed requests.
+
+## 3.0.0 「律盘」
+
+**New face**
+- A day is one 24-hour dial with a fried egg in the middle: yolk is energy, the ring is protein, each meal is a ray at the hour it was eaten. The same mark, shrunk, is the week strip, the day wall, the poster and the app icon.
+- Aubergine (dark) and scallion (light) themes. Macro colours were checked for colour-vision deficiency. Body weight is set in a type weight that gets lighter as you do.
+- Every screen and dialog rebuilt, in plain wording. Charts are drawn in-house; `recharts` and `motion` are gone, which cuts first-load JavaScript from 318 KB to 160 KB gzipped.
+
+**New**
+- Log a whole sentence at once (food, water, exercise, weight, steps, sleep, measurements), offline, with one undo.
+- Meals have a real time. Drag a ray to change it. Overnight fasting is read from meal times.
+- Next-step card, meal ideas from your own history, weekly budget you can reshape by dragging, about 50 everyday Chinese foods, one-sheet printable report, three poster themes.
+
+**Logic fixed**
+- Weight trend: the old moving average lagged behind and always read heavy while losing. Replaced with a local-trend Kalman filter and smoother. On 300 simulated journeys the average error fell from 0.56 kg to 0.22 kg and the bias from +0.55 kg to +0.07 kg.
+- Weekly budget counted days without records, and food not eaten yet today, as calories saved.
+- "Today" stayed on yesterday when the app was left open past midnight.
+- Records removed by undo could come back through sync, and most edits did not mark the data as changed.
+- Closing the sample-data notice turned the sample into real data that could sync.
+- The 21-day burn estimate and the 30-day deficit included a half-eaten today.
+- "7 days" meant the last seven readings, whatever their dates.
+- A running fast kept counting after a meal was logged.
+- Each weigh-in silently saved the profile's old body-fat figure as a new reading.
+- Number fields jumped while typing, clearing data had no confirmation, and several deletes had no undo.
+- A damaged backup could break the app. It is now checked first and refused as a whole.
+
+**Compatibility**
+- Same storage key and format. `eatenAt` on food records is the only new field, and it is optional. Data from 2.1.0 opens unchanged.
+
+**Tests**: 116. The week-ribbon tests left with that component; a few others changed because wording or the trend method changed.

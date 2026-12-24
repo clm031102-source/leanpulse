@@ -36,3 +36,14 @@ export function dateAtMinutes(dateIso: string, minutes: number): number {
 export function isSameLocalDate(ms: number, dateIso: string): boolean {
   return toLocalIsoDate(new Date(ms)) === dateIso;
 }
+
+/** "8:5" is not a time yet; "805", "0805", "8:05" and "8.05" are */
+export function readTyped(raw: string): number | null {
+  const t = raw.trim().replace(/[：.]/g, ':');
+  const digits = t.replace(/\D/g, '');
+  if (!t.includes(':') && digits.length >= 3 && digits.length <= 4) {
+    return parseHhMm(`${digits.slice(0, -2)}:${digits.slice(-2)}`);
+  }
+  if (/^\d{1,2}$/.test(t)) return parseHhMm(`${t}:00`);
+  return parseHhMm(t);
+}

@@ -28,7 +28,7 @@ describe('groceryPlanner (weekly meal-prep shopping list)', () => {
     );
     const firstId = groups[0].items[0].id;
     const text = formatGroceryListText(groups, 3, [firstId]);
-    expect(text).toContain('3 天减脂备餐采买清单');
+    expect(text).toContain('采购清单（3 天）');
     expect(text).toContain('[x]');
     expect(text).toContain('[ ]');
   });

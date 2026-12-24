@@ -1,13 +1,13 @@
 {
-  "name": "LeanPulse 轻律 · 科学减脂与健康坚持系统",
-  "short_name": "LeanPulse 轻律",
-  "description": "科学减脂与健康坚持可视化系统：DeepSeek AI 截图自动填表、自适应TDEE、EMA体重平滑、碳循环、轻断食节律与24周热力森林。",
+  "name": "轻律 LeanPulse",
+  "short_name": "轻律",
+  "description": "说一句话就记下一餐。把一天画成一只表盘，看清还能吃多少、体重真正的走向。记录存在你自己的设备上。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#080c12",
-  "theme_color": "#080c12",
+  "background_color": "#1f1120",
+  "theme_color": "#1f1120",
   "icons": [
     {
       "src": "./icon-192.png",

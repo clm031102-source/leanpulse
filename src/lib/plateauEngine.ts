@@ -16,7 +16,7 @@ export interface PlateauDiagnosis {
 }
 
 /**
- * Analyzes 14-day EMA trend velocity, calorie adherence, and sleep recovery
+ * Analyzes 14-day trend velocity, calorie adherence, and sleep recovery
  * to diagnose true metabolic plateaus vs temporary water-retention masks.
  */
 export function diagnoseFatLossPlateau(params: {
@@ -62,16 +62,16 @@ export function diagnoseFatLossPlateau(params: {
   if (recentWeights.length < 4) {
     return {
       status: 'calibrating',
-      badgeLabel: '观察积累中',
-      headline: '继续规律称重，建立 14 天趋势基线',
-      explanation: '最近 14 天称重次数少于 4 次，暂时无法区分短期水分波动与真实脂肪变化。',
+      badgeLabel: '还在积累',
+      headline: '再称几次就能判断了',
+      explanation: '最近 14 天称重不到 4 次，还分不清是水分波动还是真的瘦了。',
       rate14dKgPerWeek: null,
       adherencePct14d,
       poorSleepNights14d,
       actionSteps: [
-        '建议每周至少晨起空腹称重 3–4 次',
-        '单日波动 ±0.5kg 属于正常水分变化，重点盯青色 EMA 曲线',
-        '先守住每日蛋白质目标，不必急于削减热量',
+        '每周称 3 到 4 次，早上空腹称',
+        '一天差半公斤多半是水分，看趋势线就好',
+        '先把蛋白质吃够，不急着少吃',
       ],
     };
   }
@@ -91,17 +91,17 @@ export function diagnoseFatLossPlateau(params: {
   if (profile.weeklyRateKg < 0 && rate14dKgPerWeek < -Math.max(0.85, maxSafeLossPerWeek)) {
     return {
       status: 'too-fast',
-      badgeLabel: '偏快 · 注意保肌',
-      headline: `近 14 天周均下降 ${Math.abs(rate14dKgPerWeek)} kg，速率略高于舒适上限`,
+      badgeLabel: '有点快',
+      headline: `每周掉 ${Math.abs(rate14dKgPerWeek)} kg，比建议的快`,
       explanation:
-        '短期快速掉秤虽然爽，但长期超过体重 1%/周容易伴随肌肉流失与反弹食欲，建议适度回补优质碳水与蛋白。',
+        '一周掉超过体重的 1%，容易连肌肉一起掉，也更容易饿。可以多吃一点。',
       rate14dKgPerWeek,
       adherencePct14d,
       poorSleepNights14d,
       actionSteps: [
-        '每日蛋白质确保达到 1.8–2.0 g/kg，优先配合每周 3 次抗阻训练',
-        '可将每日热量预算上调 +120 kcal，减缓饥饿与疲劳感',
-        '周末可安排 1 天维持热量高碳日（Refeed）恢复训练表现',
+        '蛋白质吃到每公斤体重 1.8 到 2 克，每周练 3 次力量',
+        '每天多吃 120 千卡左右，会没那么饿、没那么累',
+        '周末可以有一天吃到不增不减的量，主食多一点',
       ],
     };
   }
@@ -110,16 +110,16 @@ export function diagnoseFatLossPlateau(params: {
   if (profile.weeklyRateKg < 0 && rate14dKgPerWeek <= -0.2) {
     return {
       status: 'optimal',
-      badgeLabel: '黄金燃脂区间',
-      headline: `近 14 天稳健下降 ${Math.abs(rate14dKgPerWeek)} kg/周，无需任何激进调整`,
-      explanation: `当前节奏完美匹配可持续减脂速率（14日控卡达成率 ${adherencePct14d}%），脂肪正在稳定燃烧且不易引发代谢补偿。`,
+      badgeLabel: '速度正好',
+      headline: `每周掉 ${Math.abs(rate14dKgPerWeek)} kg，速度正好`,
+      explanation: `近 14 天里，有记录的日子 ${adherencePct14d}% 吃在目标以内。照现在这样就好。`,
       rate14dKgPerWeek,
       adherencePct14d,
       poorSleepNights14d,
       actionSteps: [
-        '维持现行每日热量与碳循环节奏，千万不要因为心急再砍 300 kcal',
-        '持续记录腰围变化，体态紧致度往往比体重数字更惊艳',
-        '保证每晚 7.5 小时睡眠，让减脂成果在晨重上顺滑兑现',
+        '吃的量不用动，别因为着急再砍 300 千卡',
+        '两周量一次腰围，有时候腰先瘦，体重后掉',
+        '尽量睡够 7 个半小时，睡不够第二天体重会虚高',
       ],
     };
   }
@@ -131,16 +131,16 @@ export function diagnoseFatLossPlateau(params: {
   if (adherencePct14d >= 75 && (poorSleepNights14d >= 3 || recentBloatedCount >= 3)) {
     return {
       status: 'water-mask',
-      badgeLabel: '疑似水肿遮蔽 (假性平台)',
-      headline: '热量执行到位，近期持平大概率是皮质醇/钠水肿暂时掩盖了掉脂',
-      explanation: `你近 14 天控卡达成率高达 ${adherencePct14d}%，但出现 ${poorSleepNights14d} 次睡眠不足或高盐水肿。脂肪可能已在减少，只是水分尚未排出（Whoosh 效应前夜）。`,
+      badgeLabel: '可能是水分',
+      headline: '吃得没问题，体重不动多半是水分',
+      explanation: `近 14 天有记录的日子 ${adherencePct14d}% 吃在目标以内，但有 ${poorSleepNights14d} 晚没睡够，也可能吃咸了。脂肪可能在减，只是被多存的水盖住了。`,
       rate14dKgPerWeek,
       adherencePct14d,
       poorSleepNights14d,
       actionSteps: [
-        '先不要砍热量！连续 3 天睡满 7.5h + 清淡控钠 + 喝够 2.5L 水',
-        '检查近期腰围是否已经缩小，围度比单周体重更诚实',
-        '4–5 天后再观察 EMA 趋势线，经常会迎来突然掉秤 0.8kg 的惊喜',
+        '先别少吃。连着三天睡够、吃淡一点、正常喝水',
+        '量一下腰围，腰小了就说明在瘦',
+        '过四五天再看趋势线',
       ],
     };
   }
@@ -148,19 +148,19 @@ export function diagnoseFatLossPlateau(params: {
   // Case 4: True plateau or adherence drift
   return {
     status: 'plateau',
-    badgeLabel: '平台微调窗口',
-    headline: `近 14 天趋势变化 ${rate14dKgPerWeek > 0 ? '+' : ''}${rate14dKgPerWeek} kg/周，建议温和破局`,
+    badgeLabel: '停住了',
+    headline: `近 14 天基本没动（每周 ${rate14dKgPerWeek > 0 ? '+' : ''}${rate14dKgPerWeek} kg）`,
     explanation:
       adherencePct14d < 70
-        ? `近 14 天控卡达成率约 ${adherencePct14d}%，常见隐形热量来自外卖酱汁、咖啡奶泡或周末聚餐。`
-        : '身体可能出现了轻度 NEAT 活动量下降或代谢适应，温和提高步数或安排 2 天维持热量重设（Diet Break）比硬饿更有效。',
+        ? `近 14 天有记录的日子只有 ${adherencePct14d}% 吃在目标以内。最容易漏记的是外卖酱汁、咖啡里的奶和周末聚餐。`
+        : '人瘦了，消耗也会跟着降，平时动得也可能变少。多走几步比再少吃更好坚持。',
     rate14dKgPerWeek,
     adherencePct14d,
     poorSleepNights14d,
     actionSteps: [
-      '优先将日均步数提高 +1,500 步（约多消耗 70–90 kcal 且不增饥饿）',
-      '排查隐形热量：沙拉酱、坚果抓把、烹饪油与含奶饮品',
-      '若已连续严格控卡超 8 周，可安排 2 天维持热量高碳日（Refeed）重启瘦素水平',
+      '每天多走 1,500 步，约多消耗 60 到 70 千卡，不会更饿',
+      '查一查沙拉酱、坚果、炒菜油和带奶的饮料',
+      '已经连着减了 8 周以上的话，可以先按不增不减的量吃一两周再继续',
     ],
   };
 }

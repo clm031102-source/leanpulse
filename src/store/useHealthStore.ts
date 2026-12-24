@@ -1,4 +1,6 @@
+import { exerciseLabel } from '@/lib/labels';
 import { create } from 'zustand';
+import { foodLabel } from '@/lib/foodNames';
 import { persist } from 'zustand/middleware';
 import type {
   AppPreferences,
@@ -70,10 +72,10 @@ interface HealthStore extends HealthDataState {
   quickWeighOpen: boolean;
   quickFoodMeal: MealType | null;
   onboardingOpen: boolean;
-  aiScreenshotOpen: boolean;
   iphoneGuideOpen: boolean;
   /** Universal log sheet; `minutes` pre-fills the time when opened from the dial */
-  quickLog: { open: boolean; mealType?: MealType; minutes?: number };
+  demoNoticeHidden: boolean;
+  quickLog: { open: boolean; mealType?: MealType; minutes?: number; text?: string };
   /** Text handed to the AI tab from elsewhere in the app */
   aiDraft: string | null;
   cloudSyncEnabled: boolean;
@@ -98,9 +100,8 @@ interface HealthStore extends HealthDataState {
   setQuickWeighOpen: (open: boolean) => void;
   setQuickFoodMeal: (meal: MealType | null) => void;
   setOnboardingOpen: (open: boolean) => void;
-  setAiScreenshotOpen: (open: boolean) => void;
   setIphoneGuideOpen: (open: boolean) => void;
-  openQuickLog: (preset?: { mealType?: MealType; minutes?: number }) => void;
+  openQuickLog: (preset?: { mealType?: MealType; minutes?: number; text?: string }) => void;
   closeQuickLog: () => void;
   askAi: (text: string) => void;
   setAiDraft: (text: string | null) => void;
@@ -270,9 +271,38 @@ export const useHealthStore = create<HealthStore>()(
           return touched ? { ...patch, updatedAt: Date.now() } : patch;
         });
 
-      const eatenAtFor = (mealType: MealType, date: string): string | undefined => {
-        const m = defaultEatenAt(mealType, date, getNow(get().preferences.showDemoBanner));
-        return m === null ? undefined : toHhMm(m);
+      const say = (zh: string, en: string) => (get().preferences.locale === 'en' ? en : zh);
+
+      type ListKey = 'weightLogs' | 'exerciseLogs' | 'habits' | 'mealTemplates' | 'fastingSessions';
+      /** Remove one record from a list, with a way back */
+      const removeFrom = (key: ListKey, id: string, prefix: string, message: string) => {
+        const list = get()[key] as { id: string }[];
+        const at = list.findIndex((x) => x.id === id);
+        if (at < 0) return;
+        const target = list[at];
+        const put = (next: { id: string }[]) => ({ [key]: next }) as unknown as Partial<HealthStore>;
+        set((s) => ({
+          ...put(list.filter((x) => x.id !== id)),
+          deletedIds: withTombstone(s.deletedIds, id),
+          updatedAt: Date.now(),
+          toast: {
+            id: uid('toast'),
+            message,
+            undo: () =>
+              set((curr) => {
+                const now = [...(curr[key] as { id: string }[])];
+                // Habits are referenced by id from check-ins, so they come back as themselves
+                const back = key === 'habits' ? target : revive(target, prefix);
+                now.splice(Math.min(at, now.length), 0, back);
+                return {
+                  ...put(now),
+                  ...(key === 'habits' ? { deletedIds: withoutTombstone(curr.deletedIds, id) } : {}),
+                  updatedAt: Date.now(),
+                  toast: null,
+                };
+              }),
+          },
+        }));
       };
 
       return {
@@ -284,8 +314,8 @@ export const useHealthStore = create<HealthStore>()(
       quickWeighOpen: false,
       quickFoodMeal: null,
       onboardingOpen: false,
-      aiScreenshotOpen: false,
       iphoneGuideOpen: false,
+      demoNoticeHidden: false,
       quickLog: { open: false },
       aiDraft: null,
       cloudSyncEnabled: false,
@@ -320,17 +350,19 @@ export const useHealthStore = create<HealthStore>()(
           preferences: { ...s.preferences, weightUnit },
           toast: {
             id: uid('toast'),
-            message: `已切换体重显示单位为：${weightUnit === 'jin' ? '斤 (500g)' : weightUnit === 'lbs' ? '磅 (lbs)' : '公斤 (kg)'}`,
+            message: say(
+              `体重改用${weightUnit === 'jin' ? '斤' : weightUnit === 'lbs' ? '磅' : '公斤'}显示`,
+              `Weights now in ${weightUnit}`,
+            ),
           },
         })),
-      dismissDemoBanner: () =>
-        set((s) => ({ preferences: { ...s.preferences, showDemoBanner: false } })),
+      // Hides the notice only. The data stays marked as a sample, so it can never sync over real records
+      dismissDemoBanner: () => set({ demoNoticeHidden: true }),
 
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
       setQuickWeighOpen: (quickWeighOpen) => set({ quickWeighOpen }),
       setQuickFoodMeal: (quickFoodMeal) => set({ quickFoodMeal }),
       setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
-      setAiScreenshotOpen: (aiScreenshotOpen) => set({ aiScreenshotOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
       openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
       closeQuickLog: () => set({ quickLog: { open: false } }),
@@ -365,7 +397,7 @@ export const useHealthStore = create<HealthStore>()(
           ],
           toast: {
             id: uid('toast'),
-            message: `已完成本周温和校准：每日基准目标更新为 ${newTarget} kcal`,
+            message: say(`每天的目标改成 ${newTarget} 千卡了`, `Daily target is now ${newTarget} kcal`),
           },
         })),
 
@@ -413,7 +445,7 @@ export const useHealthStore = create<HealthStore>()(
 
         let message: string;
         if (count === 1 && foods.length === 1) {
-          message = isEn ? `Logged ${foods[0].name}, ${kcal} kcal` : `记下了：${foods[0].name}，${kcal} 千卡`;
+          message = isEn ? `Logged ${foodLabel(foods[0], 'en')}, ${kcal} kcal` : `记下了：${foodLabel(foods[0], 'zh', true)}，${kcal} 千卡`;
         } else if (count === 1 && waters.length === 1) {
           message = isEn ? `Water +${waters[0].amountMl} ml` : `喝水 +${waters[0].amountMl} 毫升`;
         } else if (count === 1 && weight) {
@@ -421,8 +453,8 @@ export const useHealthStore = create<HealthStore>()(
           message = isEn ? `Weight logged: ${shown}` : `体重记下了：${shown}`;
         } else if (count === 1 && exercises.length === 1) {
           message = isEn
-            ? `Logged ${exercises[0].name}, ${exercises[0].caloriesBurned} kcal burned`
-            : `记下了：${exercises[0].name}，消耗约 ${exercises[0].caloriesBurned} 千卡`;
+            ? `Logged ${exerciseLabel(exercises[0].name, 'en')}, ${exercises[0].caloriesBurned} kcal burned`
+            : `记下了：${exerciseLabel(exercises[0].name, 'zh')}，消耗约 ${exercises[0].caloriesBurned} 千卡`;
         } else if (count === 1 && sleep) {
           message = isEn ? `Sleep logged: ${sleep.hours} h` : `睡眠记下了：${sleep.hours} 小时`;
         } else {
@@ -540,7 +572,7 @@ export const useHealthStore = create<HealthStore>()(
           updatedAt: Date.now(),
           toast: {
             id: uid('toast'),
-            message: `已删除「${target.name}」`,
+            message: say(`删掉了${foodLabel(target, 'zh', true)}`, `Removed ${foodLabel(target, 'en')}`),
             undo: () =>
               set((curr) => ({
                 foodLogs: [revive(target, 'fl'), ...curr.foodLogs],
@@ -556,74 +588,32 @@ export const useHealthStore = create<HealthStore>()(
           (f) => f.date === yesterday && f.mealType === mealType,
         );
         if (sourceItems.length === 0) {
-          get().showToast('昨天该餐次没有可复刻的记录');
+          get().showToast(say('昨天这一餐没记', 'Nothing logged for this meal yesterday'));
           return 0;
         }
-        const clones: FoodLogEntry[] = sourceItems.map((item) => ({
-          ...item,
-          id: uid('fl'),
-          date: targetDate,
-          eatenAt: eatenAtFor(mealType, targetDate),
-          timestamp: Date.now(),
-        }));
-        const cloneIds = new Set(clones.map((c) => c.id));
-        set((s) => ({
-          foodLogs: [...clones, ...s.foodLogs],
-          toast: {
-            id: uid('toast'),
-            message: `已一键复刻昨日同餐（${clones.length} 项）`,
-            undo: () =>
-              set((curr) => ({
-                foodLogs: curr.foodLogs.filter((f) => !cloneIds.has(f.id)),
-                deletedIds: tombstones(curr.deletedIds, cloneIds),
-                toast: null,
-              })),
-          },
-        }));
-        return clones.length;
+        // No eatenAt: the new meal gets a time of its own
+        return get().commitQuickLog({
+          foods: sourceItems.map((f) => ({
+            date: targetDate, mealType: f.mealType, foodId: f.foodId, name: f.name, grams: f.grams, servingLabel: f.servingLabel,
+            calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber,
+          })),
+        });
       },
 
       applyMealTemplate: (templateId, targetDate, mealTypeOverride) => {
         const tpl = get().mealTemplates.find((t) => t.id === templateId);
         if (!tpl) return;
-        const mType = mealTypeOverride ?? tpl.mealType;
-        const created: FoodLogEntry[] = tpl.items.map((item) => ({
-          ...item,
-          id: uid('fl'),
-          date: targetDate,
-          mealType: mType,
-          eatenAt: eatenAtFor(mType, targetDate),
-          timestamp: Date.now(),
-        }));
-        const ids = new Set(created.map((c) => c.id));
-        const totalKcal = created.reduce((sum, c) => sum + c.calories, 0);
-        set((s) => ({
-          foodLogs: [...created, ...s.foodLogs],
-          toast: {
-            id: uid('toast'),
-            message: `已一键套用「${tpl.name}」+${totalKcal} kcal`,
-            undo: () =>
-              set((curr) => ({
-                foodLogs: curr.foodLogs.filter((f) => !ids.has(f.id)),
-                deletedIds: tombstones(curr.deletedIds, ids),
-                toast: null,
-              })),
-          },
-        }));
+        const mealType = mealTypeOverride ?? tpl.mealType;
+        get().commitQuickLog({ foods: tpl.items.map((item) => ({ ...item, date: targetDate, mealType })) });
       },
 
       addMealTemplate: (tpl) =>
         set((s) => ({
           mealTemplates: [{ ...tpl, id: uid('tpl') }, ...s.mealTemplates],
-          toast: { id: uid('toast'), message: `已保存常吃套餐「${tpl.name}」` },
+          toast: { id: uid('toast'), message: say('存成套餐了，在“我的食物”里', 'Saved under My foods') },
         })),
 
-      deleteMealTemplate: (id) =>
-        set((s) => ({
-          mealTemplates: s.mealTemplates.filter((t) => t.id !== id),
-          deletedIds: withTombstone(s.deletedIds, id),
-          updatedAt: Date.now(),
-        })),
+      deleteMealTemplate: (id) => removeFrom('mealTemplates', id, 'tpl', say('套餐删掉了', 'Saved meal removed')),
 
       toggleFavoriteFood: (foodId) =>
         set((s) => ({
@@ -637,7 +627,7 @@ export const useHealthStore = create<HealthStore>()(
         set((s) => ({
           customFoods: [created, ...s.customFoods],
           favoriteFoodIds: [created.id, ...s.favoriteFoodIds],
-          toast: { id: uid('toast'), message: `已添加自定义食物「${created.name}」` },
+          toast: { id: uid('toast'), message: say(`存下了${created.name}`, `Saved ${created.name}`) },
         }));
         return created;
       },
@@ -647,7 +637,6 @@ export const useHealthStore = create<HealthStore>()(
           customFoods: s.customFoods.map((f) =>
             f.id === id ? { ...f, ...patch, id: f.id, isCustom: true } : f,
           ),
-          toast: { id: uid('toast'), message: '已更新我的食物库条目' },
         })),
 
       deleteCustomFood: (id) => {
@@ -660,7 +649,7 @@ export const useHealthStore = create<HealthStore>()(
           updatedAt: Date.now(),
           toast: {
             id: uid('toast'),
-            message: `已移除「${target.name}」`,
+            message: say(`删掉了${target.name}`, `Removed ${target.name}`),
             undo: () =>
               set((curr) => ({
                 customFoods: [target, ...curr.customFoods],
@@ -681,12 +670,7 @@ export const useHealthStore = create<HealthStore>()(
           weightLogs: s.weightLogs.map((w) => (w.id === id ? { ...w, mood } : w)),
         })),
 
-      deleteWeightLog: (id) =>
-        set((s) => ({
-          weightLogs: s.weightLogs.filter((w) => w.id !== id),
-          deletedIds: withTombstone(s.deletedIds, id),
-          updatedAt: Date.now(),
-        })),
+      deleteWeightLog: (id) => removeFrom('weightLogs', id, 'wt', say('这次称重删掉了', 'Weigh-in removed')),
 
       addBodyMeasurement: (entry) =>
         set((s) => ({
@@ -694,7 +678,7 @@ export const useHealthStore = create<HealthStore>()(
             ...s.bodyMeasurements.filter((b) => b.date !== entry.date),
             { ...entry, id: uid('bm') },
           ].sort((a, b) => (a.date < b.date ? -1 : 1)),
-          toast: { id: uid('toast'), message: `已更新 ${entry.date} 围度记录` },
+          toast: { id: uid('toast'), message: say('围度记下了', 'Measurements saved') },
         })),
 
       addWater: (date, amountMl) => {
@@ -717,12 +701,7 @@ export const useHealthStore = create<HealthStore>()(
         get().commitQuickLog({ exercises: [entry] });
       },
 
-      deleteExerciseLog: (id) =>
-        set((s) => ({
-          exerciseLogs: s.exerciseLogs.filter((e) => e.id !== id),
-          deletedIds: withTombstone(s.deletedIds, id),
-          updatedAt: Date.now(),
-        })),
+      deleteExerciseLog: (id) => removeFrom('exerciseLogs', id, 'ex', say('这次运动删掉了', 'Workout removed')),
 
       setStepsForDate: (date, steps) =>
         set((s) => ({
@@ -735,7 +714,7 @@ export const useHealthStore = create<HealthStore>()(
             ...s.sleepLogs.filter((x) => x.date !== entry.date),
             { ...entry, id: uid('slp') },
           ],
-          toast: { id: uid('toast'), message: `已记录 ${entry.hours}h 睡眠恢复` },
+          toast: { id: uid('toast'), message: say(`睡眠记下了：${entry.hours} 小时`, `Sleep logged: ${entry.hours} h`) },
         })),
 
       toggleHabitCheckIn: (date, habitId) => {
@@ -753,22 +732,17 @@ export const useHealthStore = create<HealthStore>()(
       addHabit: (habit) =>
         set((s) => ({
           habits: [...s.habits, { ...habit, id: uid('hab') }],
-          toast: { id: uid('toast'), message: `已新增习惯「${habit.name}」` },
+          toast: { id: uid('toast'), message: say(`加上了“${habit.name}”`, `Added “${habit.name}”`) },
         })),
 
-      deleteHabit: (habitId) =>
-        set((s) => ({
-          habits: s.habits.filter((h) => h.id !== habitId),
-          deletedIds: withTombstone(s.deletedIds, habitId),
-          updatedAt: Date.now(),
-        })),
+      deleteHabit: (habitId) => removeFrom('habits', habitId, 'hab', say('习惯删掉了，打过的卡还在', 'Habit removed. Past check-ins are kept')),
 
       activateStreakFreeze: (date) =>
         set((s) => {
           if (s.streakFreezeDates.includes(date)) return s;
           return {
             streakFreezeDates: [...s.streakFreezeDates, date],
-            toast: { id: uid('toast'), message: `已为 ${date} 启用弹性豁免盾，连胜不断档！` },
+            toast: { id: uid('toast'), message: say('用了一张休息券，连续天数没断', 'Rest pass used. Your streak holds') },
           };
         }),
 
@@ -784,7 +758,7 @@ export const useHealthStore = create<HealthStore>()(
               ...closed,
               { id: uid('fast'), startAt: Date.now(), targetHours, endAt: null },
             ],
-            toast: { id: uid('toast'), message: `已开始 ${targetHours} 小时轻断食计时` },
+            toast: { id: uid('toast'), message: say(`开始计时，目标 ${targetHours} 小时`, `Fast started, ${targetHours} h goal`) },
           };
         }),
 
@@ -793,7 +767,7 @@ export const useHealthStore = create<HealthStore>()(
           fastingSessions: s.fastingSessions.map((fs) =>
             fs.endAt === null ? { ...fs, endAt: Date.now() } : fs,
           ),
-          toast: { id: uid('toast'), message: '已结束本次轻断食，记得以优质蛋白温和开餐！' },
+          toast: { id: uid('toast'), message: say('断食结束了', 'Fast ended') },
         })),
 
       adjustFastingStart: (hoursAgo) =>
@@ -820,7 +794,7 @@ export const useHealthStore = create<HealthStore>()(
           fastingSessions: [...curr.fastingSessions, created],
           toast: {
             id: uid('toast'),
-            message: `已补录 ${clampedHours.toFixed(1)} 小时轻断食记录`,
+            message: say(`补上了 ${clampedHours.toFixed(1)} 小时`, `Added ${clampedHours.toFixed(1)} h`),
             undo: () =>
               set((prev) => ({
                 fastingSessions: prev.fastingSessions.filter((f) => f.id !== created.id),
@@ -831,12 +805,7 @@ export const useHealthStore = create<HealthStore>()(
         }));
       },
 
-      deleteFastingSession: (id) =>
-        set((s) => ({
-          fastingSessions: s.fastingSessions.filter((f) => f.id !== id),
-          deletedIds: withTombstone(s.deletedIds, id),
-          updatedAt: Date.now(),
-        })),
+      deleteFastingSession: (id) => removeFrom('fastingSessions', id, 'fast', say('这次断食删掉了', 'Fast removed')),
 
       addCustomCommand: (draft) => {
         const isEn = get().preferences.locale === 'en';
@@ -857,7 +826,7 @@ export const useHealthStore = create<HealthStore>()(
               id: uid('toast'),
               message: isEn
                 ? `Added quick command "${created.label}"`
-                : `已新增快捷指令「${created.label}」`,
+                : `加上了“${created.label}”`,
             },
           };
         });
@@ -880,7 +849,7 @@ export const useHealthStore = create<HealthStore>()(
               id: uid('toast'),
               message: isEn
                 ? `Updated quick command "${clean.label}"`
-                : `已更新快捷指令「${clean.label}」`,
+                : `改好了`,
             },
           };
         });
@@ -903,7 +872,7 @@ export const useHealthStore = create<HealthStore>()(
               id: uid('toast'),
               message: isEn
                 ? `Deleted command "${removed.label}"`
-                : `已删除快捷指令「${removed.label}」`,
+                : `删掉了“${removed.label}”`,
               undo: () =>
                 set((curr) => {
                   const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
@@ -973,7 +942,7 @@ export const useHealthStore = create<HealthStore>()(
                   id: uid('toast'),
                   message: isEn
                     ? `Removed built-in command "${displayName}"`
-                    : `已移除默认指令「${displayName}」`,
+                    : `藏起来了：${displayName}`,
                   undo: () =>
                     set((curr) => {
                       const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
@@ -993,7 +962,7 @@ export const useHealthStore = create<HealthStore>()(
                   id: uid('toast'),
                   message: isEn
                     ? `Saved changes to "${displayName}"`
-                    : `已保存对「${displayName}」的修改`,
+                    : `改好了：${displayName}`,
                 },
           };
         });
@@ -1009,7 +978,7 @@ export const useHealthStore = create<HealthStore>()(
             commandPaletteConfig: { ...currCfg, builtinOverrides: nextOverrides },
             toast: {
               id: uid('toast'),
-              message: isEn ? 'Restored command to default' : '已恢复该指令默认设置',
+              message: isEn ? 'Restored command to default' : '恢复原样了',
             },
           };
         }),
@@ -1027,7 +996,7 @@ export const useHealthStore = create<HealthStore>()(
             },
             toast: {
               id: uid('toast'),
-              message: isEn ? 'Restored all built-in commands' : '已恢复全部默认快捷指令',
+              message: isEn ? 'Restored all built-in commands' : '都恢复原样了',
               undo: () =>
                 set((curr) => {
                   const cfg = normalizeCommandPaletteConfig(curr.commandPaletteConfig);
@@ -1048,7 +1017,7 @@ export const useHealthStore = create<HealthStore>()(
           preferences: { ...freshDemo.preferences, ...s.preferences, showDemoBanner: true },
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
-          toast: { id: uid('toast'), message: '已载入 84 天完整减脂示范数据' },
+          toast: { id: uid('toast'), message: say('示范数据来了', 'Sample loaded') },
         }));
       },
 
@@ -1060,7 +1029,7 @@ export const useHealthStore = create<HealthStore>()(
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           onboardingOpen: false,
-          toast: { id: uid('toast'), message: '已开启你的专属减脂档案，祝稳步达成目标！' },
+          toast: { id: uid('toast'), message: say('好了，从这顿开始记吧', 'All set. Log your next meal') },
         }));
       },
 
@@ -1068,11 +1037,25 @@ export const useHealthStore = create<HealthStore>()(
         try {
           const parsed = JSON.parse(raw) as Partial<HealthDataState>;
           if (!parsed || !parsed.profile || !Array.isArray(parsed.foodLogs)) {
-            return { ok: false, error: 'JSON 格式不符合 LeanPulse 备份规范' };
+            return { ok: false, error: say('这不是轻律的备份文件', 'This is not a LeanPulse backup') };
           }
+          // Only known fields come in, and lists must be lists, so a damaged file cannot break the app
+          const seed = createFreshHealthState();
+          const clean: Partial<HealthDataState> = {};
+          for (const key of DATA_KEYS) {
+            const value = parsed[key as keyof HealthDataState];
+            const model = seed[key as keyof HealthDataState];
+            if (value === undefined || value === null) continue;
+            if (Array.isArray(model) ? !Array.isArray(value) : typeof model === 'object' && typeof value !== 'object') {
+              return { ok: false, error: say(`备份里的 ${key} 坏了，没有导入`, `The backup's ${key} is damaged. Nothing was imported`) };
+            }
+            (clean as Record<string, unknown>)[key] = value;
+          }
+          clean.profile = { ...seed.profile, ...parsed.profile };
           set((s) => ({
             ...s,
-            ...parsed,
+            ...clean,
+            deletedIds: parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {},
             commandPaletteConfig: parsed.commandPaletteConfig
               ? normalizeCommandPaletteConfig(parsed.commandPaletteConfig)
               : normalizeCommandPaletteConfig(s.commandPaletteConfig),
@@ -1081,11 +1064,11 @@ export const useHealthStore = create<HealthStore>()(
               ...(parsed.preferences ?? {}),
               showDemoBanner: false,
             },
-            toast: { id: uid('toast'), message: '数据备份已成功导入恢复！' },
+            toast: { id: uid('toast'), message: say('备份恢复好了', 'Backup restored') },
           }));
           return { ok: true };
         } catch {
-          return { ok: false, error: '无法解析 JSON 文件，请检查内容是否完整' };
+          return { ok: false, error: say('文件读不出来，可能没下载完整', 'The file could not be read. It may be incomplete') };
         }
       },
 

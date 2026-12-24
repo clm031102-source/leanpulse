@@ -16,10 +16,10 @@ describe('ErrorBoundary crash-proof data protection', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByText(/安全防护已拦截异常/)).toBeInTheDocument();
+    expect(screen.getByText(/这一页出错了/)).toBeInTheDocument();
     expect(screen.getByText(/Simulated chart crash/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /紧急导出本地备份/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /安全恢复界面/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /把记录存出来/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /重新打开/ })).toBeInTheDocument();
     spy.mockRestore();
   });
 });

@@ -8,7 +8,7 @@ const config = {
   },
   ios: {
     contentInset: 'automatic',
-    backgroundColor: '#080c12',
+    backgroundColor: '#1f1120',
     preferredContentMode: 'mobile',
   },
 };

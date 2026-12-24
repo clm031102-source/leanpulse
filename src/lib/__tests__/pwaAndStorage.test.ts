@@ -27,7 +27,7 @@ describe('pwaAndStorage helpers', () => {
 
     const series = computeWeightTrendSeries(demo.weightLogs.slice(0, 5));
     const weightCsv = buildWeightCsv(series);
-    expect(weightCsv.startsWith('\uFEFF日期,实测体重kg')).toBe(true);
+    expect(weightCsv.startsWith('\uFEFF日期,称重kg')).toBe(true);
     expect(weightCsv.split('\n').length).toBe(series.length + 1);
   });
 

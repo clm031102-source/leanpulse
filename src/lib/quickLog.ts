@@ -323,7 +323,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
   const unit = ctx.weightUnit ?? 'kg';
   const text = input
     .replace(/[０-９．％]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/　/g, ' ');
+    .replace(/\u3000/g, ' ');
 
   let date = ctx.date;
   let mealType: MealType = ctx.mealType ?? guessMealType(ctx.minutes ?? ctx.nowMinutes);
@@ -406,6 +406,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
     const waterAmount =
       take(new RegExp(`(?:喝了?)?\\s*(?:白开|温|热|冰|矿泉|纯净|苏打|气泡)?水(?![煮果饺蜜晶产])\\s*(${NUM})\\s*(毫升|ml|升|l|杯|瓶)?(?![\\d个])`, 'i')) ??
       take(new RegExp(`(?:喝了?)?\\s*(${NUM})\\s*(毫升|ml|升|l|大杯|小杯|杯|瓶)\\s*(?:白开|温|热|冰|矿泉|纯净|苏打|气泡)?水(?![煮果饺蜜晶产])`, 'i')) ??
+      take(/喝了?\s*(\d{3,4})\s*(?:白开|温|热|冰|矿泉|纯净|苏打|气泡)?水(?![煮果饺蜜晶产])/) ??
       take(/\bwater\s*(\d+(?:\.\d+)?)\s*(ml|l|cups?)?/i);
     if (waterAmount) {
       const n = parseChineseNumber(waterAmount[1]) ?? 0;

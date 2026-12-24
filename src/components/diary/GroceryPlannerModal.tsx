@@ -1,203 +1,85 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, RotateCcw, ShoppingBasket } from 'lucide-react';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
-import { buildWeeklyGroceryPlan, formatGroceryListText } from '@/lib/groceryPlanner';
+import { AISLE_META, buildWeeklyGroceryPlan, formatGroceryListText } from '@/lib/groceryPlanner';
+import { foodLabel, mealSetLabel } from '@/lib/foodNames';
 import { useHealthStore } from '@/store/useHealthStore';
-import { Badge, Button, Modal, ProgressBar } from '@/components/ui/Primitives';
+import { Button, Modal, Segmented } from '@/components/ui/Primitives';
+import { useLocale } from '@/lib/useLocale';
+import { tr } from '@/lib/i18n';
+import { cn } from '@/lib/cn';
 
-export function GroceryPlannerModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  const mealTemplates = useHealthStore((s) => s.mealTemplates);
+export function GroceryPlannerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const locale = useLocale();
+  const sets = useHealthStore((s) => s.mealTemplates);
   const customFoods = useHealthStore((s) => s.customFoods);
   const showToast = useHealthStore((s) => s.showToast);
-
-  const [prepDays, setPrepDays] = useState<3 | 5 | 7>(5);
-  const [selectedTplIds, setSelectedTplIds] = useState<string[]>(() =>
-    mealTemplates.slice(0, 3).map((t) => t.id),
-  );
-  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [days, setDays] = useState<number>(5);
+  const [picked, setPicked] = useState<string[]>(() => sets.slice(0, 3).map((t) => t.id));
+  const [bought, setBought] = useState<string[]>([]);
 
   const catalog = useMemo(() => [...customFoods, ...BUILTIN_FOODS], [customFoods]);
+  const groups = useMemo(() => buildWeeklyGroceryPlan(sets, picked, days, catalog), [sets, picked, days, catalog]);
+  const items = groups.flatMap((g) => g.items);
+  const left = items.filter((i) => !bought.includes(i.id)).length;
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-  const groups = useMemo(
-    () => buildWeeklyGroceryPlan(mealTemplates, selectedTplIds, prepDays, catalog),
-    [mealTemplates, selectedTplIds, prepDays, catalog],
-  );
-
-  const totalItems = groups.reduce((s, g) => s + g.items.length, 0);
-  const checkedCount = groups.reduce(
-    (s, g) => s + g.items.filter((it) => checkedIds.includes(it.id)).length,
-    0,
-  );
-
-  const toggleTpl = (id: string) => {
-    setSelectedTplIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const toggleCheck = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const handleCopy = async () => {
-    const text = formatGroceryListText(groups, prepDays, checkedIds);
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      showToast('采买清单已复制，可直接发到微信 / 盒马 / 备忘录！');
+      await navigator.clipboard.writeText(formatGroceryListText(groups, days, bought));
+      showToast(tr(locale, '清单已复制', 'List copied'));
     } catch {
-      showToast('清单已生成，请手动复制或直接勾选采买');
+      showToast(tr(locale, '这里不让自动复制，长按清单可以选中', 'Copying is blocked here. Select the list by hand'));
     }
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="智能周采买与备餐清单"
-      subtitle="按你的常吃减脂套餐自动合并采购重量，去超市/盒马照单全收不踩雷"
-      maxWidth="max-w-2xl"
-    >
-      <div className="space-y-4">
-        {/* Prep days + Template selector */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-[var(--text-secondary)]">备餐天数：</span>
-            {([3, 5, 7] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setPrepDays(d)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition ${
-                  prepDays === d
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'lp-surface-2 text-[var(--text-secondary)]'
-                }`}
-              >
-                {d} 天
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge tone="emerald">
-              已购 {checkedCount}/{totalItems}
-            </Badge>
-            {checkedIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setCheckedIds([])}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                <RotateCcw className="h-3 w-3" />
-                重置勾选
-              </button>
-            )}
-          </div>
+    <Modal open={open} onClose={onClose} title={tr(locale, '采购清单', 'Shopping list')} subtitle={tr(locale, '选几样这周想吃的，算出要买多少', 'Pick what you want this week')} maxWidth="max-w-lg">
+      <div className="flex flex-wrap items-center gap-2">
+        {sets.map((t) => {
+          const on = picked.includes(t.id);
+          return (
+            <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicked((p) => toggle(p, t.id))} className={cn('cursor-pointer rounded-full px-3.5 py-1.5 text-sm transition', on ? 'bg-ink font-medium text-canvas' : 'bg-ink/8 text-ink-2 hover:text-ink')}>
+              {mealSetLabel(t, locale)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <Segmented label={tr(locale, '买几天的', 'How many days')} value={days} onChange={setDays} options={[3, 5, 7].map((d) => ({ id: d, label: tr(locale, `${d} 天`, `${d} days`) }))} />
+        {items.length > 0 && <span className="text-sm text-ink-2">{left === 0 ? tr(locale, '都买齐了', 'All bought') : tr(locale, `还差 ${left} 样`, `${left} to go`)}</span>}
+      </div>
+
+      {groups.length === 0 ? (
+        <p className="py-10 text-center text-sm text-ink-2">
+          {sets.length === 0
+            ? tr(locale, '先在“这一天”里把常吃的一餐存成套餐。', 'Save a meal you eat often first.')
+            : tr(locale, '上面选一样，清单就出来了。', 'Pick a meal above to build the list.')}
+        </p>
+      ) : (
+        <div className="mt-4 space-y-5">
+          {groups.map((g) => (
+            <section key={g.aisle}>
+              <h3 className="text-sm font-semibold text-ink">{tr(locale, AISLE_META[g.aisle].labelZh, AISLE_META[g.aisle].labelEn)}</h3>
+              <ul className="mt-1 divide-y divide-line">
+                {g.items.map((i) => {
+                  const done = bought.includes(i.id);
+                  return (
+                    <li key={i.id}>
+                      <label className="flex cursor-pointer items-center gap-3 py-2.5 text-sm">
+                        <input type="checkbox" checked={done} onChange={() => setBought((b) => toggle(b, i.id))} />
+                        <span className={cn('min-w-0 flex-1 truncate', done ? 'text-ink-3 line-through' : 'text-ink')}>{foodLabel({ name: i.name, foodId: i.id }, locale)}</span>
+                        <span className={cn('shrink-0 tabular-nums', done ? 'text-ink-3' : 'text-ink-2')}>{locale === 'en' ? `${i.totalGrams} g` : i.displayAmount}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
-
-        <ProgressBar value={checkedCount} max={Math.max(1, totalItems)} heightClass="h-1.5" />
-
-        {/* Template toggles */}
-        <div>
-          <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-            选择本周轮换套餐：
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {mealTemplates.map((tpl) => {
-              const active = selectedTplIds.includes(tpl.id);
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => toggleTpl(tpl.id)}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    active
-                      ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {active ? '✓ ' : '+ '}
-                  {tpl.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Grouped supermarket aisles */}
-        {groups.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-xs text-[var(--text-muted)]">
-            请至少勾选上方 1 个常吃套餐，立即自动生成按超市分区归类的采购单
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {groups.map((g) => (
-              <div key={g.aisle} className="lp-surface-2 rounded-2xl p-3.5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                    <ShoppingBasket className="h-3.5 w-3.5 text-emerald-500" />
-                    {g.labelZh}
-                  </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">{g.items.length} 项</span>
-                </div>
-                <div className="space-y-1.5">
-                  {g.items.map((item) => {
-                    const done = checkedIds.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => toggleCheck(item.id)}
-                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                          done ? 'bg-emerald-500/10 opacity-70' : 'bg-[var(--bg-surface)] hover:bg-emerald-500/6'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                              done
-                                ? 'border-emerald-500 bg-emerald-500 text-slate-950'
-                                : 'border-[var(--border-strong)]'
-                            }`}
-                          >
-                            {done && <Check className="h-3 w-3 stroke-[3]" />}
-                          </span>
-                          <span
-                            className={`truncate font-medium ${
-                              done ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'
-                            }`}
-                          >
-                            {item.name}
-                          </span>
-                        </div>
-                        <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-emerald-500">
-                          {item.displayAmount}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="sticky -bottom-4 z-10 -mx-5 flex justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 shadow-[0_-8px_20px_-10px_rgba(0,0,0,0.35)]">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            关闭
-          </Button>
-          <Button size="sm" onClick={handleCopy} disabled={groups.length === 0}>
-            <Copy className="h-3.5 w-3.5" />
-            复制采买清单
-          </Button>
-        </div>
+      )}
+      <div className="sticky -bottom-5 z-10 -mx-5 mt-4 border-t border-line bg-panel px-5 py-3">
+        <Button className="w-full" onClick={copy} disabled={groups.length === 0}>{tr(locale, '复制清单', 'Copy list')}</Button>
       </div>
     </Modal>
   );

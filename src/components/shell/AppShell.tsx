@@ -1,74 +1,141 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BarChart3,
-  Bot,
-  CalendarDays,
   Camera,
   ChevronLeft,
   ChevronRight,
   Cloud,
-  Command,
+  CookingPot,
   Download,
-  Flame,
-  LayoutDashboard,
+  LineChart,
   Moon,
   Plus,
   RefreshCw,
-  Scale,
+  Search,
   SlidersHorizontal,
-  Sparkles,
+  Sparkle,
   Sun,
-  Utensils,
+  SunMedium,
+  Sprout,
+  UserRound,
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
-import { formatDisplayDateLocalized, getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
-import { toLocalIsoDate } from '@/lib/date';
+import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
+import { diffDaysIso, parseIsoDate } from '@/lib/date';
+import { useFollowMidnight } from '@/lib/useNow';
 import { computeHabitStreakStats } from '@/lib/nutrition';
-import { formatWeight } from '@/lib/units';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
+import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
-const NAV_ITEMS: { id: AppTab; icon: React.ElementType; highlight?: boolean }[] = [
-  { id: 'dashboard', icon: LayoutDashboard },
-  { id: 'diary', icon: Utensils },
-  { id: 'ai', icon: Bot, highlight: true },
-  { id: 'trends', icon: BarChart3 },
-  { id: 'habits', icon: Flame },
+const NAV: { id: AppTab; icon: React.ElementType }[] = [
+  { id: 'dashboard', icon: SunMedium },
+  { id: 'diary', icon: CookingPot },
+  { id: 'ai', icon: Sparkle },
+  { id: 'trends', icon: LineChart },
+  { id: 'habits', icon: Sprout },
   { id: 'plan', icon: SlidersHorizontal },
 ];
+
+const WEEK_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function DayHeading({ today }: { today: string }) {
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+  const selected = useHealthStore((s) => s.selectedDate);
+  const shift = useHealthStore((s) => s.shiftSelectedDate);
+  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
+  const diff = diffDaysIso(today, selected);
+  const d = parseIsoDate(selected);
+  const dateZh = `${d.getMonth() + 1}月${d.getDate()}日`;
+  const word =
+    diff === 0
+      ? tr(locale, '今天', 'Today')
+      : diff === -1
+        ? tr(locale, '昨天', 'Yesterday')
+        : diff === 1
+          ? tr(locale, '明天', 'Tomorrow')
+          : tr(locale, dateZh, d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  const rest =
+    Math.abs(diff) <= 1
+      ? tr(locale, `${dateZh} ${WEEK_ZH[d.getDay()]}`, d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
+      : tr(locale, WEEK_ZH[d.getDay()], d.toLocaleDateString('en-US', { weekday: 'long' }));
+
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => shift(-1)}
+        aria-label={tr(locale, '前一天', 'Previous day')}
+        className="-ml-2 cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+      <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+        <span className="font-display text-[26px] leading-none text-ink">{word}</span>
+        <span className="truncate text-sm tabular-nums text-ink-2">{rest}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => shift(1)}
+        aria-label={tr(locale, '后一天', 'Next day')}
+        className="cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+      {diff !== 0 && (
+        <Button size="sm" variant="subtle" onClick={() => setSelectedDate(today)}>
+          {tr(locale, '回今天', 'Today')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function useSyncLabel() {
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+  const enabled = useHealthStore((s) => s.cloudSyncEnabled);
+  const status = useHealthStore((s) => s.cloudSyncStatus);
+  const syncNow = useHealthStore((s) => s.triggerCloudSyncNow);
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const label = !enabled
+    ? tr(locale, '多设备同步', 'Sync devices')
+    : status === 'syncing'
+      ? tr(locale, '正在同步', 'Syncing')
+      : status === 'error'
+        ? tr(locale, '同步失败，点击重试', 'Sync failed, retry')
+        : status === 'offline'
+          ? tr(locale, '离线，联网后同步', 'Offline, will sync later')
+          : tr(locale, '已同步', 'Synced');
+  return { label, enabled, status, run: () => (enabled ? syncNow() : setActiveTab('plan')) };
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const activeTab = useHealthStore((s) => s.activeTab);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
-  const selectedDate = useHealthStore((s) => s.selectedDate);
-  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
-  const shiftSelectedDate = useHealthStore((s) => s.shiftSelectedDate);
   const theme = useHealthStore((s) => s.preferences.theme);
   const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
-  const setLocale = useHealthStore((s) => s.setLocale);
-  const isEn = isEnglishLocale(locale);
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
+  const setLocale = useHealthStore((s) => s.setLocale);
   const toggleTheme = useHealthStore((s) => s.toggleTheme);
-  const showDemoBanner = useHealthStore((s) => s.preferences.showDemoBanner);
+  const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+  const noticeHidden = useHealthStore((s) => s.demoNoticeHidden);
   const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
-  const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
-  const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
-  const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
+  const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
-  const profile = useHealthStore((s) => s.profile);
+  const openQuickLog = useHealthStore((s) => s.openQuickLog);
+  const profileName = useHealthStore((s) => s.profile.name);
   const habits = useHealthStore((s) => s.habits);
   const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const waterLogs = useHealthStore((s) => s.waterLogs);
   const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
-  const cloudSyncEnabled = useHealthStore((s) => s.cloudSyncEnabled);
-  const cloudSyncStatus = useHealthStore((s) => s.cloudSyncStatus);
-  const cloudSyncRev = useHealthStore((s) => s.cloudSyncRev);
-  const triggerCloudSyncNow = useHealthStore((s) => s.triggerCloudSyncNow);
-  const [updateAvailableTag, setUpdateAvailableTag] = useState<string | null>(null);
+  const isEn = isEnglishLocale(locale);
+  const today = useFollowMidnight();
+  const sync = useSyncLabel();
+  const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [meOpen, setMeOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = isEn ? 'en' : 'zh-CN';
@@ -78,426 +145,283 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let active = true;
     const timer = setTimeout(() => {
       void checkForAppUpdate(APP_VERSION).then((res) => {
-        if (active && res.ok && res.hasUpdate) {
-          setUpdateAvailableTag(res.latestVersion);
-        }
+        if (active && res.ok && res.hasUpdate) setNewVersion(res.latestVersion);
       });
-    }, 2500);
+    }, 4000);
     return () => {
       active = false;
       clearTimeout(timer);
     };
   }, []);
 
-  const todayIso = toLocalIsoDate();
-  const isToday = selectedDate === todayIso;
-  const streak = computeHabitStreakStats(
-    habits,
-    habitCheckIns,
-    foodLogs,
-    waterLogs,
-    streakFreezeDates,
-    todayIso,
+  const streak = React.useMemo(
+    () => computeHabitStreakStats(habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today).currentStreak,
+    [habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today],
   );
+
+  const go = (tab: AppTab) => {
+    setActiveTab(tab);
+    setMeOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+  const SyncIcon = sync.status === 'syncing' ? RefreshCw : Cloud;
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-4 py-5 backdrop-blur-xl md:sticky md:top-0 md:flex md:h-screen">
-        {/* Brand */}
-        <div className="flex items-center gap-3 px-2">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/25">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
-              <path d="M3 13h4l2.5-6 4 10 2.5-4H21" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                LeanPulse
-              </span>
-              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-500">
-                {tr(locale, '轻律', 'OS')}
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {tr(locale, '科学减脂 · 长期坚持 OS', 'Science-Backed Fat-Loss OS')}
-            </p>
-          </div>
-        </div>
+      {/* Desktop rail */}
+      <aside className="hidden w-[212px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
+        <button type="button" onClick={() => go('dashboard')} className="cursor-pointer px-3 text-left" aria-label="LeanPulse 轻律">
+          <span className="font-display block text-[40px] leading-none text-ink">轻律</span>
+          <span className="mt-1.5 block text-xs text-ink-3">LeanPulse</span>
+        </button>
 
-        {/* Streak Pill */}
-        <div className="mt-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-cyan-500/5 to-transparent p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
-              {tr(locale, '连续坚持', 'Active Streak')}
-            </span>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-500">
-              <Flame className="h-3.5 w-3.5 fill-amber-500/30" />
-              {streak.currentStreak} {tr(locale, '天', 'd')}
-            </span>
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>
-              {tr(locale, '30日达成率', '30d Rate')} {streak.completionRate30d}%
-            </span>
-            <span>
-              {tr(locale, '豁免盾', 'Shields')} ×{streak.availableShields}
-            </span>
-          </div>
-        </div>
-
-        {/* Nav */}
-        <nav className="mt-5 flex-1 space-y-1" aria-label={tr(locale, '主导航', 'Primary navigation')}>
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
+        <nav className="mt-9 space-y-0.5" aria-label={tr(locale, '主导航', 'Main')}>
+          {NAV.map(({ id, icon: Icon }) => {
+            const on = activeTab === id;
             return (
               <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                key={id}
+                type="button"
+                onClick={() => go(id)}
+                aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all',
-                  active
-                    ? 'bg-emerald-500/14 text-emerald-600 dark:text-emerald-300 shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:bg-slate-500/8 hover:text-[var(--text-primary)]',
+                  'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2.5 text-[15px] transition-colors',
+                  on ? 'bg-panel font-semibold text-ink' : 'text-ink-2 hover:bg-ink/6 hover:text-ink',
                 )}
               >
-                <Icon className={cn('h-4 w-4', active ? 'text-emerald-500' : 'opacity-75')} />
-                <span>{getNavLabel(item.id, locale, false)}</span>
-                {active && (
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                )}
+                <Icon className={cn('h-[19px] w-[19px]', on && 'text-yolk-t')} strokeWidth={on ? 2.2 : 1.8} />
+                {getNavLabel(id, locale)}
               </button>
             );
           })}
         </nav>
 
-        {/* Quick Actions Footer */}
-        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+        <div className="mt-6 px-3 text-sm text-ink-2">
+          {streak > 0
+            ? tr(locale, `连续 ${streak} 天了`, `${streak} days in a row`)
+            : tr(locale, '今天是第一天', 'Day one')}
+        </div>
+
+        <div className="mt-auto space-y-1">
           <button
-            onClick={() => setActiveTab('ai')}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 px-3.5 py-2.5 text-sm font-bold text-slate-950 shadow-sm shadow-emerald-500/25 transition hover:opacity-95 active:scale-[0.98]"
+            type="button"
+            onClick={sync.run}
+            className={cn(
+              'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 hover:bg-ink/6 hover:text-ink',
+              sync.status === 'error' && 'text-brine-t',
+            )}
           >
-            <Camera className="h-4 w-4" />
-            {tr(locale, '多图识图 · AI 助手', 'AI Photo Coach')}
+            <SyncIcon className={cn('h-4 w-4', sync.status === 'syncing' && 'animate-spin')} />
+            <span className="truncate">{sync.label}</span>
           </button>
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIphoneGuideOpen(true)}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 hover:bg-ink/6 hover:text-ink"
+          >
+            <Download className="h-4 w-4" />
+            {newVersion ? (
+              <span className="font-medium text-yolk-t">{tr(locale, `更新到 ${newVersion}`, `Update to ${newVersion}`)}</span>
+            ) : (
+              tr(locale, '手机和电脑版', 'Apps')
+            )}
+          </button>
+          <div className="flex items-center justify-between px-1 pt-2">
             <button
-              onClick={() => setQuickFoodMeal('lunch')}
-              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-emerald-500/40"
-            >
-              <Plus className="h-3.5 w-3.5 text-emerald-500" />
-              {tr(locale, '记一餐', 'Log Meal')}
-            </button>
-            <button
-              onClick={() => setQuickWeighOpen(true)}
-              className="lp-surface-2 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40"
-            >
-              <Scale className="h-3.5 w-3.5 text-cyan-500" />
-              {tr(locale, '记体重', 'Weigh In')}
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => (cloudSyncEnabled ? triggerCloudSyncNow() : setActiveTab('plan'))}
-              title={
-                cloudSyncEnabled
-                  ? tr(locale, `点击立即双向同步 (当前 v${cloudSyncRev})`, `Sync now (v${cloudSyncRev})`)
-                  : tr(locale, '配置端到端加密云同步口令', 'Set up E2EE Cloud Sync')
-              }
-              className={cn(
-                'lp-surface-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition',
-                cloudSyncEnabled
-                  ? cloudSyncStatus === 'error'
-                    ? 'border-amber-500/40 text-amber-500'
-                    : 'border-emerald-500/35 text-emerald-600 dark:text-emerald-300'
-                  : 'text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-[var(--text-primary)]',
-              )}
-            >
-              {cloudSyncStatus === 'syncing' ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-500" />
-              ) : (
-                <Cloud className="h-3.5 w-3.5 text-emerald-500" />
-              )}
-              <span>
-                {cloudSyncEnabled
-                  ? cloudSyncStatus === 'syncing'
-                    ? tr(locale, '云端同步中...', 'Syncing...')
-                    : cloudSyncStatus === 'error'
-                      ? tr(locale, '云同步异常 · 点此重试', 'Sync Error · Retry')
-                      : tr(locale, `云端已同步 · v${cloudSyncRev}`, `Cloud Synced · v${cloudSyncRev}`)
-                  : tr(locale, '开启加密云同步', 'Enable Cloud Sync')}
-              </span>
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIphoneGuideOpen(true)}
-              className="lp-surface-2 relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-500" />
-              <span>
-                {updateAvailableTag
-                  ? tr(locale, `更新 v${updateAvailableTag}`, `Update v${updateAvailableTag}`)
-                  : tr(locale, `客户端 · v${APP_VERSION}`, `Apps · v${APP_VERSION}`)}
-              </span>
-              {updateAvailableTag && (
-                <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
-              )}
-            </button>
-            <button
-              onClick={() => setCommandPaletteOpen(true)}
-              title={tr(locale, '快捷命令面板 (Ctrl+K)', 'Command Palette (Ctrl+K)')}
-              aria-label={tr(locale, '快捷命令面板', 'Command Palette')}
-              className="lp-surface-2 flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40"
-            >
-              <Command className="h-3.5 w-3.5" />
-              <span>K</span>
-            </button>
-            <button
+              type="button"
               onClick={toggleTheme}
-              aria-label={tr(locale, '切换明暗主题', 'Toggle color theme')}
-              className="lp-surface-2 flex cursor-pointer items-center justify-center rounded-xl p-2 text-[var(--text-secondary)] transition hover:border-emerald-500/40 hover:text-[var(--text-primary)]"
+              aria-label={theme === 'dark' ? tr(locale, '换成浅色', 'Light theme') : tr(locale, '换成深色', 'Dark theme')}
+              className="cursor-pointer rounded-full p-2 text-ink-2 hover:bg-ink/8 hover:text-ink"
             >
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
-          </div>
-          <div className="flex items-center justify-between gap-1 px-1 pt-1 text-[11px] text-[var(--text-muted)]">
-            <span className="truncate">
-              {profile.name} · {tr(locale, '目标', 'Goal')} {formatWeight(profile.targetWeightKg, weightUnit)}
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setLocale(isEn ? 'zh' : 'en')}
-                aria-label={tr(locale, '切换中英双语界面', 'Switch language (中文 / EN)')}
-                title={tr(locale, '切换界面语言 (快捷键 L)', 'Toggle 中文 / EN (Key L)')}
-                className="cursor-pointer rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] transition hover:bg-cyan-500/20 hover:text-cyan-500"
-              >
-                {isEn ? '中' : 'EN'}
-              </button>
-              <div className="flex gap-0.5 rounded-md bg-slate-500/10 p-0.5 text-[10px]">
-                {(['kg', 'jin', 'lbs'] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => setWeightUnit(u)}
-                    className={`cursor-pointer rounded px-1.5 py-0.5 font-semibold transition ${
-                      weightUnit === u
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {u === 'jin' ? '斤' : u}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setLocale(isEn ? 'zh' : 'en')}
+              className="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-ink/8 hover:text-ink"
+            >
+              {isEn ? '中文' : 'English'}
+            </button>
+            <span className="px-2 text-xs tabular-nums text-ink-3">{APP_VERSION}</span>
           </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-8">
-        {/* Top Bar with Day Navigator */}
-        <header className="safe-top sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/82 px-4 pb-3 backdrop-blur-xl md:px-7">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-            {/* Mobile Brand */}
-            <div className="flex items-center gap-2 md:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950">
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M3 13h4l2.5-6 4 10 2.5-4H21" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <span className="text-sm font-bold text-[var(--text-primary)]">
-                {tr(locale, 'LeanPulse 轻律', 'LeanPulse')}
-              </span>
-            </div>
-
-            {/* Day Navigator */}
-            <div className="flex max-w-full items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-1 sm:gap-1.5 sm:px-1.5">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
+        <header className="safe-top sticky top-0 z-30 bg-canvas px-4 pb-3 md:px-8 md:pt-6">
+          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
+            <DayHeading today={today} />
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
-                onClick={() => shiftSelectedDate(-1)}
-                aria-label={tr(locale, '前一天', 'Previous day')}
-                className="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
+                type="button"
+                onClick={() => openQuickLog()}
+                className="hidden h-11 w-[min(34vw,360px)] cursor-text items-center gap-3 rounded-full bg-panel pl-5 pr-2 text-left text-sm text-ink-3 transition hover:text-ink-2 lg:flex"
               >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium text-[var(--text-primary)] sm:px-2 sm:text-sm">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                <span className="truncate whitespace-nowrap tabular-nums">
-                  {formatDisplayDateLocalized(selectedDate, todayIso, locale)}
+                <span className="flex-1 truncate">{tr(locale, '吃了什么？两个鸡蛋一杯豆浆', 'What did you have? 2 eggs and toast')}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-yolk text-on-yolk">
+                  <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />
                 </span>
-              </div>
-              <button
-                onClick={() => shiftSelectedDate(1)}
-                aria-label={tr(locale, '后一天', 'Next day')}
-                className="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-slate-500/10 hover:text-[var(--text-primary)]"
-              >
-                <ChevronRight className="h-4 w-4" />
               </button>
-              {!isToday && (
-                <button
-                  onClick={() => setSelectedDate(todayIso)}
-                  className="ml-0.5 shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25"
-                >
-                  {tr(locale, '回今天', 'Today')}
-                </button>
-              )}
-            </div>
-
-            {/* Right Controls */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <Button className="hidden md:inline-flex lg:hidden" onClick={() => openQuickLog()}>
+                <Plus className="h-4 w-4" /> {tr(locale, '记一笔', 'Log')}
+              </Button>
               <button
-                onClick={() => setActiveTab('ai')}
-                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-95 sm:gap-1.5 sm:px-3"
+                type="button"
+                onClick={() => go('ai')}
+                aria-label={tr(locale, '拍照识别', 'Photo log')}
+                title={tr(locale, '拍照识别', 'Photo log')}
+                className="cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
               >
-                <Camera className="h-3.5 w-3.5" />
-                {tr(locale, 'AI 识图', 'AI Scan')}
+                <Camera className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <button
-                onClick={() => setQuickWeighOpen(true)}
-                className="lp-surface-2 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-cyan-500/40 sm:gap-1.5 sm:px-3 md:hidden"
-              >
-                <Scale className="h-3.5 w-3.5 text-cyan-500" />
-                {tr(locale, '称重', 'Weigh')}
-              </button>
-              <button
+                type="button"
                 onClick={() => setCommandPaletteOpen(true)}
-                className="lp-surface-2 hidden cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[var(--text-secondary)] transition hover:border-emerald-500/40 md:inline-flex"
+                aria-label={tr(locale, '搜索和快捷指令', 'Search and commands')}
+                title="Ctrl K"
+                className="hidden cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink md:block"
               >
-                <span>{tr(locale, '快捷搜索 / 记一笔', 'Quick Search / Log')}</span>
-                <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px]">
-                  Ctrl K
-                </kbd>
+                <Search className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <button
-                onClick={() => setLocale(isEn ? 'zh' : 'en')}
-                aria-label={tr(locale, '切换语言', 'Toggle Language')}
-                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl px-2 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] sm:py-2 md:hidden"
+                type="button"
+                onClick={() => setMeOpen(true)}
+                aria-label={tr(locale, '我的', 'Me')}
+                className="relative cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink md:hidden"
               >
-                {isEn ? '中' : 'EN'}
-              </button>
-              <button
-                onClick={() => (cloudSyncEnabled ? triggerCloudSyncNow() : setActiveTab('plan'))}
-                aria-label={tr(locale, '云端加密同步', 'Cloud Sync')}
-                title={
-                  cloudSyncEnabled
-                    ? tr(locale, `云端已同步 v${cloudSyncRev}（点击立即同步）`, `Synced v${cloudSyncRev}`)
-                    : tr(locale, '开启云端加密同步', 'Enable Cloud Sync')
-                }
-                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
-              >
-                {cloudSyncStatus === 'syncing' ? (
-                  <RefreshCw className="h-4 w-4 animate-spin text-emerald-500" />
-                ) : (
-                  <Cloud className={cn('h-4 w-4', cloudSyncEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]')} />
-                )}
-                {cloudSyncEnabled && cloudSyncStatus === 'synced' && (
-                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                )}
-              </button>
-              <button
-                onClick={() => setIphoneGuideOpen(true)}
-                aria-label={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
-                title={tr(locale, '检查更新与多端下载', 'Updates & Downloads')}
-                className="lp-surface-2 relative inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
-              >
-                <Download className="h-4 w-4 text-emerald-500" />
-                {updateAvailableTag && (
-                  <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-amber-400" />
-                )}
-              </button>
-              <button
-                onClick={toggleTheme}
-                aria-label={tr(locale, '切换主题', 'Toggle theme')}
-                className="lp-surface-2 inline-flex cursor-pointer items-center justify-center rounded-xl p-1.5 text-[var(--text-secondary)] sm:p-2 md:hidden"
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <UserRound className="h-5 w-5" strokeWidth={1.8} />
+                {newVersion && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brine" />}
               </button>
             </div>
           </div>
         </header>
 
-        {/* Optional Demo Showcase Banner */}
-        {showDemoBanner && (
-          <div className="mx-auto w-full max-w-7xl px-4 pt-3 md:px-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/12 via-cyan-500/8 to-transparent px-4 py-2.5 text-xs">
-              <div className="flex items-center gap-2 text-[var(--text-primary)]">
-                <Sparkles className="h-4 w-4 shrink-0 text-emerald-500" />
-                <span>
-                  {isEn ? (
-                    <>
-                      Exploring an <strong>84-day realistic fat-loss demo profile</strong> — preview Adaptive TDEE, EMA trend smoothing, and the 24-week heatmap.
-                    </>
-                  ) : (
-                    <>
-                      当前展示 <strong>84 天真实感减脂示范档案</strong>，便于立即体验自适应 TDEE、EMA 体重平滑与 24 周热力森林。
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setActiveTab('plan')}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/12 px-2.5 py-1 text-xs font-semibold text-cyan-600 transition hover:bg-cyan-500/20 dark:text-cyan-300"
-                >
-                  <Cloud className="h-3.5 w-3.5" />
-                  {tr(locale, '已有口令？云端同步', 'Cloud Sync')}
+        {isDemo && !noticeHidden && (
+          <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink-2">
+              <p className="min-w-0 flex-1 basis-64">
+                {tr(
+                  locale,
+                  '这是一份 84 天的示范记录，停在傍晚，方便你看全貌。随便点，不会影响真实数据。',
+                  'This is an 84-day sample, paused in the late afternoon. Try anything, nothing real is touched.',
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => setOnboardingOpen(true)} className="h-8 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk">
+                  {tr(locale, '开始我的记录', 'Start mine')}
                 </button>
-                <button
-                  onClick={() => setOnboardingOpen(true)}
-                  className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
-                >
-                  {tr(locale, '创建我的个人档案', 'Start My Profile')}
+                <button type="button" onClick={() => go('plan')} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
+                  {tr(locale, '用口令找回', 'Restore')}
                 </button>
-                <button
-                  onClick={dismissDemoBanner}
-                  className="cursor-pointer rounded-lg px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-slate-500/10"
-                >
-                  {tr(locale, '继续体验', 'Keep Exploring')}
+                <button type="button" onClick={dismissDemoBanner} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
+                  {tr(locale, '知道了', 'Got it')}
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Active Page Container */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-7 md:py-6">
-          {children}
-        </main>
+        <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
       </div>
 
-      {/* Mobile Bottom Navigation (6 crisp thumb-reachable tabs with highlighted AI Coach) */}
+      {/* Phone bar: the log button sits under the thumb */}
       <nav
-        aria-label={tr(locale, '移动端导航', 'Mobile navigation')}
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-1.5 pt-1.5 backdrop-blur-xl md:hidden"
+        aria-label={tr(locale, '主导航', 'Main')}
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
+        <div className="mx-auto grid max-w-md grid-cols-5 items-center">
+          {[NAV[0], NAV[1], null, NAV[3], NAV[4]].map((item) =>
+            item ? (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                type="button"
+                onClick={() => go(item.id)}
+                aria-current={activeTab === item.id ? 'page' : undefined}
                 className={cn(
-                  'flex cursor-pointer flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition',
-                  active
-                    ? 'text-emerald-500'
-                    : item.highlight
-                      ? 'text-cyan-500'
-                      : 'text-[var(--text-muted)]',
+                  'flex cursor-pointer flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px]',
+                  activeTab === item.id ? 'font-semibold text-ink' : 'text-ink-3',
                 )}
               >
-                <Icon className="h-5 w-5" />
-                <span className="whitespace-nowrap">{getNavLabel(item.id, locale, true)}</span>
+                <item.icon className={cn('h-[22px] w-[22px]', activeTab === item.id && 'text-yolk-t')} strokeWidth={activeTab === item.id ? 2.2 : 1.8} />
+                {getNavLabel(item.id, locale, true)}
               </button>
-            );
-          })}
+            ) : (
+              <button
+                key="log"
+                type="button"
+                onClick={() => openQuickLog()}
+                aria-label={tr(locale, '记一笔', 'Log')}
+                className="mx-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-yolk text-on-yolk transition active:scale-95"
+              >
+                <Plus className="h-7 w-7" strokeWidth={2.4} />
+              </button>
+            ),
+          )}
         </div>
       </nav>
+
+      <Modal open={meOpen} onClose={() => setMeOpen(false)} title={profileName || tr(locale, '我的', 'Me')} subtitle={tr(locale, `连续 ${streak} 天`, `${streak} days in a row`)}>
+        <div className="space-y-1">
+          {[
+            { icon: SlidersHorizontal, label: getNavLabel('plan', locale), run: () => go('plan') },
+            { icon: Sparkle, label: getNavLabel('ai', locale), run: () => go('ai') },
+            { icon: SyncIcon, label: sync.label, run: () => { sync.run(); setMeOpen(false); } },
+            { icon: Search, label: tr(locale, '搜索和快捷指令', 'Search and commands'), run: () => { setMeOpen(false); setCommandPaletteOpen(true); } },
+            {
+              icon: Download,
+              label: newVersion ? tr(locale, `更新到 ${newVersion}`, `Update to ${newVersion}`) : tr(locale, '安装手机版，检查更新', 'Install and updates'),
+              run: () => { setMeOpen(false); setIphoneGuideOpen(true); },
+            },
+          ].map(({ icon: Icon, label, run }) => (
+            <button key={label} type="button" onClick={run} className="flex w-full cursor-pointer items-center gap-4 rounded-2xl px-3 py-3.5 text-left text-base text-ink hover:bg-ink/6">
+              <Icon className="h-5 w-5 text-ink-2" strokeWidth={1.8} />
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 space-y-3 border-t border-line-2 pt-4">
+          {[
+            {
+              label: tr(locale, '外观', 'Theme'),
+              node: (
+                <Segmented
+                  label={tr(locale, '外观', 'Theme')}
+                  value={theme}
+                  onChange={(t) => t !== theme && toggleTheme()}
+                  options={[{ id: 'light', label: tr(locale, '葱白', 'Light') }, { id: 'dark', label: tr(locale, '茄紫', 'Dark') }]}
+                />
+              ),
+            },
+            {
+              label: tr(locale, '体重单位', 'Weight unit'),
+              node: (
+                <Segmented
+                  label={tr(locale, '体重单位', 'Weight unit')}
+                  value={weightUnit}
+                  onChange={setWeightUnit}
+                  options={[{ id: 'kg', label: 'kg' }, { id: 'jin', label: tr(locale, '斤', 'jin') }, { id: 'lbs', label: 'lbs' }]}
+                />
+              ),
+            },
+            {
+              label: tr(locale, '语言', 'Language'),
+              node: (
+                <Segmented
+                  label={tr(locale, '语言', 'Language')}
+                  value={isEn ? 'en' : 'zh'}
+                  onChange={setLocale}
+                  options={[{ id: 'zh', label: '中文' }, { id: 'en', label: 'English' }]}
+                />
+              ),
+            },
+          ].map((r) => (
+            <div key={r.label} className="flex items-center justify-between px-3 text-sm text-ink-2">
+              {r.label}
+              {r.node}
+            </div>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

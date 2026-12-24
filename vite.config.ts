@@ -26,8 +26,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'zustand'],
-          charts: ['recharts'],
-          motion: ['motion'],
           icons: ['lucide-react'],
         },
       },

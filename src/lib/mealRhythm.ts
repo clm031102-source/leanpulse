@@ -29,10 +29,10 @@ export interface MealRhythmAnalysis {
 }
 
 const MEAL_ORDER: { id: MealType; labelZh: string; color: string }[] = [
-  { id: 'breakfast', labelZh: '早餐', color: '#f59e0b' },
-  { id: 'lunch', labelZh: '午餐', color: '#10b981' },
-  { id: 'dinner', labelZh: '晚餐', color: '#06b6d4' },
-  { id: 'snack', labelZh: '加餐', color: '#a855f7' },
+  { id: 'breakfast', labelZh: '早餐', color: 'var(--yolk)' },
+  { id: 'lunch', labelZh: '午餐', color: 'var(--leaf)' },
+  { id: 'dinner', labelZh: '晚餐', color: 'var(--water)' },
+  { id: 'snack', labelZh: '加餐', color: 'var(--carb)' },
 ];
 
 const PROTEIN_PULSE_THRESHOLD_G = 25;
@@ -100,8 +100,8 @@ export function analyzeMealRhythm(
       lateLoadPct: 0,
       breakfastLoggedRatePct: 0,
       verdictTone: 'cyan',
-      verdictTitle: '等待首日饮食数据',
-      verdictAdvice: '记下今天任意一餐后，系统将自动解析你的三餐热量分配与优质蛋白脉冲节奏。',
+      verdictTitle: '还没有记录',
+      verdictAdvice: '记几天饮食，这里会告诉你热量和蛋白质落在哪几餐。',
     };
   }
 
@@ -173,17 +173,17 @@ export function analyzeMealRhythm(
   const breakfastLoggedRatePct = Math.round((breakfastLoggedDays / loggedDays) * 100);
 
   let verdictTone: 'emerald' | 'cyan' | 'amber' = 'emerald';
-  let verdictTitle = '三餐节奏均衡 · 保肌蛋白分布优秀';
-  let verdictAdvice = `近 ${loggedDays} 个记录日平均每天有 ${avgProteinPulseMeals} 餐蛋白质 ≥25g，晚间热量占比 ${lateLoadPct}% 处于舒适区间，非常利于减脂期稳血糖与留住肌肉。`;
+  let verdictTitle = '三餐分得挺匀';
+  let verdictAdvice = `平均每天有 ${avgProteinPulseMeals} 餐蛋白质过 25 克，晚餐和加餐占全天热量的 ${lateLoadPct}%。照这样吃就行。`;
 
   if (lateLoadPct > 52) {
     verdictTone = 'amber';
-    verdictTitle = '晚间热量偏重 · 建议前移至早午餐';
-    verdictAdvice = `晚餐+加餐合计占全天 ${lateLoadPct}% 热量，容易诱发夜间波动与次日轻度储水；试着把 150~200 kcal 优质蛋白与碳水挪到早餐或午餐，下午会明显更抗饿。`;
+    verdictTitle = '晚上吃得偏多';
+    verdictAdvice = `晚餐和加餐占了全天热量的 ${lateLoadPct}%。试着挪 150 到 200 千卡到早餐或午餐，下午没那么饿，晚上也容易收住。`;
   } else if (avgProteinPulseMeals < 1.8) {
     verdictTone = 'cyan';
-    verdictTitle = '蛋白脉冲偏分散 · 可集中补足单餐蛋白';
-    verdictAdvice = `目前日均仅 ${avgProteinPulseMeals} 餐达到 25g 肌肉合成阈值，建议早/午/晚至少两餐配齐一份高蛋白主菜（如鸡胸肉丸、鱼虾、鸡蛋+无糖豆浆），饱腹感翻倍。`;
+    verdictTitle = '蛋白质吃得太散';
+    verdictAdvice = `平均每天只有 ${avgProteinPulseMeals} 餐蛋白质过 25 克。早中晚至少两餐放一份主菜，比如鸡胸、鱼虾，或者两个鸡蛋配一杯豆浆。`;
   }
 
   return {

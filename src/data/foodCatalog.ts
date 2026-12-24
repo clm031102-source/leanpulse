@@ -4,15 +4,15 @@ import { EVERYDAY_FOODS } from '@/data/everydayFoods';
 export const FOOD_CATEGORIES: { id: FoodItem['category'] | 'all' | 'favorites'; labelZh: string; labelEn: string }[] = [
   { id: 'all', labelZh: '全部', labelEn: 'All' },
   { id: 'favorites', labelZh: '收藏', labelEn: 'Favorites' },
-  { id: 'protein', labelZh: '优质蛋白', labelEn: 'Protein' },
-  { id: 'staple', labelZh: '主食碳水', labelEn: 'Carbs' },
-  { id: 'veggie', labelZh: '蔬菜菌菇', labelEn: 'Veggies' },
-  { id: 'fruit', labelZh: '低糖水果', labelEn: 'Fruit' },
-  { id: 'dairy', labelZh: '蛋奶豆制品', labelEn: 'Dairy & Soy' },
-  { id: 'takeout', labelZh: '外卖轻食', labelEn: 'Meals' },
-  { id: 'drink', labelZh: '咖啡饮品', labelEn: 'Drinks' },
-  { id: 'snack', labelZh: '零食坚果', labelEn: 'Snacks' },
-  { id: 'custom', labelZh: '自定义', labelEn: 'Custom' },
+  { id: 'protein', labelZh: '肉蛋鱼虾', labelEn: 'Protein' },
+  { id: 'staple', labelZh: '主食', labelEn: 'Carbs' },
+  { id: 'veggie', labelZh: '蔬菜', labelEn: 'Veggies' },
+  { id: 'fruit', labelZh: '水果', labelEn: 'Fruit' },
+  { id: 'dairy', labelZh: '蛋奶豆', labelEn: 'Dairy & Soy' },
+  { id: 'takeout', labelZh: '饭菜外卖', labelEn: 'Meals' },
+  { id: 'drink', labelZh: '饮料', labelEn: 'Drinks' },
+  { id: 'snack', labelZh: '零食', labelEn: 'Snacks' },
+  { id: 'custom', labelZh: '我加的', labelEn: 'Custom' },
 ];
 
 export const BUILTIN_FOODS: FoodItem[] = [
@@ -169,7 +169,7 @@ export const BUILTIN_FOODS: FoodItem[] = [
     fiberPer100g: 0.2,
     defaultServingName: '1袋净重 (250g)',
     defaultServingGrams: 250,
-    tags: ['高蛋白', '低脂', '减脂神器'],
+    tags: ['高蛋白', '低脂', '顶饱'],
   },
   {
     id: 'steamed-sea-bass',
@@ -933,8 +933,8 @@ export const BUILTIN_FOODS: FoodItem[] = [
 export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [
   {
     id: 'tpl-power-breakfast',
-    name: '黄金高蛋白快手早餐',
-    description: '2颗水煮蛋 + 全麦吐司2片 + 脱脂拿铁，稳血糖扛饿4小时',
+    name: '鸡蛋吐司拿铁',
+    description: '早上五分钟能弄好',
     mealType: 'breakfast',
     items: [
       {
@@ -974,8 +974,8 @@ export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [
   },
   {
     id: 'tpl-office-lunch',
-    name: '打工人高效减脂午餐',
-    description: '鸡胸肉 + 杂粮饭 + 西兰花，蛋白爆表且不犯困',
+    name: '鸡胸肉杂粮饭',
+    description: '蛋白质 56 克，下午不容易饿',
     mealType: 'lunch',
     items: [
       {
@@ -1015,8 +1015,8 @@ export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [
   },
   {
     id: 'tpl-light-dinner',
-    name: '轻负担高饱腹晚餐',
-    description: '白灼虾 + 贝贝南瓜 + 清炒时蔬，睡前无水肿负担',
+    name: '白灼虾配南瓜',
+    description: '量大热量低，少放盐',
     mealType: 'dinner',
     items: [
       {
@@ -1056,8 +1056,8 @@ export const DEFAULT_MEAL_TEMPLATES: MealTemplate[] = [
   },
   {
     id: 'tpl-post-workout',
-    name: '力量训练后快速补给',
-    description: '1勺乳清蛋白 + 1根香蕉，黄金窗口修复肌肉',
+    name: '练后蛋白粉加香蕉',
+    description: '练完来不及吃饭时用',
     mealType: 'snack',
     items: [
       {

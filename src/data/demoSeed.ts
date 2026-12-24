@@ -17,7 +17,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-protein',
     name: '优质蛋白达标',
-    description: '每日蛋白质摄入达到目标 90% 以上，守住肌肉与代谢',
+    description: '吃到每天蛋白质目标的九成以上',
     category: 'nutrition',
     color: '#10b981',
     targetPerWeek: 6,
@@ -25,7 +25,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-water',
     name: '喝够 2000ml 水',
-    description: '分散在全天饮水，降低假性饥饿感并促进代谢',
+    description: '分几次喝，别等渴了再喝',
     category: 'hydration',
     color: '#06b6d4',
     targetPerWeek: 7,
@@ -33,7 +33,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-steps',
     name: '日常步数 8000+',
-    description: '利用通勤、饭后散步轻松拉高 NEAT 日常消耗',
+    description: '通勤多走一站，饭后走一圈',
     category: 'movement',
     color: '#f59e0b',
     targetPerWeek: 5,
@@ -41,7 +41,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-no-sugar-drink',
     name: '戒含糖饮料与夜宵',
-    description: '用美式、茶饮、无糖气泡水替代隐形液体热量',
+    description: '换成美式、茶或无糖气泡水',
     category: 'nutrition',
     color: '#8b5cf6',
     targetPerWeek: 6,
@@ -49,7 +49,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-sleep',
     name: '睡满 7.5 小时',
-    description: '充足睡眠压低皮质醇与饥饿素，减少次日暴食冲动',
+    description: '睡不够，第二天会更容易饿',
     category: 'recovery',
     color: '#3b82f6',
     targetPerWeek: 6,
@@ -57,7 +57,7 @@ export const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-log-meals',
     name: '记录三餐与晨重',
-    description: '保持觉察而非焦虑，让自适应算法越来越懂你',
+    description: '记得越全，算得越准',
     category: 'mindfulness',
     color: '#ec4899',
     targetPerWeek: 6,
@@ -107,6 +107,9 @@ function seededNoise(seed: number): number {
   return x - Math.floor(x);
 }
 
+/** Days ago with a dinner out. Irregular on purpose, like real life. */
+const DINNERS_OUT = new Set([1, 9, 13, 20, 26, 37, 44, 48, 57, 66, 73, 80]);
+
 /**
  * Generates a realistic 84-day fat-loss journey with natural water-weight oscillations,
  * occasional social dinners, sleep correlations, strength/cardio sessions, and habit streaks.
@@ -145,7 +148,11 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     const tBreakfast = wake + 70 + n2 * 25;
     const tLunch = 12 * 60 + (weekend ? 30 : 5) + n3 * 45;
     const tSnack = 15 * 60 + 10 + n1 * 80;
-    const isSocialDay = i % 7 === 1 && i > 0; // occasional weekend dinner
+    const isSocialDay = DINNERS_OUT.has(i);
+    // Some weekends start with lunch; some days skip the snack; some end with fruit
+    const isBrunchDay = weekend && !isToday && n3 > 0.45;
+    const hasSnack = isToday || n2 < 0.78;
+    const hasEveningFruit = !isToday && !isSocialDay && n3 < 0.34;
     const isPoorSleep = i % 9 === 3;
     const tDinner = isSocialDay ? 19 * 60 + 20 + n2 * 40 : 18 * 60 + 5 + n2 * 50;
 
@@ -166,7 +173,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
 
     // Weight entry (skip ~15% days realistically, always include today & recent days)
     const prevNightPoorSleep = (i + 1) % 9 === 3;
-    const prevNightSocial = (i + 1) % 7 === 1;
+    const prevNightSocial = DINNERS_OUT.has(i + 1);
     const shouldWeigh = i <= 6 || prevNightPoorSleep || isPoorSleep || n2 > 0.14;
     if (shouldWeigh) {
       const trueWeight = startW + (endTrueW - startW) * progress;
@@ -248,7 +255,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
 
     // Food logs (for past days full day; for today breakfast + lunch + snack so user has room to log dinner!)
     // Breakfast
-    foodLogs.push(
+    if (!isBrunchDay) foodLogs.push(
       {
         id: `fl-${date}-b1`,
         date,
@@ -371,7 +378,7 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
     }
 
     // Afternoon Snack
-    foodLogs.push({
+    if (hasSnack) foodLogs.push({
       id: `fl-${date}-s1`,
       date,
       mealType: 'snack',
@@ -477,6 +484,25 @@ export function createDemoHealthState(todayIso: string = toLocalIsoDate()): Heal
           },
         );
       }
+    }
+
+    if (hasEveningFruit) {
+      foodLogs.push({
+        id: `fl-${date}-s2`,
+        date,
+        mealType: 'snack',
+        foodId: 'apple-fresh',
+        name: '苹果',
+        grams: 200,
+        servingLabel: '1个 (200g)',
+        calories: 106,
+        protein: 0.4,
+        carbs: 27,
+        fat: 0.4,
+        fiber: 4.2,
+        eatenAt: toHhMm(tDinner + 95),
+        timestamp: at(tDinner + 95),
+      });
     }
 
     // Habit check-ins (high consistency last 14 days so streak & heatmap shine!)

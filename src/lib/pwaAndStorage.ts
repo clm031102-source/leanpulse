@@ -84,7 +84,7 @@ export function buildFoodCsv(foodLogs: FoodLogEntry[]): string {
 }
 
 export function buildWeightCsv(weightSeries: DailyWeightPoint[]): string {
-  const header = '日期,实测体重kg,EMA趋势kg,水分噪音差值kg,体脂率%,体感状态';
+  const header = '日期,称重kg,趋势kg,差值kg,体脂率%,当天感觉';
   const rows = weightSeries.map((w) => {
     const noise = Number((w.scaleKg - w.trendKg).toFixed(2));
     return [

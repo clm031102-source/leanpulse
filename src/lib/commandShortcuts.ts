@@ -125,28 +125,28 @@ export function getMealLabel(meal: MealType, isEn = false): string {
 
 export function getNavigateTargetLabel(target: CustomCommandTarget, isEn = false): string {
   const zh: Record<CustomCommandTarget, string> = {
-    dashboard: '今日仪表盘',
-    diary: '饮食与运动日志',
-    ai: 'AI 减脂智能助手',
-    trends: '数据趋势与 TDEE',
-    habits: '坚持打卡与热力图',
-    plan: '科学方案与碳循环',
-    'modal-food': '快速记饮食弹窗',
-    'modal-weigh': '晨起记体重弹窗',
-    'modal-ai-shot': '单图识图弹窗',
-    'modal-updater': '多端安装包 & 更新',
+    dashboard: '今天',
+    diary: '饮食和运动',
+    ai: 'AI 助手',
+    trends: '趋势',
+    habits: '坚持',
+    plan: '方案和数据',
+    'modal-food': '食物库',
+    'modal-weigh': '记体重',
+    'modal-ai-shot': '识别一张图',
+    'modal-updater': '手机和电脑版',
   };
   const en: Record<CustomCommandTarget, string> = {
-    dashboard: 'Dashboard',
-    diary: 'Food & Exercise Diary',
-    ai: 'AI Vision Coach',
-    trends: 'Trends & Adaptive TDEE',
-    habits: 'Habits & Heatmap',
-    plan: 'Plan & Calorie Cycling',
-    'modal-food': 'Quick Food Modal',
-    'modal-weigh': 'Quick Weigh-In Modal',
-    'modal-ai-shot': 'Single-Photo Vision Modal',
-    'modal-updater': 'Downloads & In-App Updater',
+    dashboard: 'Today',
+    diary: 'Food and exercise',
+    ai: 'AI helper',
+    trends: 'Trends',
+    habits: 'Streaks',
+    plan: 'Plan and data',
+    'modal-food': 'Food list',
+    'modal-weigh': 'Weigh-in',
+    'modal-ai-shot': 'Read one photo',
+    'modal-updater': 'Apps and Updater',
   };
   return isEn ? en[target] : zh[target];
 }
@@ -162,27 +162,27 @@ export function buildAutoHintForCustomCommand(
     const protein = clampNum(draft.protein, 0, 500, 20);
     const grams = clampInt(draft.grams, 1, 3000, 100);
     return isEn
-      ? `${getMealLabel(meal, true)} · ${grams}g · ${kcal} kcal · Protein ${protein}g`
-      : `${getMealLabel(meal, false)} · ${grams}g · ${kcal} kcal · 蛋白 ${protein}g`;
+      ? `${getMealLabel(meal, true)}, ${grams}g, ${kcal} kcal, ${protein}g protein`
+      : `${getMealLabel(meal, false)}，${grams}g，${kcal} kcal，蛋白质 ${protein}g`;
   }
   if (kind === 'add-water') {
     const ml = clampInt(draft.waterMl, 50, 3000, 500);
-    return isEn ? `Log +${ml} ml water to selected date` : `一键补水 +${ml} ml 并入账`;
+    return isEn ? `Water +${ml} ml` : `喝水 +${ml} ml`;
   }
   if (kind === 'add-steps') {
     const steps = clampInt(draft.deltaSteps, 100, 50000, 2000);
-    return isEn ? `Add +${steps} steps to selected date` : `今日步数一键叠加 +${steps} 步`;
+    return isEn ? `Add +${steps} steps` : `步数 +${steps} 步`;
   }
   if (kind === 'log-exercise') {
     const mins = clampInt(draft.durationMin, 1, 360, 30);
     const kcal = clampInt(draft.caloriesBurned, 1, 3000, 220);
-    return isEn ? `${mins} min · -${kcal} kcal logged` : `${mins} 分钟 · 消耗 ${kcal} kcal 立即入账`;
+    return isEn ? `${mins} min, ${kcal} kcal` : `${mins} 分钟，消耗 ${kcal} kcal`;
   }
   const target =
     draft.target && VALID_TARGETS.has(draft.target) ? draft.target : 'dashboard';
   return isEn
-    ? `Jump directly to ${getNavigateTargetLabel(target, true)}`
-    : `一键直达 · ${getNavigateTargetLabel(target, false)}`;
+    ? `Go to ${getNavigateTargetLabel(target, true)}`
+    : `去${getNavigateTargetLabel(target, false)}`;
 }
 
 export function sanitizeCustomCommandDraft(

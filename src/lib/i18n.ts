@@ -15,12 +15,12 @@ export const NAV_COPY: Record<
   AppTab,
   { zh: string; zhShort: string; en: string; enShort: string }
 > = {
-  dashboard: { zh: '今日总览', zhShort: '今日', en: 'Dashboard', enShort: 'Today' },
-  diary: { zh: '饮食运动', zhShort: '记录', en: 'Diary & Move', enShort: 'Diary' },
-  ai: { zh: 'AI 助手', zhShort: 'AI助手', en: 'AI Coach', enShort: 'AI' },
-  trends: { zh: '趋势分析', zhShort: '分析', en: 'Analytics', enShort: 'Trends' },
-  habits: { zh: '坚持打卡', zhShort: '打卡', en: 'Habits', enShort: 'Habits' },
-  plan: { zh: '科学方案', zhShort: '方案', en: 'Plan & Vault', enShort: 'Plan' },
+  dashboard: { zh: '今天', zhShort: '今天', en: 'Today', enShort: 'Today' },
+  diary: { zh: '饮食和运动', zhShort: '饮食', en: 'Food & movement', enShort: 'Diary' },
+  ai: { zh: 'AI 助手', zhShort: 'AI', en: 'AI coach', enShort: 'AI' },
+  trends: { zh: '趋势', zhShort: '趋势', en: 'Trends', enShort: 'Trends' },
+  habits: { zh: '坚持', zhShort: '坚持', en: 'Consistency', enShort: 'Habits' },
+  plan: { zh: '方案和数据', zhShort: '方案', en: 'Plan & data', enShort: 'Plan' },
 };
 
 export function getNavLabel(tab: AppTab, locale: AppLocale, compact = false): string {
@@ -48,6 +48,6 @@ export function formatDisplayDateLocalized(
   const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
   const dt = new Date(y, (m || 1) - 1, d || 1);
   const label = `${EN_MONTHS[dt.getMonth()] ?? 'Jan'} ${dt.getDate()}, ${EN_WEEKDAYS[dt.getDay()] ?? ''}`;
-  if (iso === todayIso) return `Today · ${label}`;
+  if (iso === todayIso) return `Today ${label}`;
   return label;
 }

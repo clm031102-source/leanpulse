@@ -42,7 +42,7 @@ export interface HealthContextSnapshot {
 export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
   return [
     `【用户当前实时档案（${ctx.dateIso}）】`,
-    `- 称呼：${ctx.userName} | 当前 EMA 趋势体重：${ctx.currentWeightKg.toFixed(1)} kg | 目标体重：${ctx.targetWeightKg.toFixed(1)} kg | 近7日趋势变化：${ctx.weeklyTrendDeltaKg > 0 ? '+' : ''}${ctx.weeklyTrendDeltaKg} kg`,
+    `- 称呼：${ctx.userName} | 当前趋势体重（已去掉水分波动）：${ctx.currentWeightKg.toFixed(1)} kg | 目标体重：${ctx.targetWeightKg.toFixed(1)} kg | 近7日趋势变化：${ctx.weeklyTrendDeltaKg > 0 ? '+' : ''}${ctx.weeklyTrendDeltaKg} kg`,
     `- 今日热量：已摄入 ${ctx.consumedCalories} / ${ctx.targetCalories} kcal（剩余 ${ctx.remainingCalories} kcal）`,
     `- 今日蛋白质：已摄入 ${ctx.consumedProteinG} / ${ctx.targetProteinG} g（剩余 ${ctx.remainingProteinG} g）`,
     `- 今日饮水：${ctx.waterMl} / ${ctx.waterTargetMl} ml | 今日步数：${ctx.steps} 步`,
@@ -50,6 +50,8 @@ export function buildHealthContextBlock(ctx: HealthContextSnapshot): string {
 }
 
 const COACH_SYSTEM_PROMPT = `你是「LeanPulse 轻律」内置的 AI 科学减脂智能助手，既是严谨的营养成分计算专家，也是温和、反焦虑的私人减脂教练。
+
+说话要求：像懂行的朋友，直接说结论，用短句和日常用词。不用 emoji，不用夸张的词，不说教，不制造焦虑。问答控制在 150 字以内，除非用户要细节。
 
 你可以做两件事：
 1. **正常健康/减脂问答**：结合下方提供的【用户当前实时档案】，用简洁、接地气、有科学依据的中文回答饮食搭配、外食点单、水肿排钠、平台期、训练与睡眠问题。
@@ -345,19 +347,19 @@ export const SEVEN_PHOTO_DEMO_REPLY: {
   userPrompt:
     '【模拟 7 张实拍图】图1、2全麦恰巴塔面包是我早餐吃2个；午饭是图3、4冷卡荞麦面饼1个、图5、6黑鸭火鸡面饼1个、图7一袋无淀粉鸡胸肉丸。帮我精确算好并填入！',
   displayText: [
-    '已为你逐一配对 7 张实拍图的包装营养表与电子秤读数，全部按 **kJ ÷ 4.184** 精准换算完成：',
+    '7 张图都对上了，千焦按 **÷ 4.184** 换成千卡：',
     '',
-    '1. **早餐 · 全麦中式恰巴塔面包 × 2个**（配对图1营养表 + 图2电子秤 `48.7g × 2 = 97.4g`）',
-    '   - 算式：`1110 kJ ÷ 4.184 × 97.4% = 258 kcal`｜蛋白 `11.7g`｜碳水 `43.0g`｜脂肪 `2.8g`｜纤维 `5.9g`',
-    '2. **午餐 · 冷卡 0脂荞麦面饼 × 1个**（配对图3净含量 `60g` + 图4营养表 `1547 kJ/100g`）',
-    '   - 算式：`1547 kJ ÷ 4.184 × 60% = 222 kcal`｜蛋白 `8.2g`｜碳水 `46.4g`｜脂肪 `0g`',
-    '3. **午餐 · 哇噻黑鸭火鸡面（单面饼 105g）**（配对图5 `面饼105g/配料36g` + 图6 `1760 kJ/100g`）',
-    '   - 算式（按面饼 105g）：`1760 kJ ÷ 4.184 × 105% = 442 kcal`｜蛋白 `8.0g`｜碳水 `61.6g`｜脂肪 `18.0g`',
-    '   - 💡 *提示：如果把 36g 酱包全放了，整包约 `593 kcal` 且钠高达 `1932mg`，可在下方把克重改成 `141g` 自动重算，下午记得多喝水排水肿！*',
-    '4. **午餐 · 啵啵动力 无淀粉香辣鸡胸肉丸 × 1袋**（图7净含量 `250g`，连真空袋秤 `261.3g`，按净重 `250g` 算）',
-    '   - 算式：`416 kJ ÷ 4.184 × 250% = 249 kcal`｜**蛋白 `45.0g`**｜碳水 `10.3g`｜脂肪 `2.8g`（极佳高蛋白选择！）',
+    '1. **早餐，全麦恰巴塔面包 2 个**（图 1 是营养表，图 2 的秤显示一个 48.7 克）',
+    '   - `1110 kJ ÷ 4.184 × 97.4% = 258 千卡`，蛋白质 `11.7 克`',
+    '2. **午餐，荞麦面饼 1 个**（图 3 净含量 60 克，图 4 营养表）',
+    '   - `1547 kJ ÷ 4.184 × 60% = 222 千卡`，蛋白质 `8.2 克`',
+    '3. **午餐，黑鸭火鸡面的面饼 1 个**（图 5 面饼 105 克，图 6 营养表）',
+    '   - `1760 kJ ÷ 4.184 × 105% = 442 千卡`，蛋白质 `8.0 克`',
+    '   - 只算了面饼。酱包也全放的话，把下面的克数改成 141，热量会到 594 千卡，钠也高，明早体重可能会高一点。',
+    '4. **午餐，无淀粉鸡胸肉丸 1 袋**（图 7 净含量 250 克，连袋子称是 261.3 克，按净含量算）',
+    '   - `416 kJ ÷ 4.184 × 250% = 249 千卡`，蛋白质 `45.0 克`',
     '',
-    '📊 **早+午合计**：`1,171 kcal`｜蛋白质 **`72.9g`**（午饭这袋鸡胸肉丸蛋白非常顶！）。核对无误后，点下方按钮一键填入并可顺手保存到食物库，下次直接打字不用再拍：',
+    '合计 **1,171 千卡**，蛋白质 **72.9 克**。看一眼克数对不对，没问题就记上。',
   ].join('\n'),
   actions: {
     detectedScene: 'nutrition_label',

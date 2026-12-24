@@ -78,14 +78,14 @@ export function formatDisplayDate(iso: string, todayIso: string, locale: 'zh' | 
   const diff = diffDaysIso(todayIso, iso);
   if (locale === 'zh') {
     const wk = WEEKDAY_LABELS_ZH[getWeekdayKey(iso)];
-    if (diff === 0) return `今天 · ${formatShortDateZh(iso)} ${wk}`;
-    if (diff === -1) return `昨天 · ${formatShortDateZh(iso)} ${wk}`;
-    if (diff === 1) return `明天 · ${formatShortDateZh(iso)} ${wk}`;
-    return `${formatShortDateZh(iso)} · ${wk}`;
+    if (diff === 0) return `今天 ${formatShortDateZh(iso)} ${wk}`;
+    if (diff === -1) return `昨天 ${formatShortDateZh(iso)} ${wk}`;
+    if (diff === 1) return `明天 ${formatShortDateZh(iso)} ${wk}`;
+    return `${formatShortDateZh(iso)} ${wk}`;
   }
   const wk = WEEKDAY_LABELS_EN[getWeekdayKey(iso)];
-  if (diff === 0) return `Today · ${formatMonthDay(iso)} ${wk}`;
-  if (diff === -1) return `Yesterday · ${formatMonthDay(iso)} ${wk}`;
-  if (diff === 1) return `Tomorrow · ${formatMonthDay(iso)} ${wk}`;
-  return `${formatMonthDay(iso)} · ${wk}`;
+  if (diff === 0) return `Today ${formatMonthDay(iso)} ${wk}`;
+  if (diff === -1) return `Yesterday ${formatMonthDay(iso)} ${wk}`;
+  if (diff === 1) return `Tomorrow ${formatMonthDay(iso)} ${wk}`;
+  return `${formatMonthDay(iso)} ${wk}`;
 }

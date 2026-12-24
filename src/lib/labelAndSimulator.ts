@@ -69,15 +69,15 @@ export function analyzeChineseNutritionLabel(input: NutritionLabelInput): Nutrit
   }
 
   let grade: NutritionLabelResult['grade'] = 'amber';
-  let gradeLabel = '适量享用 · 中等热量密度';
+  let gradeLabel = '热量中等';
 
   if (proteinCaloriePct >= 24 || (kcalPer100g <= 120 && fatCaloriePct <= 30)) {
     grade = 'green';
-    gradeLabel = '绿灯优选 · 减脂友好';
+    gradeLabel = '顶饱';
     insights.push(`蛋白质供能占比达 ${proteinCaloriePct}%，饱腹感与保肌性价比出色`);
   } else if (kcalPer100g >= 380 && proteinCaloriePct < 12) {
     grade = 'coral';
-    gradeLabel = '高密警惕 · 建议控量';
+    gradeLabel = '热量高，少量吃';
     insights.push(`每 100g 达 ${kcalPer100g} kcal 且蛋白偏低，建议分次吃或搭配蛋白/蔬菜`);
   } else {
     insights.push(`热量密度适中（${kcalPer100g} kcal/100g），纳入今日预算即可安心吃`);
@@ -203,9 +203,9 @@ export function simulateWhatIfTrajectory(input: WhatIfInput): WhatIfSimulationRe
 
   let safetyNoteZh: string | null = null;
   if (effectiveDailyDeficit > 850) {
-    safetyNoteZh = `推演日均缺口达 ${Math.round(effectiveDailyDeficit)} kcal（偏激进），建议降低饮食削减幅度，优先靠增加步数或留出 2 天弹性日提高坚持度。`;
+    safetyNoteZh = `这样每天要少 ${Math.round(effectiveDailyDeficit)} 千卡，太急了，容易掉肌肉也很难坚持。少砍一点吃的，多走几步更稳。`;
   } else if (refeedDaysPerMonth >= 2 && daysSaved >= -5) {
-    safetyNoteZh = `每月预留 ${refeedDaysPerMonth} 天聚餐/高碳弹性日几乎不拖慢达标时间，却能大幅降低暴食风险！`;
+    safetyNoteZh = `每月留 ${refeedDaysPerMonth} 天放松吃，几乎不影响到达时间，坚持起来轻松很多。`;
   }
 
   return {

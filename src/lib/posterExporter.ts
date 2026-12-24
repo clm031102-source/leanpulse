@@ -1,266 +1,184 @@
-export interface SharePosterData {
-  userName: string;
-  dateRangeLabel: string;
-  currentStreak: number;
-  completionRate30d: number;
-  totalLostKg: number;
-  currentWeightKg: number;
-  weeklyTrendDeltaKg: number;
+import type { DayMark } from '@/lib/useDayData';
+import { polar } from '@/components/today/dialGeometry';
+
+export type PosterTheme = 'aubergine' | 'scallion' | 'yolk';
+
+export interface PosterData {
+  today: string;
+  days: DayMark[];
+  streak: number;
+  /** Already in the user's unit; positive means lighter */
+  lost: number;
+  unit: string;
+  progress: number;
   avgKcal: number;
   avgProtein: number;
-  workoutsThisWeek: number;
-  unlockedBadges: number;
-  totalBadges: number;
-  trendPoints: number[];
+  workouts: number;
+  weightNow: string;
 }
 
 export interface PosterOptions {
-  theme: 'dark' | 'light';
-  hideAbsoluteWeight: boolean;
+  locale: 'zh' | 'en';
+  theme: PosterTheme;
+  showWeight: boolean;
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
+const W = 1080;
+const H = 1440;
+
+const THEMES: Record<PosterTheme, { bg: string; ink: string; sub: string; disc: string; pale: string; over: string }> = {
+  aubergine: { bg: '#1f1120', ink: '#f7eff2', sub: '#cdbbc9', disc: '#ffb81f', pale: 'rgba(255,184,31,0.24)', over: '#f0842b' },
+  scallion: { bg: '#eff3e6', ink: '#2a1526', sub: '#5d4759', disc: '#ffb81f', pale: 'rgba(255,184,31,0.32)', over: '#ee7f2a' },
+  yolk: { bg: '#ffb81f', ink: '#2a1526', sub: '#5a3514', disc: '#2a1526', pale: 'rgba(42,21,38,0.16)', over: '#c9353a' },
+};
+
+const SANS = '"Lean Figures", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+const DISPLAY = '"Lean Display", "Lean Figures", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+
+/** Same mark as MiniDial, on canvas */
+function drawDay(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, d: DayMark, t: (typeof THEMES)[PosterTheme]) {
+  const k = size / 48;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  if (d.meals.length === 0) {
+    ctx.fillStyle = t.pale;
+    ctx.beginPath();
+    ctx.arc(24, 24, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const R = 9.5;
+  const f = Math.min(1, d.kcal / Math.max(1, d.target));
+  ctx.fillStyle = t.pale;
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+  ctx.arc(24, 24, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(24, 24, R, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = d.kcal > d.target * 1.08 ? t.over : t.disc;
+  ctx.fillRect(24 - R, 24 + R - 2 * R * f, 2 * R, 2 * R);
+  ctx.restore();
+  ctx.strokeStyle = t.ink;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  for (const m of d.meals) {
+    const a = polar(24, 13.5, m.minutes);
+    const b = polar(24, 13.5 + 1.6 + 7.6 * Math.min(1, m.calories / 750), m.minutes);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
-/**
- * Renders a crisp 960x1200 high-DPI visual achievement poster and returns its PNG data URL.
- */
-export function renderWeeklySharePosterDataUrl(
-  data: SharePosterData,
-  options: PosterOptions = { theme: 'dark', hideAbsoluteWeight: true },
-): string | null {
+export async function renderPoster(data: PosterData, options: PosterOptions): Promise<string | null> {
   const canvas = document.createElement('canvas');
-  canvas.width = 960;
-  canvas.height = 1200;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  const t = THEMES[options.theme];
+  const say = (zh: string, en: string) => (options.locale === 'en' ? en : zh);
 
-  const isDark = options.theme === 'dark';
-
-  // Background gradient
-  const bg = ctx.createLinearGradient(0, 0, 960, 1200);
-  if (isDark) {
-    bg.addColorStop(0, '#070b11');
-    bg.addColorStop(0.5, '#0d1520');
-    bg.addColorStop(1, '#081219');
-  } else {
-    bg.addColorStop(0, '#ecfdf5');
-    bg.addColorStop(0.5, '#f8fafc');
-    bg.addColorStop(1, '#ecfeff');
-  }
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 960, 1200);
-
-  // Ambient glows
-  const glow1 = ctx.createRadialGradient(180, 160, 20, 180, 160, 420);
-  glow1.addColorStop(0, isDark ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.16)');
-  glow1.addColorStop(1, 'rgba(16, 185, 129, 0)');
-  ctx.fillStyle = glow1;
-  ctx.fillRect(0, 0, 960, 700);
-
-  const glow2 = ctx.createRadialGradient(800, 980, 20, 800, 980, 420);
-  glow2.addColorStop(0, isDark ? 'rgba(6, 182, 212, 0.2)' : 'rgba(6, 182, 212, 0.14)');
-  glow2.addColorStop(1, 'rgba(6, 182, 212, 0)');
-  ctx.fillStyle = glow2;
-  ctx.fillRect(200, 500, 760, 700);
-
-  // Outer card frame
-  drawRoundedRect(ctx, 48, 48, 864, 1104, 40);
-  ctx.fillStyle = isDark ? 'rgba(16, 22, 32, 0.86)' : 'rgba(255, 255, 255, 0.92)';
-  ctx.fill();
-  ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.09)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  const textPrimary = isDark ? '#f8fafc' : '#0f172a';
-  const textSecondary = isDark ? '#94a3b8' : '#475569';
-  const surfaceCard = isDark ? 'rgba(21, 29, 42, 0.92)' : '#f8fafc';
-  const borderCard = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
-
-  // Brand header
-  drawRoundedRect(ctx, 92, 96, 60, 60, 16);
-  const brandGrad = ctx.createLinearGradient(92, 96, 152, 156);
-  brandGrad.addColorStop(0, '#10b981');
-  brandGrad.addColorStop(1, '#06b6d4');
-  ctx.fillStyle = brandGrad;
-  ctx.fill();
-
-  ctx.strokeStyle = '#070b11';
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(104, 128);
-  ctx.lineTo(114, 128);
-  ctx.lineTo(120, 113);
-  ctx.lineTo(128, 141);
-  ctx.lineTo(134, 124);
-  ctx.lineTo(142, 124);
-  ctx.stroke();
-
-  ctx.fillStyle = textPrimary;
-  ctx.font = '700 32px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('LeanPulse 轻律', 172, 126);
-
-  ctx.fillStyle = textSecondary;
-  ctx.font = '500 20px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(`${data.userName} 的科学减脂周报 · ${data.dateRangeLabel}`, 172, 156);
-
-  // Hero Streak + Total Lost Banner
-  drawRoundedRect(ctx, 92, 198, 776, 240, 28);
-  const heroGrad = ctx.createLinearGradient(92, 198, 868, 438);
-  heroGrad.addColorStop(0, isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.14)');
-  heroGrad.addColorStop(1, isDark ? 'rgba(6, 182, 212, 0.08)' : 'rgba(6, 182, 212, 0.08)');
-  ctx.fillStyle = heroGrad;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = isDark ? '#6ee7b7' : '#047857';
-  ctx.font = '600 22px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('累计 EMA 趋势减重', 136, 256);
-
-  ctx.fillStyle = textPrimary;
-  ctx.font = '800 86px Inter, "PingFang SC", sans-serif';
-  const lossStr =
-    data.totalLostKg >= 0
-      ? `-${data.totalLostKg.toFixed(1)}`
-      : `+${Math.abs(data.totalLostKg).toFixed(1)}`;
-  ctx.fillText(`${lossStr} kg`, 136, 352);
-
-  if (!options.hideAbsoluteWeight) {
-    ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
-    ctx.font = '600 24px Inter, "PingFang SC", sans-serif';
-    ctx.fillText(`当前趋势 ${data.currentWeightKg.toFixed(1)} kg`, 560, 344);
-  } else {
-    ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
-    ctx.font = '500 18px Inter, "PingFang SC", sans-serif';
-    ctx.fillText('已开启隐私保护 · 隐藏具体体重', 540, 254);
+  if (document.fonts) {
+    // Canvas does not wait for web fonts by itself
+    await Promise.all([
+      document.fonts.load(`600 80px ${DISPLAY}`, '轻律天轻了每天一颗蛋黄'),
+      document.fonts.load(`900 80px ${SANS}`, '0123456789'),
+      document.fonts.load(`400 80px ${SANS}`, '0123456789'),
+    ]).catch(() => undefined);
   }
 
-  ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
-  ctx.font = '500 22px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  const weekDeltaStr = `${data.weeklyTrendDeltaKg > 0 ? '+' : ''}${data.weeklyTrendDeltaKg.toFixed(2)} kg`;
-  ctx.fillText(`近 7 日平滑变化 ${weekDeltaStr}  ·  连续坚持 ${data.currentStreak} 天`, 136, 404);
+  ctx.fillStyle = t.bg;
+  ctx.fillRect(0, 0, W, H);
+  const M = 76;
 
-  // Mini EMA Curve Canvas Section
-  drawRoundedRect(ctx, 92, 470, 776, 250, 28);
-  ctx.fillStyle = surfaceCard;
-  ctx.fill();
-  ctx.strokeStyle = borderCard;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  // Headline
+  const logged = data.days.filter((d) => d.meals.length > 0).length;
+  ctx.fillStyle = t.ink;
+  ctx.textBaseline = 'alphabetic';
+  const big = 250;
+  ctx.font = `900 ${big}px ${SANS}`;
+  const num = String(logged);
+  ctx.fillText(num, M - 12, 292);
+  const numW = ctx.measureText(num).width;
+  ctx.font = `400 104px ${DISPLAY}`;
+  ctx.fillText(say('天', 'days'), M + numW + 14, 292);
 
-  ctx.fillStyle = textPrimary;
-  ctx.font = '700 24px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('近期 EMA 平滑体重下降曲线', 132, 520);
-
-  if (data.trendPoints.length >= 2) {
-    const pts = data.trendPoints.slice(-24);
-    const min = Math.min(...pts) - 0.3;
-    const max = Math.max(...pts) + 0.3;
-    const span = Math.max(0.5, max - min);
-    const x0 = 132;
-    const y0 = 550;
-    const w = 696;
-    const h = 130;
-
-    ctx.beginPath();
-    pts.forEach((v, idx) => {
-      const px = x0 + (idx / (pts.length - 1)) * w;
-      const py = y0 + ((max - v) / span) * h;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.lineTo(x0 + w, y0 + h);
-    ctx.lineTo(x0, y0 + h);
-    ctx.closePath();
-    const areaGrad = ctx.createLinearGradient(0, y0, 0, y0 + h);
-    areaGrad.addColorStop(0, 'rgba(6, 182, 212, 0.32)');
-    areaGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
-    ctx.fillStyle = areaGrad;
-    ctx.fill();
-
-    ctx.beginPath();
-    pts.forEach((v, idx) => {
-      const px = x0 + (idx / (pts.length - 1)) * w;
-      const py = y0 + ((max - v) / span) * h;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.strokeStyle = isDark ? '#22d3ee' : '#0891b2';
-    ctx.lineWidth = 5;
-    ctx.stroke();
+  // Second number, set as light as the progress made
+  if (data.lost >= 0.1) {
+    const wght = Math.round((900 - 680 * Math.min(1, Math.max(0.12, data.progress))) / 50) * 50;
+    ctx.textAlign = 'right';
+    ctx.font = `400 46px ${DISPLAY}`;
+    ctx.fillStyle = t.sub;
+    ctx.fillText(say('轻了', 'lighter by'), W - M, 160);
+    ctx.fillStyle = t.ink;
+    ctx.font = `${wght} 118px ${SANS}`;
+    const unitGap = 74;
+    ctx.fillText(data.lost.toFixed(1), W - M - unitGap, 292);
+    ctx.font = `500 38px ${SANS}`;
+    ctx.fillText(data.unit, W - M, 292);
+    ctx.textAlign = 'left';
   }
 
-  // 4-Metric KPI Grid
-  const metrics = [
-    { label: '日均热量摄入', value: `${data.avgKcal} kcal`, accent: isDark ? '#10b981' : '#059669' },
-    { label: '日均蛋白质', value: `${data.avgProtein} g`, accent: isDark ? '#06b6d4' : '#0891b2' },
-    { label: '本周有效训练', value: `${data.workoutsThisWeek} 次`, accent: isDark ? '#f59e0b' : '#d97706' },
-    { label: '30 日坚持达成率', value: `${data.completionRate30d}%`, accent: isDark ? '#a78bfa' : '#7c3aed' },
+  // The days
+  const show = data.days;
+  const top = 352;
+  const areaH = 850;
+  const areaW = W - 2 * M + 24;
+  // Pick the grid that makes each day as large as the sheet allows
+  let cols = 1;
+  let cell = 0;
+  for (let c = 4; c <= 16; c++) {
+    const size = Math.min(areaW / c, areaH / Math.ceil(show.length / c), 190);
+    if (size > cell + 0.5) {
+      cell = size;
+      cols = c;
+    }
+  }
+  const rows = Math.ceil(show.length / cols);
+  const left = M - 12 + (areaW - cell * cols) / 2;
+  const y0 = top + (areaH - cell * rows) / 2;
+  show.forEach((d, i) => drawDay(ctx, left + (i % cols) * cell, y0 + Math.floor(i / cols) * cell, cell, d, t));
+
+  // Footer
+  const fy = 1296;
+  const facts = [
+    [String(data.streak), say('天连续记录', 'days in a row')],
+    [data.avgKcal.toLocaleString('en-US'), say('千卡，平均每天', 'kcal a day')],
+    [`${data.avgProtein}`, say('克蛋白质，每天', 'g protein a day')],
+    options.showWeight ? [data.weightNow, say(`${data.unit}，现在`, `${data.unit} now`)] : [String(data.workouts), say('次运动，近 7 天', 'workouts this week')],
   ];
-
-  metrics.forEach((m, idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const x = 92 + col * 400;
-    const y = 752 + row * 144;
-
-    drawRoundedRect(ctx, x, y, 376, 124, 24);
-    ctx.fillStyle = surfaceCard;
-    ctx.fill();
-    ctx.strokeStyle = borderCard;
-    ctx.stroke();
-
-    ctx.fillStyle = textSecondary;
-    ctx.font = '500 20px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(m.label, x + 28, y + 44);
-
-    ctx.fillStyle = m.accent;
-    ctx.font = '800 40px Inter, "PingFang SC", sans-serif';
-    ctx.fillText(m.value, x + 28, y + 98);
+  const step = (W - 2 * M) / 4;
+  facts.forEach(([v, k], i) => {
+    ctx.fillStyle = t.ink;
+    ctx.font = `700 52px ${SANS}`;
+    ctx.fillText(v, M + step * i, fy);
+    ctx.fillStyle = t.sub;
+    ctx.font = `400 25px ${SANS}`;
+    ctx.fillText(k, M + step * i, fy + 40);
   });
-
-  // Footer slogan
-  ctx.fillStyle = textSecondary;
-  ctx.font = '500 20px Inter, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(
-    `已点亮 ${data.unlockedBadges}/${data.totalBadges} 枚减脂里程碑 · 不焦虑不节食，长期主义必胜`,
-    92,
-    1098,
-  );
-  ctx.fillStyle = isDark ? '#34d399' : '#059669';
-  ctx.font = '600 18px Inter, sans-serif';
-  ctx.fillText('LeanPulse · github.com/clm031102-source/leanpulse', 92, 1130);
+  ctx.fillStyle = t.ink;
+  ctx.font = `400 40px ${DISPLAY}`;
+  ctx.fillText(say('轻律', 'LeanPulse'), M, H - 48);
+  const brandW = ctx.measureText(say('轻律', 'LeanPulse')).width;
+  ctx.fillStyle = t.sub;
+  ctx.font = `400 22px ${SANS}`;
+  ctx.fillText(say('每颗蛋黄是一天，每根光芒是一餐', 'One yolk a day, one ray a meal'), M + brandW + 18, H - 52);
+  ctx.textAlign = 'right';
+  ctx.fillText(data.today.replace(/-/g, '.'), W - M, H - 52);
 
   return canvas.toDataURL('image/png');
 }
 
-export function exportWeeklySharePosterPng(
-  data: SharePosterData,
-  options: PosterOptions = { theme: 'dark', hideAbsoluteWeight: true },
-): boolean {
-  const url = renderWeeklySharePosterDataUrl(data, options);
-  if (!url) return false;
+export function downloadPoster(url: string, today: string): void {
   const a = document.createElement('a');
   a.href = url;
-  a.download = `leanpulse-weekly-poster-${data.dateRangeLabel}.png`;
+  a.download = `轻律-${today}.png`;
   a.click();
-  return true;
 }

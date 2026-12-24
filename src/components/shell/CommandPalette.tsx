@@ -15,7 +15,6 @@ import {
   Moon,
   Navigation,
   Pencil,
-  Plus,
   RotateCcw,
   Scale,
   Search,
@@ -26,7 +25,11 @@ import {
   Timer,
   Trash2,
   Utensils,
+  X,
 } from 'lucide-react';
+import { Button } from '@/components/ui/Primitives';
+import { minutesOfDay } from '@/lib/clock';
+import { guessMealType } from '@/lib/dayClock';
 import { useHealthStore } from '@/store/useHealthStore';
 import {
   buildAutoHintForCustomCommand,
@@ -131,7 +134,6 @@ export function CommandPalette() {
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
-  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const addFoodLog = useHealthStore((s) => s.addFoodLog);
   const addExerciseLog = useHealthStore((s) => s.addExerciseLog);
@@ -146,6 +148,7 @@ export function CommandPalette() {
   const startFasting = useHealthStore((s) => s.startFasting);
   const stopFasting = useHealthStore((s) => s.stopFasting);
   const showToast = useHealthStore((s) => s.showToast);
+  const openQuickLog = useHealthStore((s) => s.openQuickLog);
 
   const rawPaletteConfig = useHealthStore((s) => s.commandPaletteConfig);
   const addCustomCommand = useHealthStore((s) => s.addCustomCommand);
@@ -181,143 +184,87 @@ export function CommandPalette() {
   const builtinDefs: BuiltinCommandDef[] = useMemo(
     () => [
       {
-        id: 'ai-assistant-tab',
-        defaultLabel: tr(
-          locale,
-          '打开 · AI 减脂智能助手（多图识图 + 私人问答）',
-          'Open · AI Fat-Loss Coach (Multi-Photo + Chat)',
-        ),
-        defaultHint: tr(
-          locale,
-          '一次连发 1~9 张图自动标号，也支持随时问减脂与配餐',
-          'Send 1–9 meal/label photos at once or ask nutrition questions',
-        ),
-        icon: Camera,
-        run: () => setActiveTab('ai'),
-      },
-      {
-        id: 'ai-screenshot',
-        defaultLabel: tr(
-          locale,
-          '快速单图弹窗识图 (DeepSeek Vision)',
-          'Quick Single-Photo Vision Modal (DeepSeek)',
-        ),
-        defaultHint: tr(locale, '单张截图快捷入账弹窗', 'Fast single-screenshot intake modal'),
-        icon: Camera,
-        run: () => setAiScreenshotOpen(true),
-      },
-      {
-        id: 'iphone-install',
-        defaultLabel: tr(
-          locale,
-          '多端安装包 (.exe / .apk / iPhone) & 端内更新',
-          'Apps (.exe / .apk / iPhone) & In-App Updates',
-        ),
-        defaultHint: tr(
-          locale,
-          '下载 Windows 电脑版、安卓 APK、苹果手机安装与检查新版本',
-          'Download Windows portable .exe, Android APK, iOS PWA & check updates',
-        ),
-        icon: Smartphone,
-        run: () => setIphoneGuideOpen(true),
-      },
-      {
         id: 'log-food',
-        defaultLabel: tr(locale, '快速记录一餐饮食', 'Quick Log a Meal'),
-        defaultHint: tr(locale, '打开食物库并添加到今日', 'Open food library & log to today'),
+        defaultLabel: tr(locale, '翻食物库', 'Browse foods'),
+        defaultHint: tr(locale, '按分类找，或照着包装抄', 'By category, or copy a label'),
         icon: Utensils,
-        run: () => setQuickFoodMeal('lunch'),
+        run: () => setQuickFoodMeal(guessMealType(minutesOfDay(new Date()))),
       },
       {
         id: 'log-weight',
-        defaultLabel: tr(locale, '记录晨起体重 / 体脂', 'Log Morning Weight / Body Fat'),
-        defaultHint: tr(locale, '自动更新 EMA 平滑趋势', 'Updates smoothed EMA trend automatically'),
+        defaultLabel: tr(locale, '记体重', 'Weigh in'),
+        defaultHint: tr(locale, '早上空腹最准', 'Best before breakfast'),
         icon: Scale,
         run: () => setQuickWeighOpen(true),
       },
       {
         id: 'add-water-350',
-        defaultLabel: tr(locale, '快速饮水 +350 ml', 'Quick Water +350 ml'),
-        defaultHint: tr(locale, '一杯温水立即入账', 'Log one glass of water instantly'),
+        defaultLabel: tr(locale, '喝水 +350 ml', 'Water +350 ml'),
+        defaultHint: tr(locale, '点一下就记', 'Logs at once'),
         icon: Droplets,
         supportsWaterMl: true,
         run: (ml) => addWater(selectedDate, ml ?? 350),
       },
       {
+        id: 'ai-assistant-tab',
+        defaultLabel: tr(locale, '拍照或问 AI', 'Photo or question for AI'),
+        defaultHint: tr(locale, '一次最多 9 张图', 'Up to 9 photos at once'),
+        icon: Camera,
+        run: () => setActiveTab('ai'),
+      },
+      {
         id: 'toggle-fast',
-        defaultLabel: activeFast
-          ? tr(locale, '结束当前轻断食计时', 'End Active Intermittent Fast')
-          : tr(locale, '开启新一轮 16:8 轻断食', 'Start 16:8 Intermittent Fast'),
-        defaultHint: tr(locale, '轻断食代谢阶段追踪', 'Track metabolic fasting phases'),
+        defaultLabel: activeFast ? tr(locale, '结束断食计时', 'End the fast') : tr(locale, '开始断食计时', 'Start a fast'),
+        defaultHint: tr(locale, '不计时也行，会按吃饭时间自动算', 'Optional: meal times already track it'),
         icon: Timer,
         run: () => (activeFast ? stopFasting() : startFasting()),
       },
       {
         id: 'nav-dashboard',
-        defaultLabel: tr(locale, '切换到 · 今日仪表盘', 'Switch to · Today Dashboard'),
-        defaultHint: tr(
-          locale,
-          '核心热量环、宏量与今日节奏',
-          'Calorie ring, macros & daily pacing',
-        ),
+        defaultLabel: tr(locale, '今天', 'Today'),
+        defaultHint: tr(locale, '还能吃多少', 'What is left to eat'),
         icon: LayoutDashboard,
         run: () => setActiveTab('dashboard'),
       },
       {
         id: 'nav-diary',
-        defaultLabel: tr(locale, '切换到 · 饮食与运动日志', 'Switch to · Food & Exercise Diary'),
-        defaultHint: tr(
-          locale,
-          '食物搜索、套餐模板、运动 MET 计算',
-          'Food search, meal templates & MET exercises',
-        ),
+        defaultLabel: tr(locale, '饮食和运动', 'Food and exercise'),
+        defaultHint: tr(locale, '这一天、我的食物、断食', 'The day, my foods, fasting'),
         icon: Activity,
         run: () => setActiveTab('diary'),
       },
       {
         id: 'nav-trends',
-        defaultLabel: tr(
-          locale,
-          '切换到 · 数据可视化与自适应 TDEE',
-          'Switch to · Trends & Adaptive TDEE',
-        ),
-        defaultHint: tr(
-          locale,
-          '体重平滑曲线、周度校准、围度与睡眠关联',
-          'Weight EMA curve, TDEE calibration & sleep links',
-        ),
+        defaultLabel: tr(locale, '趋势', 'Trends'),
+        defaultHint: tr(locale, '体重、饮食、围度、如果换个吃法', 'Weight, food, body, what if'),
         icon: BarChart3,
         run: () => setActiveTab('trends'),
       },
       {
         id: 'nav-habits',
-        defaultLabel: tr(locale, '切换到 · 坚持打卡与热力图', 'Switch to · Habits & Heatmap'),
-        defaultHint: tr(
-          locale,
-          '24周热力矩阵、豁免盾、成就徽章与周报',
-          '24-week heatmap, streak shield & badges',
-        ),
+        defaultLabel: tr(locale, '坚持', 'Streaks'),
+        defaultHint: tr(locale, '每天的样子、习惯、海报', 'Day wall, habits, poster'),
         icon: Flame,
         run: () => setActiveTab('habits'),
       },
       {
         id: 'nav-plan',
-        defaultLabel: tr(locale, '切换到 · 科学方案与碳循环', 'Switch to · Plan & Calorie Cycling'),
-        defaultHint: tr(
-          locale,
-          'BMR公式拆解、碳循环排班、加密备份导入导出',
-          'BMR formulas, cycling & encrypted backup',
-        ),
+        defaultLabel: tr(locale, '方案和数据', 'Plan and data'),
+        defaultHint: tr(locale, '目标、每周怎么分、同步和备份', 'Goal, weekly split, sync and backup'),
         icon: SlidersHorizontal,
         run: () => setActiveTab('plan'),
       },
       {
+        id: 'iphone-install',
+        defaultLabel: tr(locale, '手机和电脑版', 'Phone and desktop apps'),
+        defaultHint: tr(locale, '下载，看有没有新版本', 'Download and check for updates'),
+        icon: Smartphone,
+        run: () => setIphoneGuideOpen(true),
+      },
+      {
         id: 'toggle-theme',
-        defaultLabel:
-          theme === 'dark'
-            ? tr(locale, '切换为浅色瓷白模式', 'Switch to Porcelain Light Mode')
-            : tr(locale, '切换为深色曜石模式', 'Switch to Obsidian Dark Mode'),
-        defaultHint: tr(locale, '护眼双主题实时切换', 'Instant dual-theme toggle'),
+        defaultLabel: theme === 'dark' ? tr(locale, '换成浅色', 'Light theme') : tr(locale, '换成深色', 'Dark theme'),
+        defaultHint: theme === 'dark' ? tr(locale, '葱白', 'Scallion') : tr(locale, '茄紫', 'Aubergine'),
         icon: theme === 'dark' ? Sun : Moon,
         run: () => toggleTheme(),
       },
@@ -328,7 +275,6 @@ export function CommandPalette() {
       locale,
       selectedDate,
       setActiveTab,
-      setAiScreenshotOpen,
       setIphoneGuideOpen,
       setQuickFoodMeal,
       setQuickWeighOpen,
@@ -348,7 +294,7 @@ export function CommandPalette() {
           mealType: cmd.mealType ?? 'lunch',
           name: cmd.foodName || cmd.label,
           grams,
-          servingLabel: `${grams}g · ${isEn ? 'Shortcut' : '快捷指令'}`,
+          servingLabel: `${grams}g`,
           calories: cmd.calories ?? 250,
           protein: cmd.protein ?? 20,
           carbs: cmd.carbs ?? 20,
@@ -384,14 +330,13 @@ export function CommandPalette() {
           durationMin,
           met: estMet,
           caloriesBurned,
-          notes: isEn ? 'Logged via Ctrl+K shortcut' : '由 Ctrl+K 快捷指令记录',
-        });
+                  });
         return;
       }
       const target = cmd.target ?? 'dashboard';
-      if (target === 'modal-food') setQuickFoodMeal('lunch');
+      if (target === 'modal-food') setQuickFoodMeal(guessMealType(minutesOfDay(new Date())));
       else if (target === 'modal-weigh') setQuickWeighOpen(true);
-      else if (target === 'modal-ai-shot') setAiScreenshotOpen(true);
+      else if (target === 'modal-ai-shot') setActiveTab('ai');
       else if (target === 'modal-updater') setIphoneGuideOpen(true);
       else setActiveTab(target);
     };
@@ -415,8 +360,8 @@ export function CommandPalette() {
       const defaultWaterLabel =
         def.supportsWaterMl && waterMl && waterMl !== 350
           ? isEn
-            ? `Quick Water +${waterMl} ml`
-            : `快速饮水 +${waterMl} ml`
+            ? `Water +${waterMl} ml`
+            : `喝水 +${waterMl} ml`
           : def.defaultLabel;
 
       builtinRows.push({
@@ -442,7 +387,6 @@ export function CommandPalette() {
     paletteConfig,
     selectedDate,
     setActiveTab,
-    setAiScreenshotOpen,
     setIphoneGuideOpen,
     setQuickFoodMeal,
     setQuickWeighOpen,
@@ -451,15 +395,27 @@ export function CommandPalette() {
   ]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const raw = query.trim();
+    const q = raw.toLowerCase();
     if (!q) return rows;
-    return rows.filter(
+    const hits = rows.filter(
       (a) =>
         a.label.toLowerCase().includes(q) ||
         a.hint.toLowerCase().includes(q) ||
         (a.tag && a.tag.toLowerCase().includes(q)),
     );
-  }, [rows, query]);
+    if (manageMode) return hits;
+    // Anything typed here can also be a meal: hand the sentence to the log sheet
+    const asLog: ResolvedPaletteRow = {
+      id: 'log-text',
+      source: 'builtin',
+      label: isEn ? `Log “${raw}”` : `记下“${raw}”`,
+      hint: isEn ? 'Food, water, exercise or weight' : '吃的、喝水、运动、体重都行',
+      icon: Pencil,
+      run: () => openQuickLog({ text: raw }),
+    };
+    return [...hits, asLog];
+  }, [rows, query, manageMode, isEn, openQuickLog]);
 
   const safeActiveIndex = filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
 
@@ -610,21 +566,21 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/65 px-3 pt-10 backdrop-blur-sm sm:px-4 sm:pt-16"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#170b16]/65 px-3 pt-10 sm:px-4 sm:pt-[12vh]"
       onClick={() => setOpen(false)}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={tr(locale, '全局快捷命令面板', 'Global Command Palette')}
-        className="lp-card flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        aria-label={tr(locale, '找功能或直接记', 'Find or log')}
+        className="sheet-up flex max-h-[76vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] bg-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {editor.type === 'none' ? (
           <>
             {/* Top Search + CRUD Toolbar */}
-            <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-3 sm:px-4">
-              <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
+              <Search className="h-4 w-4 shrink-0 text-ink-3" />
               <input
                 autoFocus
                 value={query}
@@ -634,66 +590,33 @@ export function CommandPalette() {
                 }}
                 placeholder={tr(
                   locale,
-                  '搜索快捷指令：记饮食、+饮水、自定义标签...',
-                  'Search commands: log meal, water, custom shortcuts...',
+                  '找功能，或直接写吃了什么',
+                  'Find something, or type what you ate',
                 )}
-                className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="lp-inline min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
               />
-              <button
-                type="button"
-                onClick={() => openAddForm(query.trim())}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-500 transition hover:bg-emerald-500/25"
-                title={tr(locale, '新增一条自定义快捷指令', 'Add custom shortcut command')}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{tr(locale, '新增', 'New')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setManageMode((v) => !v)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                  manageMode
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
-                }`}
-                title={tr(locale, '排序 / 编辑 / 删除快捷指令', 'Manage, reorder or delete commands')}
-              >
-                {manageMode ? <Check className="h-3.5 w-3.5" /> : <SlidersHorizontal className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">
-                  {manageMode ? tr(locale, '完成', 'Done') : tr(locale, '管理', 'Manage')}
-                </span>
-              </button>
+              {manageMode && (
+                <Button size="sm" onClick={() => openAddForm(query.trim())}>
+                  {tr(locale, '加一条', 'Add')}
+                </Button>
+              )}
+              <Button size="sm" variant={manageMode ? 'subtle' : 'ghost'} onClick={() => setManageMode((v) => !v)}>
+                {manageMode ? tr(locale, '好了', 'Done') : tr(locale, '整理', 'Edit')}
+              </Button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="shrink-0 cursor-pointer rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                aria-label={tr(locale, '关闭', 'Close')}
+                className="-mr-1 shrink-0 cursor-pointer rounded-full p-2 text-ink-3 transition hover:bg-ink/8 hover:text-ink"
               >
-                ESC
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Command List */}
             <div className="min-h-0 flex-1 overflow-y-auto p-2">
               {filtered.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 py-8 text-center">
-                  <div className="text-xs text-[var(--text-muted)]">
-                    {tr(locale, '没有匹配的快捷指令', 'No matching shortcuts found')}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openAddForm(query.trim())}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {query.trim()
-                      ? tr(
-                          locale,
-                          `把「${query.trim().slice(0, 18)}」新增为快捷指令`,
-                          `Create "${query.trim().slice(0, 18)}" as a command`,
-                        )
-                      : tr(locale, '新增自定义快捷指令', 'Create a Custom Command')}
-                  </button>
-                </div>
+                <p className="py-8 text-center text-sm text-ink-2">{tr(locale, '没有这个功能', 'Nothing by that name')}</p>
               ) : (
                 <div className="space-y-1">
                   {filtered.map((item, idx) => {
@@ -708,10 +631,8 @@ export function CommandPalette() {
                       <div
                         key={item.id}
                         onMouseEnter={() => setActiveIndex(idx)}
-                        className={`group flex items-center gap-1.5 rounded-xl px-2 py-1.5 transition ${
-                          isSelected
-                            ? 'bg-emerald-500/12 ring-1 ring-emerald-500/25'
-                            : 'hover:bg-emerald-500/8'
+                        className={`group flex items-center gap-1.5 rounded-2xl px-2 py-1 ${
+                          isSelected ? 'bg-ink/8' : ''
                         }`}
                       >
                         <button
@@ -723,45 +644,28 @@ export function CommandPalette() {
                           }}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-1 py-1 text-left"
                         >
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                              item.source === 'custom'
-                                ? 'bg-cyan-500/15 text-cyan-500'
-                                : 'bg-emerald-500/12 text-emerald-500'
-                            }`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </div>
+<Icon className="ml-1 h-[18px] w-[18px] shrink-0 text-ink-2" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                              <span className="truncate text-sm font-medium text-ink">
                                 {item.label}
                               </span>
-                              {item.source === 'custom' && (
-                                <span className="shrink-0 rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-500">
-                                  {tr(locale, '自定义', 'Custom')}
-                                </span>
-                              )}
-                              {item.customized && (
-                                <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
-                                  {tr(locale, '已改', 'Edited')}
-                                </span>
-                              )}
                               {item.tag && (
-                                <span className="hidden shrink-0 rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] sm:inline">
+                                <span className="hidden shrink-0 text-xs text-ink-3 sm:inline">
                                   {item.tag}
                                 </span>
                               )}
                             </div>
-                            <div className="truncate text-xs text-[var(--text-muted)]">
+                            <div className="truncate text-xs text-ink-3">
                               {item.hint}
                             </div>
                           </div>
                         </button>
 
                         {/* Row Edit / Delete / Reorder Actions */}
+                        {manageMode && (
                         <div className="flex shrink-0 items-center gap-1">
-                          {manageMode && item.source === 'custom' && (
+                          {item.source === 'custom' && (
                             <>
                               <button
                                 type="button"
@@ -769,7 +673,7 @@ export function CommandPalette() {
                                 onClick={() => moveCustomCommand(item.id, 'up')}
                                 aria-label={tr(locale, '上移指令', 'Move command up')}
                                 title={tr(locale, '上移', 'Move up')}
-                                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30"
+                                className="cursor-pointer rounded-lg p-1.5 text-ink-3 transition hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                               >
                                 <ArrowUp className="h-3.5 w-3.5" />
                               </button>
@@ -779,7 +683,7 @@ export function CommandPalette() {
                                 onClick={() => moveCustomCommand(item.id, 'down')}
                                 aria-label={tr(locale, '下移指令', 'Move command down')}
                                 title={tr(locale, '下移', 'Move down')}
-                                className="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-30"
+                                className="cursor-pointer rounded-lg p-1.5 text-ink-3 transition hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                               >
                                 <ArrowDown className="h-3.5 w-3.5" />
                               </button>
@@ -796,10 +700,10 @@ export function CommandPalette() {
                             }}
                             aria-label={tr(locale, `编辑 ${item.label}`, `Edit ${item.label}`)}
                             title={tr(locale, '编辑', 'Edit')}
-                            className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-emerald-500/15 hover:text-emerald-500 ${
+                            className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-yolk/18 hover:text-yolk-t ${
                               manageMode
-                                ? 'text-[var(--text-secondary)]'
-                                : 'text-[var(--text-muted)] opacity-75 group-hover:opacity-100'
+                                ? 'text-ink-2'
+                                : 'text-ink-3 opacity-75 group-hover:opacity-100'
                             }`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -809,15 +713,16 @@ export function CommandPalette() {
                             onClick={() => handleDeleteRow(item)}
                             aria-label={tr(locale, `删除 ${item.label}`, `Delete ${item.label}`)}
                             title={tr(locale, '删除', 'Delete')}
-                            className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-rose-500/15 hover:text-rose-500 ${
+                            className={`cursor-pointer rounded-lg p-1.5 transition hover:bg-chili/18 hover:text-chili-t ${
                               manageMode
-                                ? 'text-rose-400'
-                                : 'text-[var(--text-muted)] opacity-75 group-hover:opacity-100'
+                                ? 'text-chili-t'
+                                : 'text-ink-3 opacity-75 group-hover:opacity-100'
                             }`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
+                        )}
                       </div>
                     );
                   })}
@@ -825,76 +730,44 @@ export function CommandPalette() {
               )}
             </div>
 
-            {/* Footer Status & Restore Defaults */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/60 px-3.5 py-2 text-[11px] text-[var(--text-muted)]">
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline">
-                  {tr(locale, '↑↓ 选择 · Enter 执行 · 支持自定义增删改', '↑↓ Move · Enter Run · Full CRUD')}
-                </span>
-                <span className="sm:hidden">
-                  {tr(
-                    locale,
-                    `共 ${rows.length} 条（自定义 ${customCount} 条）`,
-                    `${rows.length} total (${customCount} custom)`,
-                  )}
-                </span>
+            {modifiedStats.totalAffected > 0 && manageMode && (
+              <div className="border-t border-line px-4 py-2.5">
+                <Button size="sm" variant="ghost" className="-ml-3.5" onClick={resetAllBuiltinCommands}>
+                  {tr(locale, `把改过的 ${modifiedStats.totalAffected} 条恢复原样`, `Restore ${modifiedStats.totalAffected} changed`)}
+                </Button>
               </div>
-              {modifiedStats.totalAffected > 0 ? (
-                <button
-                  type="button"
-                  onClick={resetAllBuiltinCommands}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 font-medium text-amber-500 transition hover:bg-amber-500/12"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>
-                    {tr(
-                      locale,
-                      `恢复默认指令 (${modifiedStats.totalAffected})`,
-                      `Restore Defaults (${modifiedStats.totalAffected})`,
-                    )}
-                  </span>
-                </button>
-              ) : (
-                <span className="hidden text-[10px] sm:inline">
-                  {tr(
-                    locale,
-                    `自定义 ${customCount} 条 · 随加密备份自动同步`,
-                    `${customCount} custom · Synced in backups`,
-                  )}
-                </span>
-              )}
-            </div>
+            )}
           </>
         ) : editor.type === 'edit-builtin' ? (
           /* Built-in Command Editor */
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditor({ type: 'none' })}
-                  className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)]"
+                  className="cursor-pointer rounded-lg p-1 text-ink-3 transition hover:bg-canvas hover:text-ink"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
-                <span className="text-sm font-semibold text-[var(--text-primary)]">
-                  {tr(locale, '编辑默认快捷指令', 'Edit Built-In Command')}
+                <span className="text-sm font-semibold text-ink">
+                  {tr(locale, '改这一条', 'Edit')}
                 </span>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)]">ESC</span>
+              
             </div>
 
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">
-              <div className="rounded-xl bg-[var(--bg-surface-2)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
-                {tr(locale, '原默认名称：', 'Original: ')}
-                <span className="font-medium text-[var(--text-secondary)]">
+              <div className="rounded-xl bg-canvas px-3 py-2 text-xs text-ink-3">
+                {tr(locale, '原来叫：', 'Original: ')}
+                <span className="font-medium text-ink-2">
                   {editor.builtin.defaultLabel}
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  {tr(locale, '显示名称', 'Display Title')}
+                <label className="text-xs font-medium text-ink-2">
+                  {tr(locale, '名字', 'Name')}
                 </label>
                 <input
                   autoFocus
@@ -903,25 +776,25 @@ export function CommandPalette() {
                     setBuiltinLabel(e.target.value);
                     setFormError('');
                   }}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-yolk outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  {tr(locale, '副标题说明', 'Description Hint')}
+                <label className="text-xs font-medium text-ink-2">
+                  {tr(locale, '说明', 'Note')}
                 </label>
                 <input
                   value={builtinHint}
                   onChange={(e) => setBuiltinHint(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-yolk outline-none"
                 />
               </div>
 
               {editor.builtin.supportsWaterMl && (
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-[var(--text-secondary)]">
-                    {tr(locale, '单次快速饮水量 (ml)', 'Water Amount per Click (ml)')}
+                  <label className="text-xs font-medium text-ink-2">
+                    {tr(locale, '每次记多少毫升', 'Amount per tap')}
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {WATER_PRESETS.map((ml) => (
@@ -932,14 +805,14 @@ export function CommandPalette() {
                           setBuiltinWaterMl(ml);
                           if (builtinLabel.includes('ml')) {
                             setBuiltinLabel(
-                              isEn ? `Quick Water +${ml} ml` : `快速饮水 +${ml} ml`,
+                              isEn ? `Water +${ml} ml` : `喝水 +${ml} ml`,
                             );
                           }
                         }}
                         className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                           builtinWaterMl === ml
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
-                            : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+                            ? 'border-yolk bg-yolk/18 text-yolk-t'
+                            : 'border-line text-ink-2 hover:bg-canvas'
                         }`}
                       >
                         +{ml} ml
@@ -952,16 +825,16 @@ export function CommandPalette() {
                       step={50}
                       value={builtinWaterMl}
                       onChange={(e) => setBuiltinWaterMl(Number(e.target.value) || 350)}
-                      className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-24 rounded-lg border border-line bg-canvas px-2.5 py-1 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                 </div>
               )}
 
-              {formError && <p className="text-xs text-rose-500">{formError}</p>}
+              {formError && <p className="text-xs text-chili-t">{formError}</p>}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
               <div>
                 {paletteConfig.builtinOverrides[editor.builtin.id] && (
                   <button
@@ -970,10 +843,10 @@ export function CommandPalette() {
                       resetBuiltinCommand(editor.builtin.id);
                       setEditor({ type: 'none' });
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-500 transition hover:bg-amber-500/12"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-brine-t transition hover:bg-brine/15"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    {tr(locale, '恢复此项默认', 'Reset Item')}
+                    {tr(locale, '恢复原样', 'Restore')}
                   </button>
                 )}
               </div>
@@ -981,16 +854,16 @@ export function CommandPalette() {
                 <button
                   type="button"
                   onClick={() => setEditor({ type: 'none' })}
-                  className="cursor-pointer rounded-xl border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-2)]"
+                  className="cursor-pointer rounded-xl border border-line px-3.5 py-1.5 text-xs font-medium text-ink-2 transition hover:bg-canvas"
                 >
                   {tr(locale, '取消', 'Cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveBuiltin}
-                  className="cursor-pointer rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600"
+                  className="cursor-pointer rounded-xl bg-yolk px-4 py-1.5 text-xs font-semibold text-on-yolk transition hover:brightness-105"
                 >
-                  {tr(locale, '保存修改', 'Save Changes')}
+                  {tr(locale, '保存', 'Save')}
                 </button>
               </div>
             </div>
@@ -998,39 +871,39 @@ export function CommandPalette() {
         ) : (
           /* Add / Edit Custom Command Form */
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditor({ type: 'none' })}
-                  className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)]"
+                  className="cursor-pointer rounded-lg p-1 text-ink-3 transition hover:bg-canvas hover:text-ink"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
-                <Sparkles className="h-4 w-4 text-emerald-500" />
-                <span className="text-sm font-semibold text-[var(--text-primary)]">
+                <Sparkles className="h-4 w-4 text-ink-3" />
+                <span className="text-sm font-semibold text-ink">
                   {editor.type === 'edit-custom'
-                    ? tr(locale, '编辑自定义快捷指令', 'Edit Custom Command')
-                    : tr(locale, '新增自定义快捷指令', 'New Custom Command')}
+                    ? tr(locale, '改这一条', 'Edit')
+                    : tr(locale, '加一条自己的', 'New shortcut')}
                 </span>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)]">ESC</span>
+              
             </div>
 
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">
               {/* Action Type Selector */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  {tr(locale, '指令动作类型', 'Action Type')}
+                <label className="text-xs font-medium text-ink-2">
+                  {tr(locale, '点了以后做什么', 'What it does')}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { kind: 'log-food', label: tr(locale, '快捷记饮食', 'Log Food'), icon: Utensils },
-                      { kind: 'add-water', label: tr(locale, '快捷补水', 'Add Water'), icon: Droplets },
-                      { kind: 'add-steps', label: tr(locale, '快捷加步数', 'Add Steps'), icon: Footprints },
-                      { kind: 'log-exercise', label: tr(locale, '快捷记运动', 'Log Exercise'), icon: Dumbbell },
-                      { kind: 'navigate', label: tr(locale, '页面/弹窗跳转', 'Navigate'), icon: Navigation },
+                      { kind: 'log-food', label: tr(locale, '记吃的', 'Log food'), icon: Utensils },
+                      { kind: 'add-water', label: tr(locale, '记喝水', 'Add water'), icon: Droplets },
+                      { kind: 'add-steps', label: tr(locale, '加步数', 'Add steps'), icon: Footprints },
+                      { kind: 'log-exercise', label: tr(locale, '记运动', 'Log exercise'), icon: Dumbbell },
+                      { kind: 'navigate', label: tr(locale, '打开页面', 'Open a page'), icon: Navigation },
                     ] as const
                   ).map((opt) => {
                     const OptIcon = opt.icon;
@@ -1042,8 +915,8 @@ export function CommandPalette() {
                         onClick={() => setDraft((prev) => ({ ...prev, kind: opt.kind }))}
                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
                           active
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
-                            : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-2)]'
+                            ? 'border-yolk bg-yolk/18 text-yolk-t'
+                            : 'border-line text-ink-2 hover:bg-canvas'
                         }`}
                       >
                         <OptIcon className="h-3.5 w-3.5" />
@@ -1057,8 +930,8 @@ export function CommandPalette() {
               {/* Title + Short Tag */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-medium text-[var(--text-secondary)]">
-                    {tr(locale, '快捷指令名称 *', 'Command Title *')}
+                  <label className="text-xs font-medium text-ink-2">
+                    {tr(locale, '名字', 'Name')}
                   </label>
                   <input
                     autoFocus
@@ -1070,52 +943,52 @@ export function CommandPalette() {
                     }}
                     placeholder={
                       draft.kind === 'log-food'
-                        ? tr(locale, '如：午餐 · 一袋无淀粉鸡胸肉丸', 'e.g., Lunch · Chicken Meatballs')
+                        ? tr(locale, '午饭那袋鸡胸肉丸', 'Usual lunch')
                         : draft.kind === 'add-water'
-                          ? tr(locale, '如：吨吨大水壶 +500ml', 'e.g., Big Bottle +500ml')
+                          ? tr(locale, '大水壶 +500ml', 'Big bottle +500ml')
                           : draft.kind === 'add-steps'
-                            ? tr(locale, '如：午休散步 +2000 步', 'e.g., Lunch Walk +2000 steps')
+                            ? tr(locale, '午休散步 2000 步', 'Lunch walk')
                             : draft.kind === 'log-exercise'
-                              ? tr(locale, '如：晚间慢跑 30 分钟', 'e.g., Evening Run 30 min')
-                              : tr(locale, '如：直达 AI 识图助手', 'e.g., Jump to AI Coach')
+                              ? tr(locale, '晚上慢跑 30 分钟', 'Evening run')
+                              : tr(locale, '去 AI 助手', 'AI helper')
                     }
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-[var(--text-secondary)]">
-                    {tr(locale, '搜索别名/标签', 'Search Tag')}
+                  <label className="text-xs font-medium text-ink-2">
+                    {tr(locale, '别名，好搜', 'Search word')}
                   </label>
                   <input
                     value={draft.tag ?? ''}
                     onChange={(e) => setDraft((prev) => ({ ...prev, tag: e.target.value }))}
-                    placeholder={tr(locale, '如：鸡丸 / 咖啡', 'e.g., coffee')}
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none"
+                    placeholder={tr(locale, '鸡丸', 'coffee')}
+                    className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
                   />
                 </div>
               </div>
 
               {/* Kind-specific payloads */}
               {draft.kind === 'log-food' && (
-                <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/50 p-3">
+                <div className="space-y-3 rounded-xl border border-line bg-canvas/50 p-3">
                   {customFoods.length > 0 && (
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
-                        {tr(locale, '从个人自定义食物库快速带入（可选）', 'Auto-fill from Custom Food Library (optional)')}
+                      <label className="text-xs font-medium text-ink-3">
+                        {tr(locale, '从我加的食物里选', 'Pick from my foods')}
                       </label>
                       <select
                         defaultValue=""
                         onChange={(e) => {
                           if (e.target.value) handlePickCustomFood(e.target.value);
                         }}
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       >
                         <option value="">
-                          {tr(locale, '— 选择已有食物一键填入热量与营养 —', '— Pick a saved custom food —')}
+                          {tr(locale, '不选', 'None')}
                         </option>
                         {customFoods.map((f) => (
                           <option key={f.id} value={f.id}>
-                            {f.name} ({f.defaultServingGrams}g ·{' '}
+                            {f.name} ({f.defaultServingGrams}g,{' '}
                             {Math.round((f.caloriesPer100g * f.defaultServingGrams) / 100)} kcal)
                           </option>
                         ))}
@@ -1125,7 +998,7 @@ export function CommandPalette() {
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '餐次', 'Meal')}
                       </label>
                       <select
@@ -1133,7 +1006,7 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, mealType: e.target.value as MealType }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       >
                         <option value="breakfast">{tr(locale, '早餐', 'Breakfast')}</option>
                         <option value="lunch">{tr(locale, '午餐', 'Lunch')}</option>
@@ -1142,18 +1015,18 @@ export function CommandPalette() {
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
-                        {tr(locale, '入账食物名', 'Food Name')}
+                      <label className="text-xs font-medium text-ink-3">
+                        {tr(locale, '食物名', 'Food name')}
                       </label>
                       <input
                         value={draft.foodName ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, foodName: e.target.value }))}
-                        placeholder={tr(locale, '留空默认用指令名', 'Defaults to title')}
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        placeholder={tr(locale, '不填就用上面的名字', 'Same as name')}
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '重量 (g)', 'Weight (g)')}
                       </label>
                       <input
@@ -1164,14 +1037,14 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, grams: Number(e.target.value) || 0 }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '热量 (kcal)', 'Calories')}
                       </label>
                       <input
@@ -1182,11 +1055,11 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, calories: Number(e.target.value) || 0 }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '蛋白质 (g)', 'Protein (g)')}
                       </label>
                       <input
@@ -1198,11 +1071,11 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, protein: Number(e.target.value) || 0 }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '碳水 (g)', 'Carbs (g)')}
                       </label>
                       <input
@@ -1214,11 +1087,11 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, carbs: Number(e.target.value) || 0 }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                      <label className="text-xs font-medium text-ink-3">
                         {tr(locale, '脂肪 (g)', 'Fat (g)')}
                       </label>
                       <input
@@ -1230,7 +1103,7 @@ export function CommandPalette() {
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, fat: Number(e.target.value) || 0 }))
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                       />
                     </div>
                   </div>
@@ -1238,8 +1111,8 @@ export function CommandPalette() {
               )}
 
               {draft.kind === 'add-water' && (
-                <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/50 p-3">
-                  <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+                  <label className="text-xs font-medium text-ink-3">
                     {tr(locale, '单次补水量 (ml)', 'Water Volume (ml)')}
                   </label>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1250,8 +1123,8 @@ export function CommandPalette() {
                         onClick={() => setDraft((prev) => ({ ...prev, waterMl: ml }))}
                         className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                           draft.waterMl === ml
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
-                            : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+                            ? 'border-yolk bg-yolk/18 text-yolk-t'
+                            : 'border-line text-ink-2 hover:bg-panel'
                         }`}
                       >
                         +{ml} ml
@@ -1266,15 +1139,15 @@ export function CommandPalette() {
                       onChange={(e) =>
                         setDraft((prev) => ({ ...prev, waterMl: Number(e.target.value) || 500 }))
                       }
-                      className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-24 rounded-lg border border-line bg-panel px-2.5 py-1 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                 </div>
               )}
 
               {draft.kind === 'add-steps' && (
-                <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/50 p-3">
-                  <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+                  <label className="text-xs font-medium text-ink-3">
                     {tr(locale, '单次叠加步数', 'Steps to Add')}
                   </label>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1285,8 +1158,8 @@ export function CommandPalette() {
                         onClick={() => setDraft((prev) => ({ ...prev, deltaSteps: steps }))}
                         className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                           draft.deltaSteps === steps
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
-                            : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+                            ? 'border-yolk bg-yolk/18 text-yolk-t'
+                            : 'border-line text-ink-2 hover:bg-panel'
                         }`}
                       >
                         +{steps}
@@ -1304,16 +1177,16 @@ export function CommandPalette() {
                           deltaSteps: Number(e.target.value) || 2000,
                         }))
                       }
-                      className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-24 rounded-lg border border-line bg-panel px-2.5 py-1 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                 </div>
               )}
 
               {draft.kind === 'log-exercise' && (
-                <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/50 p-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-canvas/50 p-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <label className="text-xs font-medium text-ink-3">
                       {tr(locale, '运动名称', 'Activity Name')}
                     </label>
                     <input
@@ -1322,11 +1195,11 @@ export function CommandPalette() {
                         setDraft((prev) => ({ ...prev, exerciseName: e.target.value }))
                       }
                       placeholder={tr(locale, '留空默认用指令名', 'Defaults to title')}
-                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <label className="text-xs font-medium text-ink-3">
                       {tr(locale, '类型', 'Category')}
                     </label>
                     <select
@@ -1337,7 +1210,7 @@ export function CommandPalette() {
                           exerciseCategory: e.target.value as ExerciseCategory,
                         }))
                       }
-                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                     >
                       <option value="cardio">{tr(locale, '有氧训练', 'Cardio')}</option>
                       <option value="strength">{tr(locale, '力量抗阻', 'Strength')}</option>
@@ -1347,7 +1220,7 @@ export function CommandPalette() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <label className="text-xs font-medium text-ink-3">
                       {tr(locale, '时长 (分钟)', 'Duration (min)')}
                     </label>
                     <input
@@ -1361,11 +1234,11 @@ export function CommandPalette() {
                           durationMin: Number(e.target.value) || 30,
                         }))
                       }
-                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <label className="text-xs font-medium text-ink-3">
                       {tr(locale, '消耗热量 (kcal)', 'Calories Burned')}
                     </label>
                     <input
@@ -1379,15 +1252,15 @@ export function CommandPalette() {
                           caloriesBurned: Number(e.target.value) || 200,
                         }))
                       }
-                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink focus:border-yolk outline-none"
                     />
                   </div>
                 </div>
               )}
 
               {draft.kind === 'navigate' && (
-                <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/50 p-3">
-                  <label className="text-[11px] font-medium text-[var(--text-muted)]">
+                <div className="space-y-1.5 rounded-xl border border-line bg-canvas/50 p-3">
+                  <label className="text-xs font-medium text-ink-3">
                     {tr(locale, '跳转目标页面或功能弹窗', 'Destination Tab or Modal')}
                   </label>
                   <select
@@ -1398,7 +1271,7 @@ export function CommandPalette() {
                         target: e.target.value as CustomCommandTarget,
                       }))
                     }
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-panel px-2.5 py-2 text-xs text-ink focus:border-yolk outline-none"
                   >
                     {NAV_TARGETS.map((t) => (
                       <option key={t} value={t}>
@@ -1411,33 +1284,33 @@ export function CommandPalette() {
 
               {/* Optional Hint */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                <label className="text-xs font-medium text-ink-2">
                   {tr(locale, '副标题说明（留空自动生成）', 'Description (auto-generated if blank)')}
                 </label>
                 <input
                   value={draft.hint}
                   onChange={(e) => setDraft((prev) => ({ ...prev, hint: e.target.value }))}
                   placeholder={buildAutoHintForCustomCommand(draft, isEn)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
                 />
               </div>
 
-              {formError && <p className="text-xs text-rose-500">{formError}</p>}
+              {formError && <p className="text-xs text-chili-t">{formError}</p>}
             </div>
 
             {/* Form Footer */}
-            <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
               <button
                 type="button"
                 onClick={() => setEditor({ type: 'none' })}
-                className="cursor-pointer rounded-xl border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-2)]"
+                className="cursor-pointer rounded-xl border border-line px-3.5 py-1.5 text-xs font-medium text-ink-2 transition hover:bg-canvas"
               >
                 {tr(locale, '返回列表', 'Back')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveCustom}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-yolk px-4 py-1.5 text-xs font-semibold text-on-yolk transition hover:brightness-105"
               >
                 <Check className="h-3.5 w-3.5" />
                 {editor.type === 'edit-custom'

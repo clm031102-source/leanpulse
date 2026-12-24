@@ -66,6 +66,6 @@ describe('simulateWhatIfTrajectory', () => {
       dailyCalorieShift: -250,
       refeedDaysPerMonth: 0,
     });
-    expect(sim.safetyNoteZh).toContain('偏激进');
+    expect(sim.safetyNoteZh).toContain('太急了');
   });
 });

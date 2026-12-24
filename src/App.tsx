@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { AppShell } from '@/components/shell/AppShell';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
 import { UndoToast } from '@/components/shell/UndoToast';
 import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
-import { DashboardView } from '@/components/dashboard/DashboardView';
+import { TodayView } from '@/components/today/TodayView';
 
 // Lazy-loaded route views
 const DiaryView = lazy(() =>
@@ -28,14 +27,14 @@ const PlanView = lazy(() =>
 const QuickWeighModal = lazy(() =>
   import('@/components/modals/QuickWeighModal').then((m) => ({ default: m.QuickWeighModal })),
 );
+const QuickLogSheet = lazy(() =>
+  import('@/components/modals/QuickLogSheet').then((m) => ({ default: m.QuickLogSheet })),
+);
 const QuickFoodModal = lazy(() =>
   import('@/components/modals/QuickFoodModal').then((m) => ({ default: m.QuickFoodModal })),
 );
 const OnboardingModal = lazy(() =>
   import('@/components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
-);
-const AiScreenshotModal = lazy(() =>
-  import('@/components/modals/AiScreenshotModal').then((m) => ({ default: m.AiScreenshotModal })),
 );
 const IphoneAppGuideModal = lazy(() =>
   import('@/components/modals/IphoneAppGuideModal').then((m) => ({
@@ -47,13 +46,7 @@ const CommandPalette = lazy(() =>
 );
 
 function ViewFallback() {
-  return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <div className="lp-card h-52 animate-pulse rounded-2xl lg:col-span-8" />
-      <div className="lp-card h-52 animate-pulse rounded-2xl lg:col-span-4" />
-      <div className="lp-card h-64 animate-pulse rounded-2xl lg:col-span-12" />
-    </div>
-  );
+  return <div className="h-64" aria-busy="true" />;
 }
 
 export function App() {
@@ -61,55 +54,40 @@ export function App() {
   const theme = useHealthStore((s) => s.preferences.theme);
   const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
   const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
+  const quickLogOpen = useHealthStore((s) => s.quickLog.open);
   const onboardingOpen = useHealthStore((s) => s.onboardingOpen);
   const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
-  const aiScreenshotOpen = useHealthStore((s) => s.aiScreenshotOpen);
-  const setAiScreenshotOpen = useHealthStore((s) => s.setAiScreenshotOpen);
   const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', theme === 'dark');
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#1f1120' : '#eff3e6');
   }, [theme]);
 
   return (
     <>
       <AppShell>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-          >
-            <Suspense fallback={<ViewFallback />}>
-              {activeTab === 'dashboard' && <DashboardView />}
-              {activeTab === 'diary' && <DiaryView />}
-              {activeTab === 'ai' && <AiAssistantView />}
-              {activeTab === 'trends' && <TrendsView />}
-              {activeTab === 'habits' && <HabitsView />}
-              {activeTab === 'plan' && <PlanView />}
-            </Suspense>
-          </motion.div>
-        </AnimatePresence>
+        <Suspense fallback={<ViewFallback />}>
+          <div key={activeTab} className="fade-in">
+            {activeTab === 'dashboard' && <TodayView />}
+            {activeTab === 'diary' && <DiaryView />}
+            {activeTab === 'ai' && <AiAssistantView />}
+            {activeTab === 'trends' && <TrendsView />}
+            {activeTab === 'habits' && <HabitsView />}
+            {activeTab === 'plan' && <PlanView />}
+          </div>
+        </Suspense>
       </AppShell>
 
       <Suspense fallback={null}>
         {quickWeighOpen && <QuickWeighModal />}
+        {quickLogOpen && <QuickLogSheet />}
         {quickFoodMeal !== null && <QuickFoodModal />}
         {onboardingOpen && <OnboardingModal />}
-        {aiScreenshotOpen && (
-          <AiScreenshotModal
-            open={aiScreenshotOpen}
-            onClose={() => setAiScreenshotOpen(false)}
-          />
-        )}
         {iphoneGuideOpen && (
           <IphoneAppGuideModal
             open={iphoneGuideOpen}

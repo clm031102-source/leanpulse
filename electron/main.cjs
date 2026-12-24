@@ -114,7 +114,7 @@ async function createMainWindow() {
     minWidth: 920,
     minHeight: 620,
     title: `LeanPulse 轻律 v${pkgVersion} — 科学减脂与健康管理`,
-    backgroundColor: '#080c12',
+    backgroundColor: '#1f1120',
     autoHideMenuBar: true,
     icon: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
     webPreferences: {

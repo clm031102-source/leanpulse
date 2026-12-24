@@ -124,17 +124,17 @@ export function analyzeBodyCompositionAndDeficit(params: {
         )
       : 0;
 
-  let alignmentNoteZh = '记录 3 天以上饮食与体重后，即可比对理论热缺口燃脂与实际体重趋势。';
+  let alignmentNoteZh = '饮食和体重都记满 3 天，这里会对比“算出来该瘦多少”和“实际瘦了多少”。';
   if (loggedFoodDays >= 3 && recentWeights.length >= 2) {
     const gap = Number((actualTrendLossKg - theoreticalFatLossKg).toFixed(2));
     const theoTxt = formatWeight(theoreticalFatLossKg, weightUnit, 2);
     const actualTxt = formatWeight(actualTrendLossKg, weightUnit, 2);
     if (Math.abs(gap) <= 0.45) {
-      alignmentNoteZh = `理论热缺口燃脂 ${theoTxt} 与实测趋势减重 ${actualTxt} 高度吻合，热量记录非常精准！`;
+      alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，体重趋势显示瘦了 ${actualTxt}，两边对得上，说明你记得很准。`;
     } else if (gap > 0.45) {
-      alignmentNoteZh = `实测减重（${actualTxt}）快于理论缺口（${theoTxt}），说明你的日常 NEAT 活动消耗高于公式估算或伴随消水肿。`;
+      alignmentNoteZh = `实际瘦了 ${actualTxt}，比算出来的 ${theoTxt} 多。你平时的消耗可能比估算高，也可能有一部分是水分。`;
     } else {
-      alignmentNoteZh = `理论缺口已累积 ${theoTxt} 燃脂能量，但秤面仅降 ${actualTxt}，常因隐性酱料/饮品漏记或肌肉充水掩盖，建议核对自适应 TDEE。`;
+      alignmentNoteZh = `按饮食算该瘦 ${theoTxt}，实际只瘦了 ${actualTxt}。常见原因是酱料、饮料漏记，或者每天的消耗估高了。`;
     }
   }
 
@@ -202,9 +202,9 @@ export function analyzeBodyCompositionAndDeficit(params: {
   }
 
   let qualityTone: 'emerald' | 'cyan' | 'amber' = 'cyan';
-  let qualityBadgeZh = '体成分数据积累中';
+  let qualityBadgeZh = '还没有体脂数据';
   let coachingInsightZh =
-    '称重时顺手填入体脂率（或上传体脂秤截图给 AI 助手），即可追踪减脂期「纯脂减少」与「瘦体重保肌」曲线。';
+    '称重时顺手填体脂率，就能看出掉的是脂肪还是肌肉。';
 
   if (leanDeltaKg !== null && fatDeltaKg !== null) {
     const fatDeltaTxt = formatWeightDelta(fatDeltaKg, weightUnit, 2);
@@ -213,17 +213,17 @@ export function analyzeBodyCompositionAndDeficit(params: {
       qualityTone = 'emerald';
       qualityBadgeZh =
         fatLossPurityPct !== null
-          ? `高质量保肌减脂 · 纯脂占比 ${fatLossPurityPct}%`
-          : '高质量保肌减脂';
-      coachingInsightZh = `近 ${windowDays} 天脂肪净变 ${fatDeltaTxt}，而瘦体重变化仅 ${leanDeltaTxt}，几乎全部减在纯脂肪上！继续保持每公斤体重 ${profile.proteinPerKg.toFixed(1)}g 蛋白与规律抗阻。`;
+          ? `掉的 ${fatLossPurityPct}% 是脂肪`
+          : '掉的主要是脂肪';
+      coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。蛋白质和力量训练保持住就行。`;
     } else if (leanDeltaKg < -0.5) {
       qualityTone = 'amber';
-      qualityBadgeZh = '瘦体重微降 · 建议拉高蛋白';
-      coachingInsightZh = `近 ${windowDays} 天瘦体重估算下降 ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)}，建议确保每日蛋白质达标并加入每周 2~3 次力量训练，防止基础代谢下滑。`;
+      qualityBadgeZh = '瘦体重也掉了一些';
+      coachingInsightZh = `近 ${windowDays} 天瘦体重估计少了 ${formatWeight(Math.abs(leanDeltaKg), weightUnit, 2)}。蛋白质先吃够，每周加 2 到 3 次力量训练。家用体脂秤误差不小，看一个月以上的变化更可靠。`;
     } else {
       qualityTone = 'cyan';
-      qualityBadgeZh = '体成分平稳塑形中';
-      coachingInsightZh = `近 ${windowDays} 天脂肪变化 ${fatDeltaTxt}、瘦体重变化 ${leanDeltaTxt}，可结合腰围与蛋白脉冲持续跟踪。`;
+      qualityBadgeZh = '变化不大';
+      coachingInsightZh = `近 ${windowDays} 天脂肪 ${fatDeltaTxt}，瘦体重 ${leanDeltaTxt}。可以和腰围一起看。`;
     }
   }
 

@@ -32,6 +32,7 @@ describe('quick log sentence parser', () => {
 
   it('keeps water apart from boiled eggs, fruit and dumplings', () => {
     expect(parse('喝水500').map((i) => i.kind === 'water' && i.ml)).toEqual([500]);
+    expect(parse('刚才喝了500水').map((i) => i.kind === 'water' && i.ml)).toEqual([500]);
     expect(parse('喝了两杯水').map((i) => i.kind === 'water' && i.ml)).toEqual([500]);
     expect(foods(parse('2个水煮蛋'))).toEqual(['boiled-egg:110']);
     expect(foods(parse('水饺10个'))).toEqual(['pork-dumplings:200']);

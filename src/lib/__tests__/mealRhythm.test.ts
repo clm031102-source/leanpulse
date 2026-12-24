@@ -57,6 +57,6 @@ describe('analyzeMealRhythm', () => {
     const res = analyzeMealRhythm(logs, '2026-12-02', 14);
     expect(res.lateLoadPct).toBeGreaterThan(52);
     expect(res.verdictTone).toBe('amber');
-    expect(res.verdictTitle).toContain('晚间热量偏重');
+    expect(res.verdictTitle).toContain('晚上吃得偏多');
   });
 });

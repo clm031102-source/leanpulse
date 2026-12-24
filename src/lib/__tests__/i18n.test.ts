@@ -23,7 +23,7 @@ describe('i18n bilingual ZH/EN utilities', () => {
     expect(tr('en', '今日总览', 'Dashboard')).toBe('Dashboard');
 
     const enToday = formatDisplayDateLocalized('2026-12-02', '2026-12-02', 'en');
-    expect(enToday).toContain('Today · Dec 2');
+    expect(enToday).toContain('Today Dec 2');
     const zhToday = formatDisplayDateLocalized('2026-12-02', '2026-12-02', 'zh');
     expect(zhToday).toContain('今天');
   });
