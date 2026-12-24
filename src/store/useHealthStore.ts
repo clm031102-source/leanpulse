@@ -83,6 +83,7 @@ interface HealthStore extends HealthDataState {
   quickFoodMeal: MealType | null;
   onboardingOpen: boolean;
   iphoneGuideOpen: boolean;
+  newsOpen: boolean;
   /** Universal log sheet; `minutes` pre-fills the time when opened from the dial */
   demoNoticeHidden: boolean;
   quickLog: { open: boolean; mealType?: MealType; minutes?: number; text?: string };
@@ -116,6 +117,7 @@ interface HealthStore extends HealthDataState {
   setQuickFoodMeal: (meal: MealType | null) => void;
   setOnboardingOpen: (open: boolean) => void;
   setIphoneGuideOpen: (open: boolean) => void;
+  setNewsOpen: (open: boolean) => void;
   openQuickLog: (preset?: { mealType?: MealType; minutes?: number; text?: string }) => void;
   closeQuickLog: () => void;
   askAi: (text: string) => void;
@@ -340,6 +342,7 @@ export const useHealthStore = create<HealthStore>()(
       quickFoodMeal: null,
       onboardingOpen: false,
       iphoneGuideOpen: false,
+      newsOpen: false,
       demoNoticeHidden: false,
       quickLog: { open: false },
       aiDraft: null,
@@ -392,6 +395,7 @@ export const useHealthStore = create<HealthStore>()(
       setQuickFoodMeal: (quickFoodMeal) => set({ quickFoodMeal }),
       setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
+      setNewsOpen: (newsOpen) => set({ newsOpen }),
       openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
       closeQuickLog: () => set({ quickLog: { open: false } }),
       askAi: (text) => set({ aiDraft: text, activeTab: 'ai', quickLog: { open: false } }),

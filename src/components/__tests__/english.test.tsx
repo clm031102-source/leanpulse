@@ -84,6 +84,7 @@ describe('the whole app in English', () => {
     ['the weigh-in', () => store().setQuickWeighOpen(true)],
     ['the first-run setup', () => store().setOnboardingOpen(true)],
     ['the phone guide', () => store().setIphoneGuideOpen(true)],
+    ['what is new', () => store().setNewsOpen(true)],
     ['the command list', () => store().setCommandPaletteOpen(true)],
     ['the food editor', () => store().setEditing({ kind: 'food', id: store().foodLogs.at(-1)!.id })],
     ['the workout editor', () => store().setEditing({ kind: 'exercise', id: store().exerciseLogs.at(-1)!.id })],

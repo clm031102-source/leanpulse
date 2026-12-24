@@ -47,6 +47,9 @@ const IphoneAppGuideModal = lazy(() =>
     default: m.IphoneAppGuideModal,
   })),
 );
+const WhatsNewModal = lazy(() =>
+  import('@/components/modals/WhatsNewModal').then((m) => ({ default: m.WhatsNewModal })),
+);
 const CommandPalette = lazy(() =>
   import('@/components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette })),
 );
@@ -70,6 +73,7 @@ export function App() {
   const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
   const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
+  const newsOpen = useHealthStore((s) => s.newsOpen);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -111,6 +115,7 @@ export function App() {
             onClose={() => setIphoneGuideOpen(false)}
           />
         )}
+        {newsOpen && <WhatsNewModal />}
         {commandPaletteOpen && <CommandPalette />}
       </Suspense>
 

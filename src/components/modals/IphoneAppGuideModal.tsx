@@ -28,6 +28,7 @@ export function IphoneAppGuideModal({
 }) {
   const locale = useLocale();
   const showToast = useHealthStore((s) => s.showToast);
+  const setNewsOpen = useHealthStore((s) => s.setNewsOpen);
   const platform = detectRuntimePlatform();
 
   const [checking, setChecking] = useState(false);
@@ -202,7 +203,10 @@ export function IphoneAppGuideModal({
             <Button size="sm" variant="ghost" onClick={() => openExternalLink(updateInfo.releaseUrl)}>{tr(locale, '看改了什么', 'What changed')}</Button>
           </span>
         ) : (
-          <Button size="sm" variant="ghost" className="-mr-3.5" disabled={checking} onClick={() => void runUpdateCheck(false)}>{tr(locale, '再查一次', 'Check again')}</Button>
+          <span className="-mr-3.5 flex gap-1">
+            <Button size="sm" variant="ghost" onClick={() => { onClose(); setNewsOpen(true); }}>{tr(locale, '有什么新的', 'What is new')}</Button>
+            <Button size="sm" variant="ghost" disabled={checking} onClick={() => void runUpdateCheck(false)}>{tr(locale, '再查一次', 'Check again')}</Button>
+          </span>
         )}
       </div>
     </Modal>

@@ -23,6 +23,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
 import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { computeHabitStreakStats } from '@/lib/nutrition';
+import { WhatsNewNotice } from '@/components/shell/WhatsNew';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 import { useSaveFile } from '@/lib/useSaveFile';
@@ -128,6 +129,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
   const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
+  const setNewsOpen = useHealthStore((s) => s.setNewsOpen);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const profileName = useHealthStore((s) => s.profile.name);
   const habits = useHealthStore((s) => s.habits);
@@ -245,7 +247,14 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
             >
               {isEn ? '中文' : 'English'}
             </button>
-            <span className="px-2 text-xs tabular-nums text-ink-3">{APP_VERSION}</span>
+            <button
+              type="button"
+              onClick={() => setNewsOpen(true)}
+              title={tr(locale, '有什么新的', 'What is new')}
+              className="cursor-pointer rounded-full px-2 py-1.5 text-xs tabular-nums text-ink-3 hover:bg-ink/8 hover:text-ink"
+            >
+              {APP_VERSION}
+            </button>
           </div>
         </div>
       </aside>
@@ -315,6 +324,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
             </div>
           </div>
         )}
+
+        <WhatsNewNotice />
 
         {isDemo && !noticeHidden && (
           <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
