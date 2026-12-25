@@ -9,7 +9,7 @@ const squat = (date: string, kg: number, reps = 5): ExerciseLogEntry => ({
   lifts: [{ id: 'squat', sets: [{ kg, reps }] }],
 });
 const show = (exerciseLogs: ExerciseLogEntry[]) => {
-  useHealthStore.setState({ exerciseLogs, weightLogs: [] });
+  act(() => useHealthStore.setState({ exerciseLogs, weightLogs: [] }));
   return render(<StrengthCard date="2026-12-24" unit="kg" />);
 };
 
