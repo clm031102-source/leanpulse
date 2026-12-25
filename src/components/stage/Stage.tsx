@@ -42,6 +42,8 @@ export interface StageHandle {
 /** One replay when the app is opened, and again after it has been away for a while */
 let lastSeen = 0;
 const AWAY_MS = 30 * 60_000;
+/** How often a new canvas is tried before the plain picture stays */
+const NEW_CANVASES = 4;
 
 export function Stage({
   ref, data, making = null, suggestion, ghost, activeKey, onActive, onPick, onAddAt, onMoveMeal, children, className,
@@ -70,6 +72,7 @@ export function Stage({
   const engine = useRef<StageEngine | null>(null);
   const made = useRef(false);
   const [living, setLiving] = useState(() => typeof WebGL2RenderingContext !== 'undefined');
+  const [attempt, setAttempt] = useState(0);
   const [turned, setTurned] = useState(false);
   const { dial, macros, plan, when, nowMinutes, date } = data;
   const end = when === 'today' ? nowMinutes : 1440;
@@ -92,6 +95,38 @@ export function Stage({
       engine.current = null;
     };
   }, []);
+
+  // Phones take the picture card away from pages in the background. The egg is a plain picture until it
+  // is given back, and if it is not, a new canvas asks for another one
+  useLayoutEffect(() => {
+    const el = canvas.current;
+    const e = engine.current;
+    if (!el || !e) return;
+    if (attempt > 0) setLiving(e.use(el));
+    let wait = 0;
+    const again = () => {
+      if (document.hidden) document.addEventListener('visibilitychange', again, { once: true });
+      else setAttempt(attempt + 1);
+    };
+    const lost = (ev: Event) => {
+      ev.preventDefault();
+      e.use(null);
+      setLiving(false);
+      if (attempt < NEW_CANVASES) wait = window.setTimeout(again, 1500 * 2 ** attempt);
+    };
+    const back = () => {
+      window.clearTimeout(wait);
+      setLiving(e.use(el));
+    };
+    el.addEventListener('webglcontextlost', lost);
+    el.addEventListener('webglcontextrestored', back);
+    return () => {
+      window.clearTimeout(wait);
+      document.removeEventListener('visibilitychange', again);
+      el.removeEventListener('webglcontextlost', lost);
+      el.removeEventListener('webglcontextrestored', back);
+    };
+  }, [attempt]);
 
   useLayoutEffect(() => {
     const intro = Date.now() - lastSeen > AWAY_MS;
@@ -176,7 +211,7 @@ export function Stage({
     <div ref={box} className={cn('stage', making && 'is-making', className)}>
       <div className={cn('stage-card', turned && 'is-turned')}>
         <div className="stage-face" inert={turned}>
-          <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+          <canvas key={attempt} ref={canvas} className="absolute inset-0 h-full w-full" style={{ visibility: living ? undefined : 'hidden' }} aria-hidden="true" />
           <Ring
             engine={engine} svgRef={svg} living={living} model={dial} when={when} nowMinutes={when === 'today' ? nowMinutes : null} end={end}
             center={center} suggestion={suggestion} locale={locale} activeKey={activeKey} onActive={onActive} onPick={onPick}

@@ -78,13 +78,21 @@ export class StageEngine {
   private readonly still = calm();
 
   constructor(private readonly parts: StageParts) {
-    if (parts.canvas && typeof WebGL2RenderingContext !== 'undefined') {
+    this.use(parts.canvas);
+  }
+
+  /** The canvas to draw the egg on, or none, which leaves it to the plain picture. Says whether it can be used */
+  use(canvas: HTMLCanvasElement | null): boolean {
+    this.parts.canvas = canvas;
+    this.painter = null;
+    if (canvas && typeof WebGL2RenderingContext !== 'undefined') {
       try {
-        this.painter = new EggPainter(parts.canvas);
+        this.painter = new EggPainter(canvas);
       } catch {
-        this.painter = null;
+        // This one cannot, the picture will do
       }
     }
+    return this.living;
   }
 
   get living(): boolean {
