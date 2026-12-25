@@ -30,7 +30,7 @@ function MacroLine({ data, ghost, onClick }: { data: DayData; ghost: { protein: 
     { zh: '脂肪', en: 'Fat', has: macros.fat, goal: plan.fatG, soon: 0, color: 'var(--fat)' },
   ];
   return (
-    <button type="button" onClick={onClick} className="macros press" aria-label={tr(locale, '看成分表', 'Show nutrition facts')}>
+    <button type="button" onClick={onClick} className="macros press">
       {rows.map((r) => (
         <span key={r.zh} className="min-w-0">
           <span className="flex items-baseline justify-between gap-1 text-xs">
@@ -43,6 +43,7 @@ function MacroLine({ data, ghost, onClick }: { data: DayData; ghost: { protein: 
           </span>
         </span>
       ))}
+      <span className="sr-only">{tr(locale, '看成分表', 'Show nutrition facts')}</span>
     </button>
   );
 }
