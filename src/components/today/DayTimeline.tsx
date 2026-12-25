@@ -1,6 +1,6 @@
 import { exerciseLabel } from '@/lib/labels';
 import { useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ChevronDown, Trash2 } from 'lucide-react';
 import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { toHhMm } from '@/lib/clock';
 import { addDaysIso } from '@/lib/date';
@@ -94,13 +94,11 @@ export function DayTimeline({
   data,
   activeKey,
   onActive,
-  onIdeas,
   saveTemplates = false,
 }: {
   data: DayData;
   activeKey: string | null;
   onActive: (key: string | null) => void;
-  onIdeas?: (m: MealType) => void;
   /** Offer to keep a meal as a reusable set */
   saveTemplates?: boolean;
 }) {
@@ -113,6 +111,7 @@ export function DayTimeline({
   const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const { dial } = data;
+  const [tools, setTools] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const out: Row[] = dial.meals.map((m) => ({ kind: 'meal', at: m.minutes, key: m.key }));
@@ -179,9 +178,14 @@ export function DayTimeline({
               <div className={cn('min-w-0 pl-1', last ? 'pb-1' : 'pb-5')}>
                 {meal && (
                   <>
-                    <div className="flex items-baseline justify-between gap-3 px-2">
-                      <span className="text-[15px] font-semibold text-ink">
+                    <button
+                      type="button" aria-expanded={saveTemplates ? tools === meal.key : undefined} disabled={!saveTemplates}
+                      onClick={() => setTools((k) => (k === meal.key ? null : meal.key))}
+                      className="press flex w-full items-baseline justify-between gap-3 rounded-lg px-2 text-left enabled:cursor-pointer enabled:hover:bg-ink/6"
+                    >
+                      <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-ink">
                         {tr(locale, MEAL_LABEL[meal.mealType].zh, MEAL_LABEL[meal.mealType].en)}
+                        {saveTemplates && <ChevronDown className={cn('h-3.5 w-3.5 text-ink-3 transition-transform', tools === meal.key && 'rotate-180')} />}
                       </span>
                       <span className="shrink-0 text-sm tabular-nums text-ink">
                         <strong className="font-semibold">{Math.round(meal.calories)}</strong>{' '}
@@ -189,14 +193,14 @@ export function DayTimeline({
                           {tr(locale, `千卡，蛋白质 ${Math.round(meal.protein)} 克`, `kcal, ${Math.round(meal.protein)} g protein`)}
                         </span>
                       </span>
-                    </div>
+                    </button>
                     <ul className="mt-0.5">
                       {meal.items.map((item) => (
                         <FoodRow key={item.id} item={item} />
                       ))}
                     </ul>
-                    {saveTemplates && (
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-ink-3">
+                    {saveTemplates && tools === meal.key && (
+                      <div className="row-in mt-1 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-ink-3">
                         <span>
                           {tr(
                             locale,
@@ -245,11 +249,6 @@ export function DayTimeline({
                     {yesterday.has(row.mealType) && (
                       <Button size="sm" variant="ghost" onClick={() => copyMeal(data.date, row.mealType)}>
                         {data.isToday ? tr(locale, '和昨天一样', 'Same as yesterday') : tr(locale, '和前一天一样', 'Same as the day before')}
-                      </Button>
-                    )}
-                    {data.isToday && onIdeas && (
-                      <Button size="sm" variant="ghost" onClick={() => onIdeas(row.mealType)}>
-                        {tr(locale, '配一顿', 'Suggest one')}
                       </Button>
                     )}
                   </div>

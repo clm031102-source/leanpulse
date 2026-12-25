@@ -98,6 +98,27 @@ function DayHeading({ today }: { today: string }) {
   );
 }
 
+/** The name of a page that is not about one day. If a day other than today is picked, it says so */
+function PageHeading({ tab, today }: { tab: AppTab; today: string }) {
+  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+  const selected = useHealthStore((s) => s.selectedDate);
+  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
+  const other = tab !== 'plan' && selected !== today;
+  return (
+    <div className="flex min-w-0 items-center gap-3 whitespace-nowrap">
+      <h1 key={tab} className="heading-in font-display text-[26px] leading-none text-ink">{getNavLabel(tab, locale)}</h1>
+      {other && (
+        <>
+          <span className="truncate text-sm tabular-nums text-ink-2">
+            {tr(locale, `看的是 ${formatShortDateZh(selected)}`, `on ${parseIsoDate(selected).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}`)}
+          </span>
+          <Button size="sm" variant="subtle" onClick={() => setSelectedDate(today)}>{tr(locale, '回今天', 'Today')}</Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Keeps a mark under whichever page is open, and slides it there when that changes */
 function useFollow(box: React.RefObject<HTMLElement | null>, mark: React.RefObject<HTMLElement | null>, on: string) {
   const placed = useRef(false);
@@ -298,7 +319,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
         <header className="safe-top sticky top-0 z-30 bg-canvas px-4 pb-3 md:px-8 md:pt-6">
           <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
-            <DayHeading today={today} />
+            {activeTab === 'dashboard' || activeTab === 'diary' ? <DayHeading today={today} /> : <PageHeading tab={activeTab} today={today} />}
             <div className="flex shrink-0 items-center gap-1.5">
               {activeTab !== 'dashboard' && <button
                 type="button"

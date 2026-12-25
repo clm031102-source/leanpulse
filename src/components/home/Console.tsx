@@ -5,6 +5,7 @@ import { tr } from '@/lib/i18n';
 import { calm } from '@/lib/motion';
 import { mealToLog } from '@/lib/oneTap';
 import type { DayData } from '@/lib/useDayData';
+import { useGrow } from '@/lib/useGrow';
 import { useLocale } from '@/lib/useLocale';
 import type { NextSteps } from '@/lib/useNextSteps';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -83,10 +84,10 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
-  const input = useRef<HTMLTextAreaElement>(null);
   const draft = useRef<DraftHandle>(null);
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
+  const input = useGrow(text);
   const [leaving, setLeaving] = useState(false);
   const [turn, setTurn] = useState(0);
   const writing = mode === 'write';
@@ -101,15 +102,7 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
     if (!writing) return;
     if (quickLog.text) setText(quickLog.text);
     if (document.activeElement !== input.current) input.current?.focus({ preventScroll: true });
-  }, [writing, quickLog]);
-
-  // The box is as tall as what is in it
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(160, el.scrollHeight)}px`;
-  }, [text, mode]);
+  }, [writing, quickLog, input]);
 
   const stop = () => {
     setText('');

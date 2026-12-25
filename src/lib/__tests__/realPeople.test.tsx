@@ -32,7 +32,9 @@ afterEach(() => {
 
 describe('on the third day', () => {
   it('measures habits from the day they started', () => {
-    const text = read(newcomer(3), 'habits');
+    read(newcomer(3), 'habits');
+    act(() => screen.getByRole('button', { name: '哪个最稳' }).click());
+    const text = document.body.textContent;
     expect(text).not.toMatch(/天，[1-9]%/);
     expect(text).toContain('优质蛋白达标2 天，100%');
     expect(text).not.toContain('先把目标减半');
@@ -155,7 +157,7 @@ describe('two years in', () => {
   it('keeps every badge and still has rest passes', () => {
     const habits = read(twoYears(), 'habits');
     expect(habits).toContain('8 / 8');
-    expect(habits).toContain('你现在有 3 张');
+    expect(habits).toContain('休息券 3 张');
   });
 });
 

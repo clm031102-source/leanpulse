@@ -731,6 +731,17 @@ button.day-main:hover,
   from { transform: scale(0.3); }
 }
 
+.rest-pass {
+  width: 18px;
+  height: 11px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.rest-pass.is-left {
+  background: var(--water);
+}
+
 .habit-check {
   animation: pop-in 460ms var(--ease-bouncy);
 }
@@ -916,6 +927,74 @@ button.day-main:hover,
 .page-in {
   animation: page-in 440ms var(--ease-firm);
 }
+
+@keyframes heading-in {
+  from { opacity: 0; transform: translateY(70%); }
+}
+
+.heading-in {
+  animation: heading-in 460ms var(--ease-soft);
+}
+
+/* ---------------------------------------------------------------- the assistant */
+
+.chat {
+  display: flex;
+  height: calc(100dvh - 176px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 420px;
+  flex-direction: column;
+}
+
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.92); }
+}
+
+.bubble {
+  transform-origin: var(--from, 0%) 100%;
+  animation: bubble-in 480ms var(--ease-soft);
+}
+
+@keyframes thinking {
+  0%, 60%, 100% { transform: none; }
+  25% { transform: translateY(-7px) scale(0.94, 1.08); }
+  42% { transform: translateY(0) scale(1.14, 0.86); }
+}
+
+.thinking {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.thinking i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yolk);
+  animation: thinking 1.1s ease-in-out infinite;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 0.13s;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 0.26s;
+}
+
+@media (min-width: 768px) {
+  .chat {
+    height: calc(100dvh - 150px);
+  }
+}
+
+/* ---------------------------------------------------------------- the menu */
 
 .nav-plus {
   display: flex;

@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
   Camera,
   Check,
   Copy,
   ExternalLink,
   ImagePlus,
   Loader2,
-  Send,
   Wifi,
   X,
 } from 'lucide-react';
@@ -32,6 +32,7 @@ import {
   sumMacros,
   recentChange,
 } from '@/lib/nutrition';
+import { useGrow } from '@/lib/useGrow';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
 import { formatTime } from '@/lib/date';
@@ -41,6 +42,7 @@ import { MEAL_LABEL } from '@/lib/mealLabels';
 import { useHealthStore } from '@/store/useHealthStore';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
 import type { MealType } from '@/types/health';
+import { Headline } from '@/components/home/bits';
 import { Button, Card } from '@/components/ui/Primitives';
 import { RichChatText } from '@/components/ai/RichChatText';
 
@@ -616,23 +618,19 @@ export function AiAssistantView() {
     setMessages((prev) => [...prev, uMsg, aMsg]);
   };
 
+  const grow = useGrow(inputText);
   const activePreset =
     AI_PROVIDER_PRESETS.find((p) => p.id === config.providerId) ?? AI_PROVIDER_PRESETS[0];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[34px] leading-tight text-ink sm:text-[40px]">{tr(locale, '拍下来，我来算', 'Snap it, I will count')}</h1>
-          <p className="mt-1.5 max-w-[60ch] text-sm leading-relaxed text-ink-2">
-            {tr(
-              locale,
-              `说清吃了什么，常见食物直接记。只发照片会先请你核对，一次最多 9 张。${healthContext.remainingCalories >= 0 ? `当天还剩 ${healthContext.remainingCalories.toLocaleString()} 千卡` : `当天超出 ${Math.abs(healthContext.remainingCalories).toLocaleString()} 千卡`}，蛋白质${healthContext.remainingProteinG > 0 ? `还差 ${healthContext.remainingProteinG} 克` : '已经吃够'}。`,
-              `Tell me what you ate to log common foods directly. Photos alone need review, up to 9 at a time. ${healthContext.remainingCalories.toLocaleString()} kcal left for this day.`,
-            )}
-          </p>
-        </div>
-        <div className="flex gap-1">
+    <div className="chat">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm text-ink-2">
+          {healthContext.remainingCalories >= 0
+            ? tr(locale, `当天还剩 ${healthContext.remainingCalories.toLocaleString()} 千卡，蛋白质还差 ${healthContext.remainingProteinG} 克`, `${healthContext.remainingCalories.toLocaleString()} kcal and ${healthContext.remainingProteinG} g of protein left for this day`)
+            : tr(locale, `当天多了 ${(-healthContext.remainingCalories).toLocaleString()} 千卡`, `${(-healthContext.remainingCalories).toLocaleString()} kcal over for this day`)}
+        </p>
+        <div className="flex shrink-0 gap-1">
           {messages.length > 0 && (
             <Button size="sm" variant="ghost" onClick={() => setMessages([])}>
               {tr(locale, '清空对话', 'Clear')}
@@ -645,7 +643,7 @@ export function AiAssistantView() {
       </div>
 
       {showConfig && (
-      <Card>
+      <Card className="row-in mb-4 max-h-[60%] shrink-0 overflow-y-auto">
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="max-w-[62ch] text-ink-2">
@@ -813,24 +811,17 @@ export function AiAssistantView() {
       </Card>
       )}
 
-      {/* Main Chat Timeline Card */}
-      <Card className="flex min-h-[460px] flex-col justify-between p-4 sm:p-5">
-        <div className="max-h-[56vh] space-y-4 overflow-y-auto pr-1">
+      <div className="chat-log no-scrollbar space-y-4">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center">
-              <p className="max-w-md text-sm leading-relaxed text-ink-2">
-                {tr(locale, '试试说', 'Try saying ')}
+            <div className="flex min-h-full flex-col items-start justify-end pb-3">
+              <Headline text={tr(locale, '拍下来，我来算', 'Snap it, I will count')} className="text-[34px] leading-tight sm:text-[46px]" />
+              <p className="mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-2">
+                {tr(locale, '发张照片，或者直接说', 'Send a photo, or just say ')}
                 <span className="text-ink">{tr(locale, '“我刚吃了两个鸡蛋，喝了 250ml 牛奶”', '“110g egg, 250ml milk”')}</span>
-                {tr(locale, '，记错可整餐撤销。', '. You can undo the entire meal.')}
+                {tr(locale, '。照片会先请你核对，记错了能整餐撤销。', '. Photos are checked with you first, and a whole meal can be undone.')}
               </p>
-
-              {/* Quick Starter Chips */}
-              <div className="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleRun7PhotoDemo}
-                  className="cursor-pointer rounded-full border border-yolk/40 bg-yolk/15 px-3.5 py-2 text-xs font-semibold text-yolk-t transition hover:bg-yolk/23"
-                >
+              <div className="mt-5 flex max-w-2xl flex-wrap gap-2">
+                <button type="button" onClick={handleRun7PhotoDemo} className="press cursor-pointer rounded-full bg-yolk px-4 py-2.5 text-sm font-semibold text-on-yolk">
                   {tr(locale, '先看个演示，不用 Key', 'See a demo, no key needed')}
                 </button>
                 {[
@@ -838,12 +829,7 @@ export function AiAssistantView() {
                   tr(locale, '中午吃了火鸡面，明早体重涨了怎么办？', 'Spicy noodles for lunch. What if I weigh more tomorrow?'),
                   tr(locale, '看看我的体重趋势，要不要改每天的量？', 'Does my weight trend mean I should change my target?'),
                 ].map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void handleSend(prompt)}
-                    className="lp-surface-2 cursor-pointer rounded-full px-3 py-1.5 text-xs text-ink-2 transition hover:border-yolk/40 hover:text-ink"
-                  >
+                  <button key={prompt} type="button" onClick={() => void handleSend(prompt)} className="press cursor-pointer rounded-full bg-ink/8 px-4 py-2.5 text-left text-sm text-ink hover:bg-ink/14">
                     {prompt}
                   </button>
                 ))}
@@ -856,9 +842,10 @@ export function AiAssistantView() {
                 className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`min-w-0 max-w-full overflow-hidden rounded-2xl px-3 py-2.5 text-sm sm:px-4 sm:py-3 sm:max-w-[92%] xl:max-w-[82%] ${
+                  style={{ '--from': msg.role === 'user' ? '100%' : '0%' } as React.CSSProperties}
+                  className={`bubble min-w-0 max-w-full overflow-hidden rounded-2xl px-3 py-2.5 text-sm sm:px-4 sm:py-3 sm:max-w-[92%] xl:max-w-[82%] ${
                     msg.role === 'user'
-                      ? 'bg-yolk/19 text-ink border border-yolk/30'
+                      ? 'bg-yolk text-on-yolk'
                       : msg.isError
                         ? 'border border-chili/35 bg-chili/13 text-chili-t'
                         : 'lp-surface-2 w-full sm:w-auto text-ink'
@@ -951,8 +938,8 @@ export function AiAssistantView() {
 
           {sending && (
             <div className="flex items-start">
-              <div className="lp-surface-2 inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-xs text-ink-2">
-                <Loader2 className="h-4 w-4 animate-spin text-yolk-t" />
+              <div className="bubble lp-surface-2 inline-flex items-center gap-3 rounded-2xl px-4 py-3.5 text-xs text-ink-2">
+                <span className="thinking" aria-hidden="true"><i /><i /><i /></span>
                 {tr(locale, '正在处理', 'Working…')}
               </div>
             </div>
@@ -967,7 +954,7 @@ export function AiAssistantView() {
             e.preventDefault();
             void attachFiles(e.dataTransfer.files);
           }}
-          className="mt-4 border-t border-line pt-3"
+          className="shrink-0 pt-3"
         >
           {/* Hidden Album (multi-select) + Camera inputs */}
           <input
@@ -1029,7 +1016,7 @@ export function AiAssistantView() {
           )}
 
           {/* Contextual 1-Tap Coaching Chips (available anytime in conversation) */}
-          <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {messages.length > 0 && <div className="mb-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {[
               {
                 label: tr(locale, '今天吃得怎么样', 'How did I eat today'),
@@ -1061,71 +1048,47 @@ export function AiAssistantView() {
                 type="button"
                 disabled={sending}
                 onClick={() => setInputText(chip.prompt)}
-                className="lp-surface-2 shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-yolk/45 hover:text-ink disabled:opacity-50"
+                className="press shrink-0 cursor-pointer rounded-full bg-ink/8 px-3.5 py-2 text-xs font-medium text-ink-2 hover:bg-ink/14 hover:text-ink disabled:opacity-50"
               >
                 {chip.label}
               </button>
             ))}
-          </div>
+          </div>}
 
-          {/* Action Toolbar + Textarea + Send */}
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="subtle"
-                  type="button"
-                  onClick={() => albumInputRef.current?.click()}
-                >
-                  <ImagePlus className="h-3.5 w-3.5 text-ink-3" />
-                  {tr(locale, '相册', 'Photos')}{pendingImages.length > 0 ? ` ${pendingImages.length}/9` : ''}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="subtle"
-                  type="button"
-                  onClick={() => cameraInputRef.current?.click()}
-                >
-                  <Camera className="h-3.5 w-3.5 text-ink-3" />
-                  {tr(locale, '拍照', 'Camera')}
-                </Button>
-              </div>
-              <span className="hidden text-xs text-ink-3 sm:inline">
-                {tr(locale, '可以拖图进来，或直接粘贴截图', 'Drop images here, or paste a screenshot')}
-              </span>
-            </div>
-
-            <div className="flex items-end gap-2">
-              <textarea
-                rows={2}
-                value={inputText}
-                onPaste={(e) => void handlePaste(e)}
-                onChange={(e) => { inputRevision.current++; setInputText(e.target.value); }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-                    e.preventDefault();
-                    void handleSend();
-                  }
-                }}
-                aria-label={tr(locale, '报餐或提问', 'Log a meal or ask')}
-                placeholder={tr(locale, '吃了什么，或者想问什么', 'What did you eat, or what do you want to know')}
-                className="lp-surface-2 flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3 focus:border-yolk outline-none"
-              />
-              <Button
-                size="lg"
-                onClick={() => void handleSend()}
-                aria-label={tr(locale, '发送', 'Send')}
-                disabled={sending || (!inputText.trim() && pendingImages.length === 0)}
-                className="h-12 px-4"
-              >
-                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                <span className="hidden sm:inline">{tr(locale, '发送', 'Send')}</span>
-              </Button>
-            </div>
+          <div className="composer !mt-0 !items-end !pl-1.5">
+            <button type="button" onClick={() => cameraInputRef.current?.click()} aria-label={tr(locale, '拍照', 'Camera')} title={tr(locale, '拍照', 'Camera')} className="composer-side sm:!hidden">
+              <Camera className="h-5 w-5" strokeWidth={1.8} />
+            </button>
+            <button type="button" onClick={() => albumInputRef.current?.click()} aria-label={tr(locale, '相册', 'Photos')} title={tr(locale, '可以拖图进来，或直接粘贴截图', 'Drop images here, or paste a screenshot')} className="composer-side">
+              <ImagePlus className="h-5 w-5" strokeWidth={1.8} />
+            </button>
+            <textarea
+              rows={1}
+              value={inputText}
+              ref={grow}
+              onPaste={(e) => void handlePaste(e)}
+              onChange={(e) => { inputRevision.current++; setInputText(e.target.value); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  e.preventDefault();
+                  void handleSend();
+                }
+              }}
+              aria-label={tr(locale, '报餐或提问', 'Log a meal or ask')}
+              placeholder={tr(locale, '吃了什么，或者想问什么', 'What did you eat, or what do you want to know')}
+              className="lp-inline my-[9px] ml-1"
+            />
+            <button
+              type="button"
+              onClick={() => void handleSend()}
+              aria-label={tr(locale, '发送', 'Send')}
+              disabled={sending || (!inputText.trim() && pendingImages.length === 0)}
+              className="composer-side !bg-yolk !text-on-yolk disabled:opacity-40"
+            >
+              {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.4} />}
+            </button>
           </div>
         </div>
-      </Card>
     </div>
   );
 }

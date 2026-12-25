@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { DialMeal } from '@/lib/dayClock';
 import { shortFoodName } from '@/lib/foodNames';
 import { tr } from '@/lib/i18n';
+import { exerciseLabel } from '@/lib/labels';
 import { MEAL_LABEL } from '@/lib/mealLabels';
+import { estimateExerciseBurn } from '@/lib/nutrition';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
+import { usualMoves } from '@/lib/usualMoves';
 import { useHealthStore } from '@/store/useHealthStore';
 import { FoodRow } from '@/components/today/DayTimeline';
 import { Button } from '@/components/ui/Primitives';
@@ -88,6 +91,9 @@ export function StepsPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
   const locale = useLocale();
   const now = useHealthStore((s) => s.dailySteps[data.date] ?? 0);
   const setSteps = useHealthStore((s) => s.setStepsForDate);
+  const addExercise = useHealthStore((s) => s.addExerciseLog);
+  const logs = useHealthStore((s) => s.exerciseLogs);
+  const moves = useMemo(() => usualMoves(logs, data.date), [logs, data.date]);
   const [text, setText] = useState(String(now || 5000));
   const value = Math.min(100_000, Number(text) || 0);
   const change = (v: number) => {
@@ -100,7 +106,7 @@ export function StepsPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
   };
   return (
     <div>
-      <PanelHead title={tr(locale, '步数', 'Steps')} onClose={onClose} />
+      <PanelHead title={tr(locale, '走动和运动', 'Steps and exercise')} onClose={onClose} />
       <input
         type="text" inputMode="numeric" value={text}
         onFocus={(e) => e.target.select()}
@@ -125,6 +131,25 @@ export function StepsPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
         onChange={change}
       />
       <Button size="lg" className="mt-3 w-full" onClick={save}>{tr(locale, '记下来', 'Save')}</Button>
+      <p className="mt-4 text-sm text-ink-2">{tr(locale, '做了运动，点一下就记上', 'Worked out? One tap logs it')}</p>
+      <div className="tokens no-scrollbar !mt-2">
+        {moves.map((m) => (
+          <button
+            key={m.name} type="button" className="token"
+            onClick={() => {
+              addExercise({
+                date: data.date, name: m.name, category: m.category, durationMin: m.minutes, met: m.met,
+                caloriesBurned: estimateExerciseBurn(m.met, data.weightKg, m.minutes),
+              });
+              onClose();
+            }}
+          >
+            <span className="day-bar !h-[22px] !w-2" aria-hidden="true" />
+            {exerciseLabel(m.name, locale)}
+            <span className="tabular-nums text-ink-3">{tr(locale, `${m.minutes} 分钟`, `${m.minutes} min`)}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

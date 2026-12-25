@@ -19,7 +19,7 @@ import { DayWall } from '@/components/habits/DayWall';
 import { MiniDial } from '@/components/today/MiniDial';
 import { HabitChecks } from '@/components/habits/HabitChecks';
 import { RhythmScore } from '@/components/habits/RhythmScore';
-import { Button, Card, PanelTitle, ProgressBar } from '@/components/ui/Primitives';
+import { Button, Card, PanelTitle, ProgressBar, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 
 const CATEGORY_COLOR: Record<HabitCategory, string> = {
@@ -115,6 +115,7 @@ export function HabitsView() {
   const showToast = useHealthStore((s) => s.showToast);
   const series = useWeightSeries();
   const day = useDayData();
+  const [look, setLook] = useState<'weeks' | 'habits'>('weeks');
   const [managing, setManaging] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
 
@@ -160,7 +161,25 @@ export function HabitsView() {
 
   return (
     <div className="space-y-12">
-      <DayWall today={today} currentStreak={streak.currentStreak} hasEarlier={since < today} />
+      <div>
+        <DayWall today={today} currentStreak={streak.currentStreak} hasEarlier={since < today} />
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-2">
+          <span className="flex items-center gap-2 text-ink">
+            <span className="flex gap-1" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className={cn('rest-pass', i < streak.availableShields && 'is-left')} />)}</span>
+            {tr(locale, `休息券 ${streak.availableShields} 张`, `${streak.availableShields} rest ${streak.availableShields === 1 ? 'pass' : 'passes'}`)}
+          </span>
+          {freezeDates.includes(yesterday) ? (
+            <span className="text-water-t">{tr(locale, '昨天已经用了一张', 'Used for yesterday')}</span>
+          ) : (
+            <Button size="sm" variant="subtle" disabled={streak.availableShields === 0} onClick={() => activateStreakFreeze(yesterday)}>
+              {tr(locale, '给昨天用一张', 'Use one for yesterday')}
+            </Button>
+          )}
+          <span className="basis-full text-xs text-ink-3">
+            {tr(locale, '漏一天很正常，用一张，连续天数不会断。每坚持 7 天送一张，最多存 3 张。', 'Missing a day is normal. A pass keeps your streak. You earn one every 7 days, up to 3.')}
+          </span>
+        </div>
+      </div>
 
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
@@ -193,62 +212,50 @@ export function HabitsView() {
         </div>
       </div>
 
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-[60ch]">
-          <PanelTitle zh="休息券" en="Rest passes" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-            {tr(
-              locale,
-              `生病、出差、聚餐，漏一天很正常。用一张休息券，连续天数不会断。每坚持 7 天送一张，最多存 3 张，你现在有 ${streak.availableShields} 张。`,
-              `Sick, travelling, eating out: missing a day is normal. A pass keeps your streak. You earn one every 7 days, up to 3. You have ${streak.availableShields}.`,
-            )}
-          </p>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PanelTitle zh="做得怎么样" en="How it is going" />
+          <Segmented<'weeks' | 'habits'>
+            label={tr(locale, '看什么', 'Show')} value={look} onChange={setLook}
+            options={[{ id: 'weeks', label: tr(locale, '每周走势', 'Week by week') }, { id: 'habits', label: tr(locale, '哪个最稳', 'Steadiest') }]}
+          />
         </div>
-        {freezeDates.includes(yesterday) ? (
-          <span className="text-sm text-water-t">{tr(locale, '昨天已经用了一张', 'Used for yesterday')}</span>
+        {look === 'weeks' ? (
+          <div key="weeks" className="page-in">
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">{habitTip(adherence, locale, (h) => habitLabel({ id: h.habitId, name: h.name }, locale, profile))}</p>
+            {adherence.avg8WeekPct > 0 && adherence.weeklyTrend.length > 1 && <div className="mt-3">
+              <Chart
+                label={tr(locale, '每周习惯完成率', 'Weekly habit completion')}
+                height={210}
+                names={adherence.weeklyTrend.map((w) => `${w.startIso.slice(5)} – ${w.endIso.slice(5)}`)}
+                ticks={adherence.weeklyTrend.map((w, i, a) => (i === a.length - 1 ? tr(locale, '本周', 'Now') : `${Number(w.startIso.slice(5, 7))}/${Number(w.startIso.slice(8))}`))}
+                series={[{ id: 'pct', label: tr(locale, '完成率', 'Done'), color: 'var(--yolk)', kind: 'bars', values: adherence.weeklyTrend.map((w) => w.adherencePct) }]}
+                format={(v) => `${v}%`}
+                fromZero
+              />
+            </div>}
+          </div>
         ) : (
-          <Button variant="subtle" disabled={streak.availableShields === 0} onClick={() => activateStreakFreeze(yesterday)}>
-            {tr(locale, '给昨天用一张', 'Use one for yesterday')}
-          </Button>
+          <div key="habits" className="page-in">
+            <p className="mt-2 text-sm text-ink-2">
+              {adherence.daysSeen >= 29
+                ? tr(locale, '近 30 天，按每周目标算', 'Last 30 days against the weekly goal')
+                : tr(locale, '从开始那天算起，按每周目标算', 'Since your first day, against the weekly goal')}
+            </p>
+            <ul className="mt-4 space-y-3.5">
+              {adherence.rankings.map((h) => (
+                <li key={h.habitId}>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-ink">{habitLabel({ id: h.habitId, name: h.name }, locale, profile)}</span>
+                    <span className="text-ink-2">{tr(locale, `${h.done30d} 天，${h.adherencePct}%`, `${h.done30d} d, ${h.adherencePct}%`)}</span>
+                  </div>
+                  <ProgressBar value={h.adherencePct} max={100} colorClass={h.adherencePct >= 80 ? 'bg-ink' : 'bg-ink-3'} heightClass="h-1.5" className="mt-1.5" />
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </Card>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <PanelTitle zh="每周走势" en="Week by week" />
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{habitTip(adherence, locale, (h) => habitLabel({ id: h.habitId, name: h.name }, locale, profile))}</p>
-          {adherence.avg8WeekPct > 0 && adherence.weeklyTrend.length > 1 && <div className="mt-3">
-            <Chart
-              label={tr(locale, '每周习惯完成率', 'Weekly habit completion')}
-              height={210}
-              names={adherence.weeklyTrend.map((w) => `${w.startIso.slice(5)} – ${w.endIso.slice(5)}`)}
-              ticks={adherence.weeklyTrend.map((w, i, a) => (i === a.length - 1 ? tr(locale, '本周', 'Now') : `${Number(w.startIso.slice(5, 7))}/${Number(w.startIso.slice(8))}`))}
-              series={[{ id: 'pct', label: tr(locale, '完成率', 'Done'), color: 'var(--yolk)', kind: 'bars', values: adherence.weeklyTrend.map((w) => w.adherencePct) }]}
-              format={(v) => `${v}%`}
-              fromZero
-            />
-          </div>}
-        </Card>
-        <Card className="lg:col-span-5">
-          <PanelTitle zh="哪个最稳" en="Steadiest habits" />
-          <p className="mt-1.5 text-sm text-ink-2">
-            {adherence.daysSeen >= 29
-              ? tr(locale, '近 30 天，按每周目标算', 'Last 30 days against the weekly goal')
-              : tr(locale, '从开始那天算起，按每周目标算', 'Since your first day, against the weekly goal')}
-          </p>
-          <ul className="mt-4 space-y-3.5">
-            {adherence.rankings.map((h) => (
-              <li key={h.habitId}>
-                <div className="flex justify-between text-sm">
-                  <span className="text-ink">{habitLabel({ id: h.habitId, name: h.name }, locale, profile)}</span>
-                  <span className="text-ink-2">{tr(locale, `${h.done30d} 天，${h.adherencePct}%`, `${h.done30d} d, ${h.adherencePct}%`)}</span>
-                </div>
-                <ProgressBar value={h.adherencePct} max={100} colorClass={h.adherencePct >= 80 ? 'bg-ink' : 'bg-ink-3'} heightClass="h-1.5" className="mt-1.5" />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
 
       <section>
         <div className="flex items-baseline justify-between">

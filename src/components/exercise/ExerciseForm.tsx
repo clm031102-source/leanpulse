@@ -10,7 +10,7 @@ import type { ExercisePreset, LiftEntry } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { cn } from '@/lib/cn';
 import { Button, PanelTitle } from '@/components/ui/Primitives';
-import { Slider } from '@/components/ui/Slider';
+import { Tape } from '@/components/ui/Tape';
 import { useLocale } from '@/lib/useLocale';
 import { LiftEditor } from './LiftEditor';
 
@@ -55,7 +55,7 @@ export function ExerciseForm({ data }: { data: DayData }) {
               setPreset(p);
               setChosen(null);
             }}
-            className={cn('cursor-pointer rounded-full px-4 py-2 text-sm transition', p.id === preset.id ? 'bg-ink text-canvas' : 'bg-ink/8 text-ink-2 hover:bg-ink/14 hover:text-ink')}
+            className={cn('press cursor-pointer rounded-full px-4 py-2 text-sm', p.id === preset.id ? 'bg-ink text-canvas' : 'bg-ink/8 text-ink-2 hover:bg-ink/14 hover:text-ink')}
           >
             {exerciseLabel(p.name, locale)}
           </button>
@@ -75,7 +75,9 @@ export function ExerciseForm({ data }: { data: DayData }) {
         </span>
         <span className="text-sm text-ink-2">{tr(locale, `约消耗 ${kcal} 千卡`, `about ${kcal} kcal`)}</span>
       </div>
-      <Slider min={5} max={150} step={5} value={minutes} onChange={(e) => setChosen(Number(e.target.value))} aria-label={tr(locale, '运动分钟数', 'Minutes')} className="mt-3 w-full" />
+      <div className="mt-3">
+        <Tape min={5} max={180} step={5} gap={16} every={3} value={minutes} onChange={setChosen} label={tr(locale, '运动分钟数', 'Minutes')} text={tr(locale, `${minutes} 分钟`, `${minutes} min`)} mark={(v) => String(v)} />
+      </div>
       <div className="mt-4 flex gap-2">
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr(locale, '备注，可不填', 'Note, optional')} aria-label={tr(locale, '备注', 'Note')} className="lp-field h-10 min-w-0 flex-1 rounded-full px-4 text-sm" />
         <Button onClick={save}>{tr(locale, '记下来', 'Save')}</Button>
