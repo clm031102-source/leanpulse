@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 import { addDaysIso, formatPastDay, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { daysHeld, goalDirection, tooLight } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
-import { kgAt, weightJourney } from '@/lib/journey';
+import { kgAt, weightJourney, weightSpan } from '@/lib/journey';
 import { simulateWhatIfTrajectory } from '@/lib/labelAndSimulator';
 import { buildWeightMilestonePlan } from '@/lib/milestones';
 import { calm, easeInOut, easeOut, tween } from '@/lib/motion';
@@ -60,7 +60,9 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     }),
     [profile, weightKg, adaptive.weeklyRateKg],
   );
-  const goalDate = plan.applicable && !plan.goalReached ? adaptive.projectedGoalDate : null;
+  // Light enough for their height already: no road further down is drawn
+  const light = profile.weeklyRateKg < 0 && tooLight(profile, weightKg);
+  const goalDate = plan.applicable && !plan.goalReached && !light ? adaptive.projectedGoalDate : null;
   const j = useMemo(() => weightJourney({ series, date, targetKg: profile.targetWeightKg, goalDate }), [series, date, profile.targetWeightKg, goalDate]);
 
   const upTo = series.filter((p) => p.date <= date);
@@ -71,7 +73,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
   const holding = weeksHeld >= 2 ? tr(locale, `在目标附近守住 ${weeksHeld} 周了。`, `Held near your goal for ${weeksHeld} weeks.`) : null;
   const num = useCallback((kg: number) => formatWeightNumber(kg, unit, 1), [unit]);
 
-  const canTry = data.isToday && goalDate !== null && goalDirection(profile) < 0 && !tooLight(profile, weightKg);
+  const canTry = data.isToday && goalDate !== null && goalDirection(profile) < 0;
   const trying = canTry && (walk || less);
   const sim = useMemo(
     () => (canTry && j
@@ -86,10 +88,8 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
   // ------------------------------------------------------------ the map
   const map = useMemo(() => {
     if (!j) return null;
-    const all = [...j.past.flatMap((p) => [p.kg, p.scale]), kgAt(j, j.end), ...(j.goalDay ? [j.targetKg] : [])];
-    const lo = Math.min(...all);
-    const hi = Math.max(...all);
-    const room = Math.max(0.6, hi - lo);
+    const [lo, hi] = weightSpan([...j.past.flatMap((p) => [p.kg, p.scale]), kgAt(j, j.end), ...(j.goalDay ? [j.targetKg] : [])]);
+    const room = hi - lo;
     const pad = { l: 12, r: j.end > j.today ? 30 : 16, t: 40, b: 40 };
     return {
       x: (day: number) => pad.l + (day / Math.max(1, j.end)) * (w - pad.l - pad.r),
@@ -242,7 +242,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
                     `${week.deltaKg < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(week.deltaKg), unit, 1)} in ${week.span} days. `,
                   ))}
             {holding && ` ${holding}`}
-            {plan.applicable && !holding && (plan.goalReached
+            {plan.applicable && !holding && !light && (plan.goalReached
               ? tr(locale, '目标到了。接下来试试保持住。', 'You reached your goal. Next: hold it.')
               : tr(
                   locale,
@@ -289,7 +289,10 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
             {j.past.map((p) => <circle key={p.day} data-day={p.day} className="stage-pop" cx={map.x(p.day)} cy={map.y(p.scale)} r={2.8} fill="var(--ink-3)" fillOpacity={0.62} />)}
             <path className="weight-behind" d={lines.past} fill="none" stroke="var(--ink)" strokeOpacity={0.2} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
             <path d={lines.past} clipPath="url(#weight-trail)" fill="none" stroke="var(--ink)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
-            <text x={map.x(0)} y={Math.max(24, map.y(j.past[0].kg) - 16)} fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.past[0].kg))}>{num(j.past[0].kg)}</text>
+            {/* Where it began, once that is far enough behind to be another number than today's */}
+            {map.x(j.today) - map.x(0) > 90 && (
+              <text x={map.x(0)} y={Math.max(24, map.y(j.past[0].kg) - 16)} fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.past[0].kg))}>{num(j.past[0].kg)}</text>
+            )}
             <path data-plumb stroke="var(--line-2)" strokeWidth={1.6} fill="none" />
             <text data-date y={h - 8} x={map.x(j.today)} textAnchor="middle" fontSize={13} fill="var(--ink-2)" className="tabular-nums" />
             <g

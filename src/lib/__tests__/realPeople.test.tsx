@@ -53,6 +53,17 @@ describe('on the third day', () => {
   });
 });
 
+describe('the wall of someone who just started', () => {
+  it('is eight weeks wide: the days logged, then the days to come', () => {
+    read(newcomer(3), 'habits');
+    const wall = document.querySelector('.day-wall')!;
+    expect(wall.querySelectorAll('.day-week')).toHaveLength(9);
+    // From the Monday of the week they began up to today, each day can be opened
+    expect(wall.querySelectorAll('[data-cell]').length).toBeLessThanOrEqual(14);
+    expect(wall.querySelectorAll('.day-soon').length).toBeGreaterThan(40);
+  });
+});
+
 describe('back after three weeks away', () => {
   it('is met where they are, not with news from last month', () => {
     const today = read(back(24), 'today');
@@ -238,6 +249,11 @@ describe('someone light enough already', () => {
     expect(useHealthStore.getState().profile.weeklyRateKg).toBe(0);
   });
 
+  it('is not shown a road further down', () => {
+    const text = read(tooLight(), 'today');
+    expect(text).not.toContain('下一站');
+    expect(text).not.toContain('到目标');
+  });
   it('is not congratulated on a goal below what is healthy', () => {
     const today = read(tooLight(46.8), 'today');
     expect(today).toContain('先别再减');

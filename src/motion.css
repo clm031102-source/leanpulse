@@ -276,6 +276,9 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
 
 .tape {
   position: relative;
+  /* Takes the room there is and never asks for more, however long the tape */
+  width: 0;
+  min-width: 100%;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
 }
@@ -576,6 +579,7 @@ input.day-time {
 .day-main {
   display: flex;
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   align-items: center;
   gap: 12px;
@@ -694,6 +698,19 @@ button.day-main:hover,
   cursor: default;
   font-size: 12px;
   color: var(--ink-3);
+}
+
+/* Days to come */
+.day-soon {
+  cursor: default;
+}
+
+.day-soon::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 9px;
+  background: var(--line-2);
 }
 
 .day-cell.is-today {
@@ -940,8 +957,8 @@ button.day-main:hover,
 
 .chat {
   display: flex;
-  height: calc(100dvh - 176px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  min-height: 420px;
+  height: calc(100dvh - var(--top, 76px) - 92px - env(safe-area-inset-bottom));
+  min-height: 380px;
   flex-direction: column;
 }
 
@@ -990,7 +1007,7 @@ button.day-main:hover,
 
 @media (min-width: 768px) {
   .chat {
-    height: calc(100dvh - 150px);
+    height: calc(100dvh - var(--top, 100px) - 32px);
   }
 }
 

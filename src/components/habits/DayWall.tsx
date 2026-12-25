@@ -15,6 +15,9 @@ import { Segmented } from '@/components/ui/Primitives';
 
 type Lens = 'days' | 'habits' | 'protein' | 'water';
 
+/** A wall is never narrower than this. Someone new sees the weeks to come, not blanks behind them */
+const LEAST_WEEKS = 8;
+
 /**
  * Every day as a yolk. A finger or a mouse moving over the wall swells the days around it, so
  * even on a phone each one can be read and picked.
@@ -49,10 +52,9 @@ export function DayWall({ today, currentStreak, hasEarlier, weeks: most = 24, le
   const lastSunday = addDaysIso(today, 6 - dow);
   const all = useDayMarks(lastSunday, most * 7);
   const firstUsed = all.findIndex((d) => d.kcal > 0 || checkIns[d.date]?.length);
-  // A new user sees a wall sized to what they have, not half a year of blanks
-  const startWeek = firstUsed < 0 ? most - 4 : Math.max(0, Math.min(most - 4, Math.floor(firstUsed / 7)));
+  const startWeek = firstUsed < 0 ? most - 1 : Math.floor(firstUsed / 7);
   const days = all.slice(startWeek * 7);
-  const weeks = days.length / 7;
+  const weeks = Math.max(LEAST_WEEKS, days.length / 7);
 
   const water = useMemo(() => {
     const m = new Map<string, number>();
@@ -181,7 +183,7 @@ export function DayWall({ today, currentStreak, hasEarlier, weeks: most = 24, le
       <div
         ref={wall}
         className={cn('day-wall mt-3', seen && 'is-seen')}
-        style={{ gridTemplateColumns: `16px repeat(${weeks}, minmax(0, ${weeks > 14 ? '1fr' : '64px'}))` }}
+        style={{ gridTemplateColumns: `16px repeat(${weeks}, minmax(0, ${weeks > 14 ? '1fr' : '52px'}))` }}
         onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY, moved: false }; }}
         onPointerMove={(e) => {
           if (down.current && Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 8) down.current.moved = true;
@@ -204,16 +206,17 @@ export function DayWall({ today, currentStreak, hasEarlier, weeks: most = 24, le
           {(locale === 'en' ? ['M', '', 'W', '', 'F', '', 'S'] : ['一', '', '三', '', '五', '', '日']).map((l, i) => <span key={i} className="day-cell day-name">{l}</span>)}
         </div>
         {Array.from({ length: weeks }, (_, w) => {
-          const col = days.slice(w * 7, w * 7 + 7);
-          const month = Number(col[0].date.slice(5, 7));
-          const prev = w > 0 ? Number(days[(w - 1) * 7].date.slice(5, 7)) : null;
+          const monday = addDaysIso(days[0].date, w * 7);
+          const month = monday.slice(5, 7);
+          const isNew = w === 0 || month !== addDaysIso(monday, -7).slice(5, 7);
           return (
-            <div key={col[0].date} className="day-week">
+            <div key={monday} className="day-week">
               <span className="day-month">
-                {month !== prev ? tr(locale, `${month}月`, parseIsoDate(col[0].date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short' })) : ''}
+                {isNew ? tr(locale, `${Number(month)}月`, parseIsoDate(monday).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short' })) : ''}
               </span>
-              {col.map((d, i) => {
-                if (d.date > today) return <span key={d.date} className="day-cell" />;
+              {Array.from({ length: 7 }, (_, i) => {
+                const d = days[w * 7 + i];
+                if (!d || d.date > today) return <span key={i} className="day-cell day-soon" />;
                 const r = read(d);
                 const rest = frozen.includes(d.date);
                 return (

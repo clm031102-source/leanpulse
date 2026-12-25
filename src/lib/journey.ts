@@ -62,3 +62,13 @@ export function kgAt(j: Journey, day: number, pace?: { kgPerDay: number }): numb
   const kg = now + per * (day - today);
   return per < 0 ? Math.max(Math.min(now, targetKg), kg) : Math.min(Math.max(now, targetKg), kg);
 }
+
+const LEAST_SPAN = 3;
+
+/** Lowest and highest weight on a map, never so close together that water weight looks like a mountain range */
+export function weightSpan(kgs: number[]): [number, number] {
+  const lo = Math.min(...kgs);
+  const hi = Math.max(...kgs);
+  const more = Math.max(0, LEAST_SPAN - (hi - lo)) / 2;
+  return [lo - more, hi + more];
+}

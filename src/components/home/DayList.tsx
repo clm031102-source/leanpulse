@@ -147,7 +147,9 @@ export function DayList({ data, next, activeKey, onActive }: {
                   <div className="day-main">
                     <span className="mini-stack is-empty h-6 w-2.5" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-ink-3">
-                      {tr(locale, `${MEAL_LABEL[row.mealType].zh}${later ? '还没到' : '没记'}`, `${MEAL_LABEL[row.mealType].en} ${later ? 'to come' : 'not logged'}`)}
+                      {locale === 'en'
+                        ? <>{MEAL_LABEL[row.mealType].en}<span className="max-sm:sr-only"> {later ? 'to come' : 'not logged'}</span></>
+                        : `${MEAL_LABEL[row.mealType].zh}${later ? '还没到' : '没记'}`}
                     </span>
                     <span className="-my-1 flex shrink-0">
                       {yesterday.has(row.mealType) && (

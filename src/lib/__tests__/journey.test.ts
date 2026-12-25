@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDaysIso } from '@/lib/date';
-import { kgAt, weightJourney } from '../journey';
+import { kgAt, weightJourney, weightSpan } from '../journey';
 
 const TODAY = '2026-12-24';
 const down = (days: number, from = 80, perDay = 0.05) =>
@@ -60,5 +60,16 @@ describe('the way a weight has come and the way it goes on', () => {
     const then = weightJourney({ series, date: addDaysIso(TODAY, -20), targetKg: 75, goalDate: null })!;
     expect(then.today).toBe(40);
     expect(kgAt(then, 40)).toBeCloseTo(78);
+  });
+});
+
+describe('weightSpan', () => {
+  it('keeps a weight that hardly moves looking like one', () => {
+    const [lo, hi] = weightSpan([71.9, 72.1, 72.0, 72.2]);
+    expect(hi - lo).toBeCloseTo(3, 5);
+    expect((hi + lo) / 2).toBeCloseTo(72.05, 5);
+  });
+  it('fits a longer way as it is', () => {
+    expect(weightSpan([82, 70, 75])).toEqual([70, 82]);
   });
 });

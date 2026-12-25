@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Camera,
@@ -619,11 +619,21 @@ export function AiAssistantView() {
   };
 
   const grow = useGrow(inputText);
+  const frame = useRef<HTMLDivElement>(null);
+  // The talk fills what the head and the notices leave of the screen, and those come and go
+  useLayoutEffect(() => {
+    const place = () => frame.current?.style.setProperty('--top', `${Math.round(frame.current.getBoundingClientRect().top + window.scrollY)}px`);
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(place);
+    o.observe(document.body);
+    return () => o.disconnect();
+  }, []);
   const activePreset =
     AI_PROVIDER_PRESETS.find((p) => p.id === config.providerId) ?? AI_PROVIDER_PRESETS[0];
 
   return (
-    <div className="chat">
+    <div ref={frame} className="chat">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="min-w-0 text-sm text-ink-2">
           {healthContext.remainingCalories >= 0

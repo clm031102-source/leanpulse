@@ -15,7 +15,7 @@ describe('the 30-day report', () => {
     vi.stubGlobal('print', print);
     useHealthStore.getState().loadDemoData();
     render(<TrendsView />);
-    fireEvent.click(screen.getByRole('button', { name: '30 天报告，可打印' }));
+    fireEvent.click(screen.getByRole('button', { name: '30 天报告' }));
     fireEvent.click(await screen.findByRole('button', { name: '打印或存成 PDF' }));
     expect(print).toHaveBeenCalled();
   });
