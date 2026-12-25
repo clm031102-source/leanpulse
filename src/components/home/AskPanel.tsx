@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/Primitives';
 import { PanelHead } from './panels';
 
 const MOST = 9;
-const newId = () => `photo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+const newId = () => `ask-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const howMany = (a: AiScreenshotExtraction) =>
   a.foods.length + a.exercises.length + [a.weight, a.measurements, a.steps, a.waterMl, a.sleep].filter(Boolean).length;
 
@@ -119,7 +119,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
   const things = reply?.actions && !reply.committed ? howMany(reply.actions) : 0;
   const reading = !reply && !wrong;
   const title = wrong !== undefined
-    ? tr(locale, '这次没看成', 'That did not work')
+    ? count > 0 ? tr(locale, '这次没看成', 'That did not work') : tr(locale, '这次没答上来', 'No answer this time')
     : reading
       ? count > 1 ? tr(locale, `正在看这 ${count} 张照片`, `Looking at ${count} photos`) : count === 1 ? tr(locale, '正在看这张照片', 'Looking at your photo') : tr(locale, '让我想想', 'Let me think')
       : things > 0
@@ -131,16 +131,18 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
       <PanelHead title={title} onClose={onClose} />
       <p role="status" className="sr-only">{title}</p>
       {question && <p className="mt-2 text-sm leading-relaxed text-ink-2">{question}</p>}
-      {count > 0 && <div className="prints" data-reading={reading || undefined}>
-        {Array.from({ length: Math.min(count, MOST) }, (_, i) => {
-          const image = asked?.images?.[i];
-          return (
-            <span key={i} className="print" style={{ '--i': i } as React.CSSProperties}>
-              {image?.dataUrl && <img src={image.dataUrl} alt={image.label} />}
-            </span>
-          );
-        })}
-      </div>}
+      {count > 0 && (
+        <div className="prints" data-reading={reading || undefined}>
+          {Array.from({ length: Math.min(count, MOST) }, (_, i) => {
+            const image = asked?.images?.[i];
+            return (
+              <span key={i} className="print" style={{ '--i': i } as React.CSSProperties}>
+                {image?.dataUrl && <img src={image.dataUrl} alt={image.label} />}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {reading && (
         <p className="mt-4 flex items-center gap-4 text-sm leading-relaxed text-ink-2">
@@ -152,7 +154,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
         <>
           <p role="alert" className="mt-3 text-sm leading-relaxed text-ink-2">{wrong}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={again}>{asked ? tr(locale, '再看一次', 'Try again') : tr(locale, '换一张', 'Pick another')}</Button>
+            <Button onClick={again}>{!asked ? tr(locale, '换一张', 'Pick another') : count > 0 ? tr(locale, '再看一次', 'Try again') : tr(locale, '再问一次', 'Ask again')}</Button>
             <Button variant="subtle" onClick={openAiSettings}>{tr(locale, '看看 AI 设置', 'AI settings')}</Button>
           </div>
         </>

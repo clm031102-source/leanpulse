@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildHealthContextBlock,
   parseCoachReplyWithActions,
+  sendAiCoachChatTurn,
   SEVEN_PHOTO_DEMO_REPLY,
 } from '@/lib/aiCoachChat';
 
@@ -79,5 +80,30 @@ describe('aiCoachChat (multi-photo assistant & structured action extraction)', (
     );
     expect(demoTotalKcal).toBe(1171);
     expect(Number(demoTotalProtein.toFixed(1))).toBe(72.9);
+  });
+});
+
+describe('a provider that never answers', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is given up on after two minutes, so that the next question can be asked', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_, fail) => {
+      init.signal!.addEventListener('abort', () => fail(new DOMException('aborted', 'AbortError')));
+    })));
+    const turn = sendAiCoachChatTurn({
+      config: { providerId: 'custom', baseUrl: 'https://ai.test/v1', model: 'm', apiKey: 'sk' },
+      history: [], newUserText: '晚饭吃什么', newImages: [],
+      healthContext: {
+        dateIso: '2026-12-24', userName: '', currentWeightKg: 70, targetWeightKg: 65, targetCalories: 1600, consumedCalories: 0, remainingCalories: 1600,
+        targetProteinG: 110, consumedProteinG: 0, remainingProteinG: 110, waterMl: 0, waterTargetMl: 2000, steps: 0, weeklyTrendDeltaKg: null,
+      },
+    });
+    const said = expect(turn).rejects.toThrow('等了两分钟没有回音');
+    await vi.advanceTimersByTimeAsync(120_000);
+    await said;
   });
 });

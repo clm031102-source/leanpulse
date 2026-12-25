@@ -230,6 +230,23 @@ export async function testAiConnection(
   }
 }
 
+const PATIENCE_MS = 120_000;
+
+interface Turn {
+  config: AiVisionConfig;
+  history: AiChatMessage[];
+  newUserText: string;
+  newImages: ChatImageAttachment[];
+  healthContext: HealthContextSnapshot;
+  defaultMeal?: MealType;
+  sentAt?: number;
+}
+
+interface Answer {
+  displayText: string;
+  actions: AiScreenshotExtraction | null;
+}
+
 type OpenAiContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } };
@@ -238,15 +255,7 @@ type OpenAiContentPart =
  * Multi-turn, multi-image chat call to DeepSeek / OpenAI-compatible Vision API.
  * Explicitly interleaves 【图1】..【图N】 labels before every image_url for 100% cross-photo accuracy.
  */
-export async function sendAiCoachChatTurn(params: {
-  config: AiVisionConfig;
-  history: AiChatMessage[];
-  newUserText: string;
-  newImages: ChatImageAttachment[];
-  healthContext: HealthContextSnapshot;
-  defaultMeal?: MealType;
-  sentAt?: number;
-}): Promise<{ displayText: string; actions: AiScreenshotExtraction | null }> {
+async function askProvider(params: Turn, signal: AbortSignal): Promise<Answer> {
   const { config, history, newUserText, newImages, healthContext, defaultMeal = 'lunch', sentAt = Date.now() } = params;
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
@@ -290,6 +299,7 @@ export async function sendAiCoachChatTurn(params: {
   try {
     response = await fetch(endpoint, {
       method: 'POST',
+      signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -354,6 +364,22 @@ export async function sendAiCoachChatTurn(params: {
   }
 
   return parseCoachReplyWithActions(replyText, defaultMeal);
+}
+
+/** Only one question is out at a time, so one that is never answered must not hold up the rest */
+export async function sendAiCoachChatTurn(turn: Turn): Promise<Answer> {
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), PATIENCE_MS);
+  try {
+    return await askProvider(turn, patience.signal);
+  } catch (e) {
+    if (patience.signal.aborted) {
+      throw new Error(say('等了两分钟没有回音，先停下了。检查一下网络，再试一次。', 'No answer for two minutes, so this was stopped. Check the network and try again.'));
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function resStatusText(status: number, detail: string): string {
