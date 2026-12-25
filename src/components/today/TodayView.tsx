@@ -8,7 +8,6 @@ import { useAbove } from '@/lib/useAbove';
 import { useDayData, type DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useNextSteps } from '@/lib/useNextSteps';
-import { usePhotoDrop } from '@/lib/usePhotoDrop';
 import { useStreak, useStreakUp } from '@/lib/useStreak';
 import { useSwipe } from '@/lib/useSwipe';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -66,7 +65,6 @@ export function TodayView() {
   const writing = useHealthStore((s) => s.quickLog.open);
   const weighing = useHealthStore((s) => s.quickWeighOpen);
   const asking = useAsk((s) => s.choosing || s.waiting?.at === 'home' || s.turn !== null);
-  const dropping = usePhotoDrop(settingUp);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
@@ -140,9 +138,6 @@ export function TodayView() {
 
   return (
     <div className="home" data-mode={mode}>
-      {dropping && (
-        <div className="drop-veil"><p className="font-display">{tr(locale, '放下来，我来认', 'Drop it, I will look')}</p></div>
-      )}
       <section ref={top} className="home-first">
         <div className="home-stage">
           <div className="home-egg">

@@ -3,6 +3,7 @@ import { deviceIsOnBeijingTime } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { NEWS_VERSION, SAYINGS } from '@/lib/news';
 import { useLocale } from '@/lib/useLocale';
+import { openAiSettings } from '@/store/useAsk';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Modal } from '@/components/ui/Primitives';
 
@@ -58,7 +59,7 @@ export function WhatsNewModal() {
           label: tr(locale, '去填 Key', 'Add a key'),
           run: () => {
             close();
-            setActiveTab('ai');
+            openAiSettings();
           },
         },
       }),

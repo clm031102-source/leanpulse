@@ -767,7 +767,7 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
   backdrop-filter: blur(5px);
 }
 
-.drop-veil p {
+.drop-veil h2 {
   display: grid;
   width: min(66vmin, 460px);
   aspect-ratio: 1;

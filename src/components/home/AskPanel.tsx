@@ -9,7 +9,7 @@ import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
-import { pickPhotos, useAsk } from '@/store/useAsk';
+import { openAiSettings, pickPhotos, useAsk } from '@/store/useAsk';
 import { ActionConfirmCard, MealReceipt } from '@/components/ai/ReplyCards';
 import { RichChatText } from '@/components/ai/RichChatText';
 import { useHealthContext } from '@/components/ai/useHealthContext';
@@ -129,6 +129,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
   return (
     <>
       <PanelHead title={title} onClose={onClose} />
+      <p role="status" className="sr-only">{title}</p>
       {question && <p className="mt-2 text-sm leading-relaxed text-ink-2">{question}</p>}
       {count > 0 && <div className="prints" data-reading={reading || undefined}>
         {Array.from({ length: Math.min(count, MOST) }, (_, i) => {
@@ -142,7 +143,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
       </div>}
 
       {reading && (
-        <p role="status" className="mt-4 flex items-center gap-4 text-sm leading-relaxed text-ink-2">
+        <p className="mt-4 flex items-center gap-4 text-sm leading-relaxed text-ink-2">
           {count === 0 && <span className="thinking shrink-0" aria-hidden="true"><i /><i /><i /></span>}
           {tr(locale, '通常要几秒，先去做别的也行。', 'A few seconds, usually. Go on with something else if you like.')}
         </p>
@@ -152,7 +153,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
           <p role="alert" className="mt-3 text-sm leading-relaxed text-ink-2">{wrong}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={again}>{asked ? tr(locale, '再看一次', 'Try again') : tr(locale, '换一张', 'Pick another')}</Button>
-            <Button variant="subtle" onClick={talk}>{tr(locale, '看看 AI 设置', 'AI settings')}</Button>
+            <Button variant="subtle" onClick={openAiSettings}>{tr(locale, '看看 AI 设置', 'AI settings')}</Button>
           </div>
         </>
       )}

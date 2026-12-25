@@ -296,6 +296,7 @@ describe('the assistant, on the first page', () => {
   const KEY = 'leanpulse-ai-vision-config-v1';
   const dish = () => new File(['x'], 'dish.jpg', { type: 'image/jpeg' });
   const files = () => ({ types: ['Files'], files: [dish()], items: [{ kind: 'file', type: 'image/jpeg', getAsFile: dish }] });
+  const titled = (name: string) => screen.findByRole('heading', { name }, { timeout: 5000 });
   const picker = () => document.querySelector<HTMLInputElement>('[data-photos=album]')!;
   const pick = () => fireEvent.change(picker(), { target: { files: [dish()] } });
   const noodles = { name: '牛肉面', mealType: 'dinner', grams: 500, servingLabel: '1碗', calories: 540, protein: 25, carbs: 80, fat: 12 };
@@ -347,7 +348,7 @@ describe('the assistant, on the first page', () => {
     expect(screen.getByLabelText('咕噜咕噜饼 的蛋白质')).toHaveValue(9);
     expect(screen.getByText('AI 估的，不对就改')).toBeInTheDocument();
     expect(screen.queryByText('是不是')).toBeNull();
-    expect(Number(figure())).toBe(left - 320);
+    await waitFor(() => expect(Number(figure())).toBe(left - 320));
     fireEvent.keyDown(line, { key: 'Enter' });
     expect(s().foodLogs[0]).toMatchObject({ name: '咕噜咕噜饼', calories: 320, protein: 9, carbs: 80, fat: 12 });
   });
@@ -362,12 +363,12 @@ describe('the assistant, on the first page', () => {
     const reply = await fetch('');
     vi.mocked(fetch).mockImplementation(() => new Promise((done) => { answer = () => done(reply); }));
     pick();
-    expect(await screen.findByText('正在看这张照片', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await titled('正在看这张照片')).toBeInTheDocument();
     expect(await screen.findByAltText('图1')).toBeInTheDocument();
     expect(Number(figure())).toBe(left);
     act(answer);
-    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
-    expect(Number(figure())).toBe(left - 540);
+    expect(await titled('看出来 1 样')).toBeInTheDocument();
+    await waitFor(() => expect(Number(figure())).toBe(left - 540));
     expect(document.querySelector('[data-label]')!.textContent).toBe('吃完还能吃');
     expect(kcalToday()).toBe(before);
     fireEvent.click(within(document.querySelector('.console')!).getByRole('button', { name: '记上' }));
@@ -385,7 +386,7 @@ describe('the assistant, on the first page', () => {
     expect(screen.getByText('放下来，我来认')).toBeInTheDocument();
     fireEvent.drop(plate, { dataTransfer: files() });
     expect(screen.queryByText('放下来，我来认')).toBeNull();
-    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
+    expect(await titled('看出来 1 样')).toBeInTheDocument();
     tap('收起');
     const line = screen.getByRole('textbox', { name: '用一句话记录' });
     fireEvent.focus(line);
@@ -398,11 +399,12 @@ describe('the assistant, on the first page', () => {
   it('says what went wrong, and looks again', async () => {
     answers('', 500);
     pick();
-    expect(await screen.findByText('这次没看成')).toBeInTheDocument();
+    expect(await titled('这次没看成')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('500');
+    expect(screen.getByRole('button', { name: '看看 AI 设置' })).toBeInTheDocument();
     answers(found([noodles, { ...noodles, name: '卤蛋', calories: 80 }]));
     tap('再看一次');
-    expect(await screen.findByText('看出来 2 样')).toBeInTheDocument();
+    expect(await titled('看出来 2 样')).toBeInTheDocument();
     expect(asked().filter((p: { type: string }) => p.type === 'image_url')).toHaveLength(1);
   });
 
@@ -411,13 +413,34 @@ describe('the assistant, on the first page', () => {
     act(() => s().setActiveTab('trends'));
     await waitFor(() => expect(useCoachChat.getState().messages).toHaveLength(2));
     act(() => s().setActiveTab('dashboard'));
-    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
+    expect(await titled('看出来 1 样')).toBeInTheDocument();
   });
 
-  it('asks for a key on its own page when there is none yet', () => {
+  it('takes a photo dropped on any other page, and shows it on the first', async () => {
+    act(() => s().setActiveTab('trends'));
+    await waitFor(() => expect(document.querySelector('.home')).toBeNull(), { timeout: 5000 });
+    fireEvent.dragEnter(document.body, { dataTransfer: files() });
+    expect(screen.getByText('放下来，我来认')).toBeInTheDocument();
+    fireEvent.drop(document.body, { dataTransfer: files() });
+    expect(await titled('看出来 1 样')).toBeInTheDocument();
+    expect(s().activeTab).toBe('dashboard');
+  });
+
+  it('goes on with what had to wait for a key, as soon as there is one', async () => {
+    localStorage.removeItem(KEY);
+    pick();
+    fireEvent.change(await screen.findByLabelText('API Key', {}, { timeout: 5000 }), { target: { value: 'sk-new' } });
+    await screen.findByAltText('图1');
+    expect(fetch).not.toHaveBeenCalled();
+    tap('保存');
+    expect(await titled('看出来 1 样')).toBeInTheDocument();
+    expect(s().activeTab).toBe('dashboard');
+  });
+
+  it('asks for a key where one is entered, when there is none yet', async () => {
     localStorage.removeItem(KEY);
     tap('拍照识别');
-    expect(s().activeTab).toBe('ai');
+    expect(await screen.findByText(/识图用的是你自己的 AI 账号/)).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 });

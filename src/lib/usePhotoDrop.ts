@@ -3,7 +3,7 @@ import { takePhotos } from '@/store/useAsk';
 
 const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
-/** Images can be dropped anywhere on the page, or pasted without choosing a box first. Says whether some are being held over it */
+/** Images can be dropped anywhere in the window, or pasted without choosing a box first. Says whether some are being held over it */
 export function usePhotoDrop(off: boolean): boolean {
   const [over, setOver] = useState(false);
   useEffect(() => {

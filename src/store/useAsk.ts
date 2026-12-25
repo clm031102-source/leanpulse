@@ -41,9 +41,15 @@ export function takePhotos(files: ArrayLike<File>, text = ''): boolean {
 
 export const pickPhotos = (from: 'album' | 'camera') => document.querySelector<HTMLInputElement>(`[data-photos=${from}]`)?.click();
 
-/** From any page: the picker of the device, or the assistant when a key has to be entered first */
+/** Where the key is entered, opened at it */
+export function openAiSettings() {
+  useAsk.setState({ ...NOTHING, waiting: { files: [], text: '', at: 'ai' } });
+  goTo('ai');
+}
+
+/** From any page: the picker of the device, or the settings when a key has to be entered first */
 export function askForPhotos() {
-  if (!hasAiKey()) return goTo('ai');
+  if (!hasAiKey()) return openAiSettings();
   if (!/android/i.test(navigator.userAgent)) return pickPhotos('album');
   goTo('dashboard');
   useAsk.setState({ ...NOTHING, choosing: true });

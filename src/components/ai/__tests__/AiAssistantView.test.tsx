@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AiAssistantView } from '@/components/ai/AiAssistantView';
 import { parseAiExtractionJson } from '@/lib/aiScreenshotImport';
 import { useCoachChat } from '@/store/useCoachChat';
@@ -64,5 +64,40 @@ describe('AI meal receipts and confirmation', () => {
     expect(useAsk.getState().waiting).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(useCoachChat.getState().messages).toEqual([]);
+  });
+
+  describe('the key', () => {
+    const answer = (body: object, status = 200) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
+    const enter = async (key: string) => {
+      fireEvent.click(screen.getByRole('button', { name: '填 API Key' }));
+      fireEvent.change(screen.getByLabelText('API Key'), { target: { value: key } });
+      fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    };
+    afterEach(() => localStorage.removeItem('leanpulse-ai-vision-config-v1'));
+
+    it('is saved and tried with one button, and the settings are gone when it works', async () => {
+      answer({ choices: [{ message: { content: 'OK' } }], data: [] });
+      render(<AiAssistantView />);
+      await enter('sk-good');
+      await waitFor(() => expect(screen.queryByLabelText('API Key')).toBeNull());
+      expect(JSON.parse(localStorage.getItem('leanpulse-ai-vision-config-v1')!)).toMatchObject({ apiKey: 'sk-good', providerId: 'deepseek' });
+      expect(useHealthStore.getState().toast?.message).toBe('连上了，可以拍照和提问了');
+    });
+
+    it('is kept when it does not work, and the reason is said right there', async () => {
+      answer({ error: { message: 'no' } }, 401);
+      render(<AiAssistantView />);
+      await enter('sk-bad');
+      expect(await screen.findByRole('alert')).toHaveTextContent('存下了，但没连上。密钥无效或已过期 (401)');
+      expect(JSON.parse(localStorage.getItem('leanpulse-ai-vision-config-v1')!).apiKey).toBe('sk-bad');
+    });
+
+    it('is all that has to be entered, unless the provider is one of their own', () => {
+      render(<AiAssistantView />);
+      fireEvent.click(screen.getByRole('button', { name: '填 API Key' }));
+      expect(screen.getByLabelText('接口地址')).not.toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /自定义/ }));
+      expect(screen.getByLabelText('接口地址')).toBeVisible();
+    });
   });
 });

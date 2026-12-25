@@ -3,37 +3,32 @@ import {
   ArrowUp,
   Camera,
   Copy,
-  ExternalLink,
   ImagePlus,
   Loader2,
-  Wifi,
   X,
 } from 'lucide-react';
 import {
-  AI_PROVIDER_PRESETS,
-  clearStoredApiKey,
   compressImageToDataUrl,
   loadAiConfig,
-  maskApiKey,
-  saveAiConfig,
   type AiVisionConfig,
 } from '@/lib/aiScreenshotImport';
 import {
   SEVEN_PHOTO_DEMO_REPLY,
-  testAiConnection,
   type AiChatMessage,
   type ChatImageAttachment,
 } from '@/lib/aiCoachChat';
 import { useGrow } from '@/lib/useGrow';
 import { useAbove } from '@/lib/useAbove';
 import { useLocale } from '@/lib/useLocale';
+import { cn } from '@/lib/cn';
 import { tr } from '@/lib/i18n';
 import { formatTime } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
-import { putAway, useAsk } from '@/store/useAsk';
+import { ask, putAway, takePhotos, useAsk } from '@/store/useAsk';
 import { Headline } from '@/components/home/bits';
-import { Button, Card } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui/Primitives';
+import { KeyCard } from '@/components/ai/KeyCard';
 import { ActionConfirmCard, MealReceipt } from '@/components/ai/ReplyCards';
 import { RichChatText } from '@/components/ai/RichChatText';
 import { useHealthContext } from '@/components/ai/useHealthContext';
@@ -50,12 +45,6 @@ export function AiAssistantView() {
 
   const [config, setConfig] = useState<AiVisionConfig>(() => loadAiConfig());
   const [showConfig, setShowConfig] = useState(false);
-  const [testingConn, setTestingConn] = useState(false);
-  const [connStatus, setConnStatus] = useState<{
-    ok: boolean;
-    message: string;
-    models?: string[];
-  } | null>(null);
 
   const { messages, sending, setMessages } = useCoachChat();
   const [inputText, setInputText] = useState('');
@@ -112,13 +101,27 @@ export function AiAssistantView() {
   const kept = useAsk((s) => (s.waiting?.at === 'ai' ? s.waiting : null));
   const attach = useRef(attachFiles);
   useEffect(() => { attach.current = attachFiles; });
+  const waited = useRef(kept);
   useEffect(() => {
     if (!kept) return;
+    waited.current = kept;
     putAway();
     setShowConfig(true);
     if (kept.text) setInputText(kept.text);
     void attach.current(kept.files);
   }, [kept]);
+
+  /** There is a key now: what was waiting for it goes back to where it came from, unless it has been changed since */
+  const connected = () => {
+    setShowConfig(false);
+    const from = waited.current;
+    waited.current = null;
+    if (!from || inputText !== from.text || pendingImages.length !== from.files.length) return;
+    setInputText('');
+    setPendingImages([]);
+    if (from.files.length > 0) takePhotos(from.files, from.text);
+    else if (from.text) ask(from.text);
+  };
 
   const handlePaste = async (e: React.ClipboardEvent) => {
     const files: File[] = [];
@@ -138,21 +141,6 @@ export function AiAssistantView() {
     setPendingImages((prev) =>
       prev.filter((i) => i.id !== id).map((img, idx) => ({ ...img, label: photo(idx + 1) })),
     );
-  };
-
-  const handleSaveConfig = () => {
-    saveAiConfig(config);
-    setShowConfig(false);
-    showToast(tr(locale, '已保存，Key 只存在这台设备', 'Saved. The key stays on this device'));
-  };
-
-  const handleTestConn = async () => {
-    saveAiConfig(config);
-    setTestingConn(true);
-    setConnStatus(null);
-    const res = await testAiConnection(config);
-    setConnStatus(res);
-    setTestingConn(false);
   };
 
   const handleSend = async (overrideText?: string) => {
@@ -213,11 +201,17 @@ export function AiAssistantView() {
   const frame = useRef<HTMLDivElement>(null);
   // The talk fills what the head and the notices leave of the screen
   useAbove(frame);
-  const activePreset =
-    AI_PROVIDER_PRESETS.find((p) => p.id === config.providerId) ?? AI_PROVIDER_PRESETS[0];
 
   return (
-    <div ref={frame} className="chat">
+    <div
+      ref={frame}
+      className="chat"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void attachFiles(e.dataTransfer.files);
+      }}
+    >
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="min-w-0 text-sm text-ink-2">
           {healthContext.remainingCalories >= 0
@@ -236,180 +230,13 @@ export function AiAssistantView() {
         </div>
       </div>
 
-      {showConfig && (
-      <Card className="row-in mb-4 max-h-[60%] shrink-0 overflow-y-auto">
-          <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="max-w-[62ch] text-ink-2">
-                {tr(
-                  locale,
-                  '识图用的是你自己的 AI 账号。选一家，把它给你的 Key 粘进来就能用，费用由那家按用量收。',
-                  'Photos are read with your own AI account. Pick a provider and paste its key; it bills you by use.',
-                )}
-              </span>
-              {activePreset.docUrl && (
-                <a
-                  href={activePreset.docUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-water-t hover:underline"
-                >
-                  {tr(locale, '去拿 Key', 'Get a key')} <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {AI_PROVIDER_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      providerId: p.id,
-                      baseUrl: p.baseUrl,
-                      model: p.model,
-                    }))
-                  }
-                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                    config.providerId === p.id
-                      ? 'border-yolk bg-yolk/18 text-yolk-t'
-                      : 'border-line bg-panel text-ink-2'
-                  }`}
-                >
-                  {tr(locale, p.nameZh, p.nameEn)}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs text-ink-2">API Key</label>
-                <input
-                  type="password"
-                  value={config.apiKey}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
-                  placeholder={activePreset.keyPlaceholder}
-                  className="w-full rounded-xl border border-line bg-panel px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-ink-2">{tr(locale, '模型', 'Model')}</label>
-                <input
-                  value={config.model}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, model: e.target.value }))}
-                  className="w-full rounded-xl border border-line bg-panel px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-ink-2">{tr(locale, '接口地址', 'Endpoint')}</label>
-                <input
-                  value={config.baseUrl}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, baseUrl: e.target.value }))}
-                  className="w-full rounded-xl border border-line bg-panel px-3 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            {connStatus && (
-              <div
-                className={`space-y-2 rounded-xl px-3 py-2 text-xs ${
-                  connStatus.ok
-                    ? 'border border-yolk/30 bg-yolk/13 text-yolk-t'
-                    : 'border border-chili/30 bg-chili/13 text-chili-t'
-                }`}
-              >
-                <div>{connStatus.message}</div>
-                {connStatus.models && connStatus.models.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-xs text-ink-3">{tr(locale, '你的账号能用这些，点一下切换：', 'Your account can use these. Tap to switch:')}</span>
-                    {connStatus.models.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setConfig((prev) => ({ ...prev, model: m }))}
-                        className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-xs ${
-                          config.model === m
-                            ? 'border-yolk bg-yolk text-on-yolk font-bold'
-                            : 'border-line bg-panel text-ink'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-ink">
-                <input
-                  type="checkbox"
-                  checked={Boolean(config.sessionOnly)}
-                  onChange={(e) => {
-                    const next = { ...config, sessionOnly: e.target.checked };
-                    setConfig(next);
-                    saveAiConfig(next);
-                    showToast(
-                      e.target.checked
-                        ? tr(locale, '关掉应用后 Key 会被清除', 'The key is forgotten when the app closes')
-                        : tr(locale, 'Key 会存在这台设备上，不会上传', 'The key stays on this device and is never uploaded'),
-                    );
-                  }}
-                  className=""
-                />
-                <span>
-                  {tr(locale, '关掉就忘记 Key', 'Forget the key on close')}
-                  <span className="ml-1.5 text-ink-3">{tr(locale, '在别人的电脑上用时勾选', 'for a computer that is not yours')}</span>
-                </span>
-              </label>
-
-              {config.apiKey.trim() && (
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-ink-3">
-                    {tr(locale, '当前：', 'Now: ')}{maskApiKey(config.apiKey)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearStoredApiKey();
-                      setConfig((prev) => ({ ...prev, apiKey: '' }));
-                      setConnStatus(null);
-                      showToast(tr(locale, 'Key 已从这台设备删除', 'Key removed from this device'));
-                    }}
-                    className="cursor-pointer rounded-md border border-chili/30 bg-chili/13 px-2 py-0.5 text-xs font-medium text-chili-t transition hover:bg-chili/23"
-                  >
-                    {tr(locale, '删除 Key', 'Remove key')}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-xs text-ink-3">
-                {tr(locale, 'Key 只存在这台设备，直接发给你选的那家，备份和同步都不会带上它。', 'The key stays here and goes straight to the provider you chose. Backups and sync leave it out.')}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="subtle" onClick={handleTestConn} disabled={testingConn}>
-                  {testingConn ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
-                  {tr(locale, '测试一下', 'Test')}
-                </Button>
-                <Button size="sm" onClick={handleSaveConfig}>
-                  {tr(locale, '保存', 'Save')}
-                </Button>
-              </div>
-            </div>
-          </div>
-      </Card>
-      )}
+      {showConfig && <KeyCard config={config} setConfig={setConfig} onDone={connected} />}
 
       <div className="chat-log no-scrollbar space-y-4">
           {messages.length === 0 ? (
             <div className="flex min-h-full flex-col items-start justify-end pb-3">
-              <Headline text={tr(locale, '拍下来，我来算', 'Snap it, I will count')} className="text-[34px] leading-tight sm:text-[46px]" />
-              <p className="mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-2">
+              <Headline text={tr(locale, '拍下来，我来算', 'Snap it, I will count')} className={cn('text-[34px] leading-tight sm:text-[46px]', showConfig && 'max-sm:hidden')} />
+              <p className={cn('mt-2 max-w-[46ch] text-sm leading-relaxed text-ink-2', showConfig && 'max-sm:hidden')}>
                 {tr(locale, '发张照片，或者直接说', 'Send a photo, or just say ')}
                 <span className="text-ink">{tr(locale, '“我刚吃了两个鸡蛋，喝了 250ml 牛奶”', '“110g egg, 250ml milk”')}</span>
                 {tr(locale, '。照片会先请你核对，记错了能整餐撤销。', '. Photos are checked with you first, and a whole meal can be undone.')}
@@ -542,14 +369,7 @@ export function AiAssistantView() {
         </div>
 
         {/* Bottom Composer Dock */}
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            void attachFiles(e.dataTransfer.files);
-          }}
-          className="shrink-0 pt-3"
-        >
+        <div className="shrink-0 pt-3">
           {/* Hidden Album (multi-select) + Camera inputs */}
           <input
             ref={albumInputRef}

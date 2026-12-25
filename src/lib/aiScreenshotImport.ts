@@ -18,7 +18,6 @@ export interface AiProviderPreset {
   badge: string;
   baseUrl: string;
   model: string;
-  keyPlaceholder: string;
   docUrl: string;
   noteZh: string;
 }
@@ -31,7 +30,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     badge: '默认推荐 · 支持直连',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-flash',
-    keyPlaceholder: 'sk-xxxxxxxxxxxxxxxxxxxxxxxx',
     docUrl: 'https://platform.deepseek.com/api_keys',
     noteZh: '官方原生多模态模型 deepseek-flash，浏览器与 iPhone 直连可用（已实测支持 CORS）。',
   },
@@ -42,7 +40,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     badge: '提供免费识图额度',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     model: 'glm-4v-flash',
-    keyPlaceholder: 'API Key',
     docUrl: 'https://open.bigmodel.cn/',
     noteZh: '国内访问极快，glm-4v-flash 识图识别中文外卖截图与营养表准确率高。',
   },
@@ -53,7 +50,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     badge: '多模型聚合',
     baseUrl: 'https://api.siliconflow.cn/v1',
     model: 'Qwen/Qwen2.5-VL-72B-Instruct',
-    keyPlaceholder: 'sk-xxxxxxxxxxxxxxxx',
     docUrl: 'https://cloud.siliconflow.cn/',
     noteZh: '国内节点直连，支持 Qwen2.5-VL、DeepSeek-VL 等高阶视觉模型。',
   },
@@ -64,7 +60,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     badge: '中文图文极强',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     model: 'qwen-vl-max',
-    keyPlaceholder: 'sk-xxxxxxxxxxxxxxxx',
     docUrl: 'https://bailian.console.aliyun.com/',
     noteZh: '对美团/饿了么/体脂秤中文复杂截图版面理解非常稳定。',
   },
@@ -75,7 +70,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     badge: 'BYOK / 自建中转',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-flash',
-    keyPlaceholder: 'API Key',
     docUrl: '',
     noteZh: '兼容任意 OpenAI Chat Completions 视觉格式接口（OpenRouter / OneAPI / 自建代理）。',
   },
