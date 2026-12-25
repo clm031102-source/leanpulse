@@ -55,12 +55,12 @@ export function Tokens({ data, meal, stage, children }: {
             type="button"
             className="token"
             title={t.items.map((i) => foodLabel(i, locale)).join(tr(locale, '、', ', '))}
-            aria-label={tr(locale, `记上${name}，${Math.round(t.calories)} 千卡`, `Log ${name}, ${Math.round(t.calories)} kcal`)}
             onClick={(e) => take(t, e.currentTarget.getBoundingClientRect())}
           >
             <MiniStack food={t} />
-            <span className="truncate">{name}</span>
-            <span className="tabular-nums text-ink-2">{Math.round(t.calories)}</span>
+            <span className="sr-only">{tr(locale, '记上', 'Log')} </span>
+            <span className="truncate">{name}</span>{' '}
+            <span className="tabular-nums text-ink-2">{Math.round(t.calories)}<span className="sr-only"> {tr(locale, '千卡', 'kcal')}</span></span>
           </button>
         );
       })}

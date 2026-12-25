@@ -29,7 +29,7 @@ describe('everything a day needs, on the first page and in place', () => {
   it('logs a usual food with one tap, into the meal of this hour', () => {
     const before = kcalToday();
     const first = within(screen.getByRole('group', { name: '点一下就记上' })).getAllByRole('button', { name: /^记上/ })[0];
-    const kcal = Number(first.getAttribute('aria-label')!.match(/，([\d,]+) 千卡/)![1]);
+    const kcal = Number(first.textContent!.match(/([\d,]+) 千卡$/)![1]);
     fireEvent.click(first);
     expect(kcalToday()).toBe(before + kcal);
     expect(s().foodLogs[0]).toMatchObject({ date: TODAY, mealType: 'dinner' });
