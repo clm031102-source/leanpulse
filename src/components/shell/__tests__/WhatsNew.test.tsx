@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WhatsNewModal } from '@/components/modals/WhatsNewModal';
 import { WhatsNewNotice } from '@/components/shell/WhatsNew';
@@ -52,7 +52,7 @@ describe('the notice after an update', () => {
     expect(notice()).toBeNull();
     // They set themselves up and log a first meal, now and after opening the app again
     fireEvent.click(document.body);
-    oldHand();
+    act(() => oldHand());
     unmount();
     render(<WhatsNewNotice />);
     expect(notice()).toBeNull();

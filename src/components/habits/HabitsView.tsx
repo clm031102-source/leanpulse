@@ -1,12 +1,13 @@
 import { isAutoHabit } from '@/lib/autoHabits';
 import { habitLabel, habitNote } from '@/lib/labels';
 import { useCheckIns } from '@/lib/useCheckIns';
+import { useStreak } from '@/lib/useStreak';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
 import { tr } from '@/lib/i18n';
-import { computeHabitStreakStats, recentChange } from '@/lib/nutrition';
+import { recentChange } from '@/lib/nutrition';
 import { formatWeightDelta } from '@/lib/units';
 import { places } from '@/lib/places';
 import { useDayData, useDayMarks, useWeightSeries } from '@/lib/useDayData';
@@ -119,10 +120,7 @@ export function HabitsView() {
   const [managing, setManaging] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
 
-  const streak = useMemo(
-    () => computeHabitStreakStats(habits, habitCheckIns, foodLogs, waterLogs, freezeDates, today),
-    [habits, habitCheckIns, foodLogs, waterLogs, freezeDates, today],
-  );
+  const streak = useStreak(today);
   // The first thing they logged, whatever it was
   const since = useMemo(
     () => foodLogs.reduce((min, f) => (f.date < min ? f.date : min), Object.keys(habitCheckIns).filter((d) => habitCheckIns[d].length > 0).sort()[0] ?? today),

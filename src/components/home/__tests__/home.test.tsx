@@ -206,3 +206,80 @@ describe('the wall on the first page', () => {
     expect(s().selectedDate).toBe('2026-12-20');
   });
 });
+
+describe('the moment today counts', () => {
+  const pill = () => document.querySelector('.streak-up')?.textContent ?? null;
+  it('says how many days in a row it makes, once', () => {
+    expect(s().waterLogs.some((w) => w.date === TODAY)).toBe(true);
+    act(() => useHealthStore.setState({ waterLogs: s().waterLogs.filter((w) => w.date !== TODAY), habitCheckIns: {} }));
+    expect(pill()).toBeNull();
+    tap(/^喝水/);
+    expect(pill()).toMatch(/^连续 \d+ 天$/);
+    act(() => s().clearToast());
+    expect(pill()).toBeNull();
+    tap(/^喝水/);
+    expect(pill()).toBeNull();
+  });
+  it('is not mistaken for records that arrive from elsewhere', () => {
+    act(() => useHealthStore.setState({ waterLogs: s().waterLogs.filter((w) => w.date !== TODAY), habitCheckIns: {}, toast: null }));
+    act(() => useHealthStore.setState({ waterLogs: [...s().waterLogs, { id: 'w', date: TODAY, amountMl: 250, timestamp: 0 }] }));
+    expect(pill()).toBeNull();
+  });
+});
+
+describe('turning the day with a finger', () => {
+  const egg = () => document.querySelector('.egg-slide')!;
+  const swipe = (by: [number, number], on: Element = egg(), pointerType = 'touch') => {
+    const at = { pointerId: 1, pointerType, isPrimary: true };
+    fireEvent.pointerDown(on, { ...at, clientX: 200, clientY: 300 });
+    for (let i = 1; i <= 6; i++) fireEvent.pointerMove(on, { ...at, clientX: 200 + (by[0] * i) / 6, clientY: 300 + (by[1] * i) / 6 });
+    fireEvent.pointerUp(on, { ...at, clientX: 200 + by[0], clientY: 300 + by[1] });
+  };
+
+  it('goes a day back to the right and a day on to the left', () => {
+    swipe([120, 6]);
+    expect(s().selectedDate).toBe('2026-12-23');
+    swipe([-120, -4]);
+    swipe([-120, 10]);
+    expect(s().selectedDate).toBe('2026-12-25');
+  });
+
+  it('stays for a small push, for scrolling, and for a mouse', () => {
+    swipe([30, 2]);
+    swipe([50, 140]);
+    swipe([120, 6], egg(), 'mouse');
+    expect(s().selectedDate).toBe(TODAY);
+  });
+
+  it('leaves alone what is moved by hand on the ring', () => {
+    swipe([120, 6], screen.getByRole('slider', { name: '拖动太阳，回看这一天' }));
+    swipe([120, 6], button(/^体重/));
+    expect(s().selectedDate).toBe(TODAY);
+  });
+
+  it('is off while something is being set', () => {
+    tap(/^体重/);
+    swipe([120, 6]);
+    expect(s().selectedDate).toBe(TODAY);
+  });
+});
+
+describe('what the sun is for', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.removeItem('leanpulse-knows');
+    render(<App />);
+  });
+  const hint = () => document.querySelector('.stage-hint')?.textContent ?? null;
+
+  it('is written along the way ahead until someone has dragged it', () => {
+    expect(hint()).toBe('拖动太阳，回看这一天');
+    const sun = screen.getByRole('slider', { name: '拖动太阳，回看这一天' });
+    fireEvent.keyDown(sun, { key: 'ArrowLeft' });
+    fireEvent.keyDown(sun, { key: 'Escape' });
+    expect(hint()).toBeNull();
+    cleanup();
+    render(<App />);
+    expect(hint()).toBeNull();
+  });
+});

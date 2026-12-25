@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   useHealthStore.getState().resetToFreshProfile();
 });

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { buzz } from '@/lib/buzz';
 import { calm } from '@/lib/motion';
 
 /**
@@ -48,7 +49,7 @@ export function Tape({ value, min, max, step, gap = 9, every = 10, label, text, 
     const i = Math.max(0, Math.min(count, Math.round(el.scrollLeft / gap)));
     if (i !== now.current.at) {
       own.current = true;
-      if ((i - lead) % every === 0) navigator.vibrate?.(4);
+      if ((i - lead) % every === 0) buzz(4);
       now.current.onChange(valueAt(i));
     }
     window.clearTimeout(rest.current);

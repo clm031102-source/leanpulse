@@ -1,3 +1,4 @@
+import { buzz } from '@/lib/buzz';
 import { toHhMm } from '@/lib/clock';
 import { calm, easeInOut } from '@/lib/motion';
 import type { DayDialModel } from '@/lib/dayClock';
@@ -271,7 +272,9 @@ export class StageEngine {
     const fast = this.still ? 1e3 : 1;
     this.figure = ease(this.figure, center.kcal, 9 * fast, dt, 0.5);
     const proteinTo = this.landed.protein / Math.max(1, day.targetProtein);
+    const was = this.protein;
     this.protein = ease(this.protein, proteinTo, 6 * fast, dt, 1e-3);
+    if (was < 0.995 && this.protein >= 0.995 && !this.still && !this.play && this.held === null) this.closeRing();
     const overTo = this.landed.kcal > day.targetKcal + 0.5 ? 1 : 0;
     this.over = ease(this.over, overTo, 5 * fast, dt, 0.01);
     if (this.visible) this.paint(center);
@@ -279,6 +282,15 @@ export class StageEngine {
       this.play !== null || this.queue.length > 0 || this.sim.busy || this.aliveFor > 0 ||
       this.figure !== center.kcal || this.protein !== proteinTo || this.over !== overTo
     );
+  }
+
+  /** Enough protein: a gleam runs once around the ring */
+  private closeRing() {
+    this.parts.svg.querySelector('[data-gleam]')?.animate?.(
+      [{ strokeDashoffset: 0, opacity: 0 }, { opacity: 0.95, offset: 0.15 }, { opacity: 0.95, offset: 0.8 }, { strokeDashoffset: -100, opacity: 0 }],
+      { duration: 1100, easing: 'cubic-bezier(.45, 0, .3, 1)' },
+    );
+    buzz([10, 50, 16]);
   }
 
   private ghost(day: StageDay) {

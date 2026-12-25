@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { tr } from '@/lib/i18n';
 import { leave } from '@/lib/leave';
+import { useStreak, useStreakUp } from '@/lib/useStreak';
+import { toLocalIsoDate } from '@/lib/date';
 
 export function UndoToast() {
   const toast = useHealthStore((s) => s.toast);
@@ -16,6 +18,11 @@ export function UndoToast() {
     const timer = window.setTimeout(() => clearToast(), toast.undo ? 6500 : 3500);
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
+
+  // The one that makes today count brings the days in a row with it
+  const today = toLocalIsoDate();
+  const [up, setUp] = useState<{ days: number; toast: string } | null>(null);
+  useStreakUp(useStreak(today).currentStreak, today, (days, id) => setUp({ days, toast: id }));
 
   const pill = useRef<HTMLDivElement>(null);
   const id = toast?.id;
@@ -36,7 +43,7 @@ export function UndoToast() {
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-4 z-[70] flex justify-center ${inChat ? 'safe-top top-0' : onHome ? 'top-[max(0.6rem,env(safe-area-inset-top))] md:bottom-6 md:top-auto' : 'bottom-24 md:bottom-6'}`}
+      className={`pointer-events-none fixed inset-x-4 z-[70] flex flex-col items-center gap-2 ${inChat ? 'safe-top top-0' : onHome ? 'top-[max(0.6rem,env(safe-area-inset-top))] md:bottom-6 md:top-auto' : 'bottom-24 md:bottom-6'}`}
     >
       {toast && !(inChat && toast.mealReceipt) && (
         <div
@@ -60,6 +67,15 @@ export function UndoToast() {
             <span className="w-2" />
           )}
         </div>
+      )}
+      {toast && up?.toast === toast.id && (
+        <p className="streak-up">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.6" fill="var(--on-yolk)" />
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <path key={a} d="M12 4.4V1.6" transform={`rotate(${a} 12 12)`} stroke="var(--on-yolk)" strokeWidth="2.4" strokeLinecap="round" />)}
+          </svg>
+          {tr(locale, `连续 ${up.days} 天`, `${up.days} days in a row`)}
+        </p>
       )}
     </div>
   );

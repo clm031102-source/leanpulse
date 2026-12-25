@@ -1,11 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { tr } from '@/lib/i18n';
-import { computeHabitStreakStats } from '@/lib/nutrition';
-import { useCheckIns } from '@/lib/useCheckIns';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useMedia } from '@/lib/useMedia';
 import type { NextSteps } from '@/lib/useNextSteps';
+import { useStreak } from '@/lib/useStreak';
 import { useHealthStore } from '@/store/useHealthStore';
 import { DayWall } from '@/components/habits/DayWall';
 import { Button } from '@/components/ui/Primitives';
@@ -42,17 +41,10 @@ function WeekNote({ data, pool }: { data: DayData; pool: NextSteps['pool'] }) {
 export function StreakScene({ data, next }: { data: DayData; next: NextSteps }) {
   const locale = useLocale();
   const wide = useMedia('(min-width: 1024px)');
-  const habits = useHealthStore((s) => s.habits);
   const foodLogs = useHealthStore((s) => s.foodLogs);
-  const waterLogs = useHealthStore((s) => s.waterLogs);
-  const freezeDates = useHealthStore((s) => s.streakFreezeDates);
-  const { all: checkIns } = useCheckIns();
   const [poster, setPoster] = useState(false);
   const { today } = data;
-  const streak = useMemo(
-    () => computeHabitStreakStats(habits, checkIns, foodLogs, waterLogs, freezeDates, today).currentStreak,
-    [habits, checkIns, foodLogs, waterLogs, freezeDates, today],
-  );
+  const streak = useStreak(today).currentStreak;
   const hasEarlier = foodLogs.some((f) => f.date < today);
   return (
     <div className="scene">

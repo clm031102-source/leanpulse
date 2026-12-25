@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addDaysIso } from '@/lib/date';
 import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
-import { tr } from '@/lib/i18n';
+import { dayWord, tr } from '@/lib/i18n';
 import { calm } from '@/lib/motion';
 import { kcalForMeal, missedMeals } from '@/lib/nextStep';
 import { useAbove } from '@/lib/useAbove';
 import { useDayData, type DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useNextSteps } from '@/lib/useNextSteps';
+import { useStreak, useStreakUp } from '@/lib/useStreak';
+import { useSwipe } from '@/lib/useSwipe';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { MealType } from '@/types/health';
 import { Console, type Mode, type Panel, type Setting } from '@/components/home/Console';
@@ -45,6 +48,7 @@ function MacroLine({ data, ghost, onClick }: { data: DayData; ghost: { protein: 
 }
 
 export function TodayView() {
+  const locale = useLocale();
   const data = useDayData();
   const next = useNextSteps(data);
   const stage = useRef<StageHandle>(null);
@@ -83,6 +87,20 @@ export function TodayView() {
     if (over || writing || mode === 'setup') window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   }, [mode, writing]);
 
+  // On a phone the day is turned like a page
+  const slide = useRef<HTMLDivElement>(null);
+  const shift = useHealthStore((s) => s.shiftSelectedDate);
+  useSwipe(slide, {
+    off: mode !== 'idle',
+    onTurn: (to) => {
+      shift(to);
+      stage.current?.lean(to * 1.4);
+    },
+    onPush: (by) => stage.current?.lean(Math.max(-0.35, Math.min(0.35, by * -0.03))),
+  });
+
+  useStreakUp(useStreak(data.today).currentStreak, data.today, () => stage.current?.shine());
+
   const show = (p: Panel) => {
     closeQuickLog();
     setQuickWeighOpen(false);
@@ -109,33 +127,37 @@ export function TodayView() {
       <section ref={top} className="home-first">
         <div className="home-stage">
           <div className="home-egg">
-            <Stage
-              ref={stage}
-              data={data}
-              making={settingUp ? making : null}
-              suggestion={suggestion}
-              ghost={ghost}
-              activeKey={activeKey ?? (panel?.kind === 'meal' ? panel.key : null)}
-              onActive={setActiveKey}
-              onPick={(key) => show({ kind: 'meal', key })}
-              onAddAt={(minutes, mealType) => openQuickLog({ minutes, mealType })}
-              onMoveMeal={(meal, minutes) => setFoodTime(meal.items.map((i) => i.id), minutes)}
-            >
-              <Corners
+            <span className="egg-side" aria-hidden="true">{dayWord(addDaysIso(date, -1), data.today, locale)}</span>
+            <span className="egg-side is-next" aria-hidden="true">{dayWord(addDaysIso(date, 1), data.today, locale)}</span>
+            <div ref={slide} className="egg-slide">
+              <Stage
+                ref={stage}
                 data={data}
-                mode={mode}
-                setting={setting}
-                onOpen={(what) => {
-                  if (mode === what) {
-                    show(null);
-                  } else if (what === 'weigh') {
-                    show(null);
-                    setQuickWeighOpen(true);
-                  } else show({ kind: what });
-                }}
-                onSip={(from) => stage.current?.sip(from, isToday ? nowMinutes : 1439)}
-              />
-            </Stage>
+                making={settingUp ? making : null}
+                suggestion={suggestion}
+                ghost={ghost}
+                activeKey={activeKey ?? (panel?.kind === 'meal' ? panel.key : null)}
+                onActive={setActiveKey}
+                onPick={(key) => show({ kind: 'meal', key })}
+                onAddAt={(minutes, mealType) => openQuickLog({ minutes, mealType })}
+                onMoveMeal={(meal, minutes) => setFoodTime(meal.items.map((i) => i.id), minutes)}
+              >
+                <Corners
+                  data={data}
+                  mode={mode}
+                  setting={setting}
+                  onOpen={(what) => {
+                    if (mode === what) {
+                      show(null);
+                    } else if (what === 'weigh') {
+                      show(null);
+                      setQuickWeighOpen(true);
+                    } else show({ kind: what });
+                  }}
+                  onSip={(from) => stage.current?.sip(from, isToday ? nowMinutes : 1439)}
+                />
+              </Stage>
+            </div>
           </div>
           <MacroLine data={data} ghost={ghost} onClick={() => stage.current?.turn()} />
         </div>

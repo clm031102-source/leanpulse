@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { StrengthCard } from '@/components/trends/StrengthCard';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { ExerciseLogEntry } from '@/types/health';
@@ -24,7 +24,7 @@ describe('one lift on the strength card', () => {
   });
 
   it('asks its question the way they are going', () => {
-    const { updateProfile } = useHealthStore.getState();
+    const updateProfile = (patch: { weeklyRateKg: number }) => act(() => useHealthStore.getState().updateProfile(patch));
     updateProfile({ weeklyRateKg: -0.5 });
     show([]).unmount();
     expect(show([]).container.textContent).toContain('怎么知道掉的不是肌肉');

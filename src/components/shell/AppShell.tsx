@@ -22,16 +22,15 @@ import {
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { sampleDay } from '@/data/demoSeed';
-import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
+import { dayWord, getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
 import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
 import { noStreakLabel } from '@/lib/labels';
-import { computeHabitStreakStats } from '@/lib/nutrition';
 import { WhatsNewNotice } from '@/components/shell/WhatsNew';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
 import { reveal } from '@/lib/reveal';
 import { useSaveFile } from '@/lib/useSaveFile';
-import { useCheckIns } from '@/lib/useCheckIns';
+import { useStreak } from '@/lib/useStreak';
 import { storageBlocked } from '@/lib/vaultStorage';
 import { Button, Modal, Segmented } from '@/components/ui/Primitives';
 
@@ -54,14 +53,7 @@ function DayHeading({ today }: { today: string }) {
   const diff = diffDaysIso(today, selected);
   const d = parseIsoDate(selected);
   const dateZh = formatShortDateZh(selected);
-  const word =
-    diff === 0
-      ? tr(locale, '今天', 'Today')
-      : diff === -1
-        ? tr(locale, '昨天', 'Yesterday')
-        : diff === 1
-          ? tr(locale, '明天', 'Tomorrow')
-          : tr(locale, dateZh, d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }));
+  const word = dayWord(selected, today, locale);
   const rest =
     Math.abs(diff) <= 1
       ? tr(locale, `${dateZh} ${WEEK_ZH[d.getUTCDay()]}`, d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }))
@@ -78,7 +70,7 @@ function DayHeading({ today }: { today: string }) {
         <ChevronLeft className="h-5 w-5" />
       </button>
       <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-        <span className="font-display text-[26px] leading-none text-ink">{word}</span>
+        <span key={word} className="heading-in font-display text-[26px] leading-none text-ink">{word}</span>
         <span className="truncate text-sm tabular-nums text-ink-2">{rest}</span>
       </div>
       <button
@@ -189,11 +181,6 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   useFollow(rail, railPill, activeTab);
   useFollow(bar, barPill, activeTab);
   const profileName = useHealthStore((s) => s.profile.name);
-  const habits = useHealthStore((s) => s.habits);
-  const { all: habitCheckIns } = useCheckIns();
-  const foodLogs = useHealthStore((s) => s.foodLogs);
-  const waterLogs = useHealthStore((s) => s.waterLogs);
-  const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
   const hasEarlier = useHealthStore((s) => s.foodLogs.some((f) => f.date < today) || s.weightLogs.some((w) => w.date < today));
   const sampleFrom = useHealthStore((s) => (s.preferences.showDemoBanner ? sampleDay(s) : today));
   const isEn = isEnglishLocale(locale);
@@ -218,10 +205,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
     };
   }, []);
 
-  const streak = React.useMemo(
-    () => computeHabitStreakStats(habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today).currentStreak,
-    [habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today],
-  );
+  const streak = useStreak(today).currentStreak;
 
   const go = (tab: AppTab) => {
     setActiveTab(tab);

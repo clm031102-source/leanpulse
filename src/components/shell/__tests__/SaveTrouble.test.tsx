@@ -22,8 +22,10 @@ describe('when the records cannot be saved', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
-    act(() => s().setStorageProblem(false));
-    s().setLocale('zh');
+    act(() => {
+      s().setStorageProblem(false);
+      s().setLocale('zh');
+    });
   });
 
   it('asks for room when the device is full', () => {
@@ -40,7 +42,7 @@ describe('when the records cannot be saved', () => {
   });
 
   it('says it in English too', () => {
-    s().setLocale('en');
+    act(() => s().setLocale('en'));
     block();
     show();
     expect(alertText()).not.toMatch(/[一-鿿]/);

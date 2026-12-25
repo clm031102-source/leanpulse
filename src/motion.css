@@ -1205,6 +1205,69 @@ button.day-main:hover,
   background: var(--yolk);
 }
 
+/* Pushed aside with a finger, the plate shows which day comes in its place */
+.home-egg {
+  position: relative;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+
+.egg-slide {
+  position: relative;
+}
+
+.egg-side {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink-3);
+  opacity: clamp(0, calc(var(--pull, 0) * 1.4 - 0.2), 1);
+  transform: translate(calc((var(--pull, 0) - 1) * 26px), -50%);
+  transition: color 120ms, scale 320ms var(--ease-bouncy);
+  pointer-events: none;
+}
+
+.egg-side.is-next {
+  left: auto;
+  right: 18px;
+  opacity: clamp(0, calc(var(--pull, 0) * -1.4 - 0.2), 1);
+  transform: translate(calc((var(--pull, 0) + 1) * 26px), -50%);
+}
+
+[data-ready] > .egg-side {
+  color: var(--ink);
+  scale: 1.16;
+}
+
+@keyframes streak-up {
+  from { opacity: 0; transform: translateY(-14px) scale(0.7); }
+}
+
+.streak-up {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px 0 10px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--on-yolk);
+  background: var(--yolk);
+  animation: streak-up 620ms 420ms var(--ease-bouncy) both;
+}
+
+@keyframes stage-hint {
+  from { opacity: 0; }
+}
+
+.stage-hint {
+  animation: stage-hint 900ms 2400ms both;
+}
+
 .nav-pill {
   position: absolute;
   left: 0;

@@ -140,6 +140,7 @@ describe('the first minute', () => {
     press(/轻度活跃/);
     press('开始');
     expect(store().profile.startWeightKg).toBeCloseTo(65, 5);
+    cleanup();
     store().setWeightUnit('kg');
   });
 });

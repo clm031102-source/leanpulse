@@ -1,5 +1,5 @@
 import type { AppPreferences, AppTab } from '@/types/health';
-import { formatDisplayDate, parseIsoDate } from '@/lib/date';
+import { diffDaysIso, formatDisplayDate, parseIsoDate } from '@/lib/date';
 
 export type AppLocale = AppPreferences['locale'];
 
@@ -36,6 +36,16 @@ const EN_MONTHS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** What a day is called in passing: by its place next to today, or by its date */
+export function dayWord(iso: string, todayIso: string, locale: AppLocale): string {
+  const diff = diffDaysIso(todayIso, iso);
+  if (diff === 0) return tr(locale, '今天', 'Today');
+  if (diff === -1) return tr(locale, '昨天', 'Yesterday');
+  if (diff === 1) return tr(locale, '明天', 'Tomorrow');
+  const d = parseIsoDate(iso);
+  return tr(locale, `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`, `${EN_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`);
+}
 
 export function formatDisplayDateLocalized(
   iso: string,

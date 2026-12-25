@@ -1,7 +1,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { buzz } from '@/lib/buzz';
 import { cn } from '@/lib/cn';
 import { tr } from '@/lib/i18n';
+import { calm } from '@/lib/motion';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -31,6 +33,8 @@ export interface StageHandle {
   sip: (from: DOMRect, minutes: number) => void;
   /** The liquid leans, as if the plate had been pushed */
   lean: (by: number) => void;
+  /** The sun flares up once */
+  shine: () => void;
 }
 
 /** One replay when the app is opened, and again after it has been away for a while */
@@ -131,6 +135,13 @@ export function Stage({
     return {
       turn: () => setTurned(true),
       lean: (by) => engine.current?.sway(by),
+      shine: () => {
+        if (calm()) return;
+        svg.current!.querySelector('.stage-sun-rays')?.animate?.(
+          [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.75) rotate(50deg)', offset: 0.32 }, { transform: 'scale(1) rotate(90deg)' }],
+          { duration: 1300, delay: 420, easing: 'ease-in-out' },
+        );
+      },
       drop: (from, food, wait = 0) => {
         const e = engine.current;
         if (!e) return;
@@ -144,6 +155,7 @@ export function Stage({
           const part = i === last ? { kcal, protein } : { kcal: food.calories * share, protein: food.protein * share };
           kcal -= part.kcal;
           protein -= part.protein;
+          buzz(4 + Math.round(share * 10));
           e.arrive(part.kcal, part.protein, (i - 1) * 0.16);
         }, wait);
       },

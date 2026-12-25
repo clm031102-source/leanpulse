@@ -17,7 +17,7 @@ function Corner({ value, label, right, className, children, ...rest }: {
   right?: boolean;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'value'>) {
   return (
-    <button type="button" className={cn('corner', right && 'corner-right', className)} {...rest}>
+    <button type="button" data-own-touch className={cn('corner', right && 'corner-right', className)} {...rest}>
       {children}
       <span className="min-w-0 whitespace-nowrap">
         <span className="corner-value">{value}</span>

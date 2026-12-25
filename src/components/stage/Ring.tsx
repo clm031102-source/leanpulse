@@ -4,6 +4,7 @@ import type { DayDialModel, DialMeal } from '@/lib/dayClock';
 import { tr, type AppLocale } from '@/lib/i18n';
 import { exerciseLabel } from '@/lib/labels';
 import { MEAL_LABEL } from '@/lib/mealLabels';
+import { useKnown } from '@/lib/knows';
 import { calm, curve } from '@/lib/motion';
 import type { MealType } from '@/types/health';
 import {
@@ -16,6 +17,19 @@ export interface DialSuggestion {
   mealType: MealType;
   minutes: number;
   kcal: number;
+}
+
+/** The way ahead of the sun, as a line to write on. Letters stand upright in both halves of the dial. Null where there is no room */
+function hintPath(now: number, length: number): string | null {
+  const lower = now >= 14 * 60;
+  const r = lower ? 201 : 183;
+  const long = ((length + 16) / r) * (720 / Math.PI);
+  const from = now + 52;
+  if (from + long > 1425) return null;
+  const a = polar(C, r, from);
+  const b = polar(C, r, from + long);
+  const [p, q] = lower ? [b, a] : [a, b];
+  return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}A${r} ${r} 0 0 ${lower ? 0 : 1} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
 }
 
 const WHITE = eggWhitePath(C, R_WHITE);
@@ -81,6 +95,9 @@ export function Ring({
   const [drag, setDrag] = useState<{ key: string; minutes: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
   const sunAt = useRef<number | null>(null);
+  const [knowsSun, learnSun] = useKnown('sun');
+  const hint = tr(locale, '拖动太阳，回看这一天', 'Drag the sun to look back');
+  const way = knowsSun || nowMinutes === null ? null : hintPath(nowMinutes, hint.length * (locale === 'en' ? 10 : 20));
 
   const minuteFrom = (e: { clientX: number; clientY: number }): number => {
     const box = svgRef.current!.getBoundingClientRect();
@@ -98,6 +115,7 @@ export function Ring({
   const holdSun = (minutes: number | null) => {
     sunAt.current = minutes;
     engine.current?.hold(minutes);
+    if (minutes === null) learnSun();
   };
 
   return (
@@ -176,6 +194,8 @@ export function Ring({
       )}
       </g>
 
+      <circle data-gleam cx={C} cy={C} r={R_PROTEIN} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" pathLength={100} strokeDasharray="14 86" opacity={0} transform={`rotate(-90 ${C} ${C})`} pointerEvents="none" />
+
       {/* The yolk answers a touch, and turns over to show what is in it */}
       <circle
         cx={C} cy={C} r={R_WHITE - 6} fill="transparent"
@@ -237,6 +257,7 @@ export function Ring({
               `${toHhMm(meal.minutes)} ${name.en}, ${Math.round(meal.calories)} kcal, ${Math.round(meal.protein)} g protein. Arrow keys change the time`,
             )}
             className="cursor-grab outline-none active:cursor-grabbing"
+            data-own-touch
             style={{ touchAction: 'none' }}
             onPointerEnter={(e) => e.pointerType === 'mouse' && onActive(meal.key)}
             onPointerLeave={() => !drag && onActive(null)}
@@ -296,6 +317,12 @@ export function Ring({
         );
       })}
 
+      {way && (
+        <g className="stage-hint" aria-hidden="true" pointerEvents="none">
+          <path id="stage-way" d={way} fill="none" />
+          <text fontSize={20} fontWeight={500} fill="var(--ink-2)" textAnchor="middle"><textPath href="#stage-way" startOffset="50%">{hint}</textPath></text>
+        </g>
+      )}
       {when !== 'ahead' && (
         <g data-sun transform={`rotate(${minuteToAngle(end)} ${C} ${C})`}>
           <g
@@ -308,6 +335,7 @@ export function Ring({
             aria-valuenow={end}
             aria-valuetext={toHhMm(Math.min(1439, end))}
             className="stage-sun cursor-grab outline-none active:cursor-grabbing"
+            data-own-touch
             style={{ touchAction: 'none' }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture?.(e.pointerId);
