@@ -295,3 +295,51 @@
 - Opens on iPhones before iOS 16.4 as well: no regular-expression lookbehind in the source, and a test keeps it that way.
 
 **Tests**: 1,070, up from 258. All of them pass in Beijing, UTC and Pacific time.
+
+## 3.2.0
+
+3.1 was finished on a branch and never released, so whoever updates from 3.0 gets both.
+
+**The first page is the whole day**
+- Weight, steps, exercise, sleep, water and food are logged around the egg, in place. No window opens on the first page any more.
+- Usual foods wait under the egg. One tap logs one, and it drops into the yolk. Someone new sees what many people have at that hour until the app knows better.
+- A sentence shows what would be left while it is being typed. A question is handed to the assistant.
+- Every number that is set by hand uses the same measuring tape: slide it, flick it, type it or use the arrow keys.
+- The first screen holds the egg, the sentence and the line to write in at any height, from a 640 px phone to a desktop.
+- Further down: the day as one line for each thing, the weight as a road that can be dragged from the first day to the goal, and the wall of days.
+
+**An egg that lives**
+- The dial is a sundial. Light, shadow and colour come from where the sun is, which is now. The yolk is a liquid with a surface, the white gives way when it is touched.
+- The day plays back when the app is opened, after half an hour away, or when “Today” is tapped. Drag the sun to go back through it. Swipe the egg to turn the day, in the diary too.
+- Drawn by a small WebGL2 shader. Without one, or after a phone has taken the graphics context away, a plain picture stands in until it can be drawn again.
+- Nothing runs while nothing happens: no frame is drawn once the page has come to rest.
+- People who ask their device for less motion get none, and lose nothing else.
+
+**The first minute**
+- Five questions on the egg itself instead of a form three screens long. The yolk fills with each answer, and what stands in it at the end is what they can eat a day.
+- Goals above today's weight are welcome now, with a pace for gaining. The gentle pace is the usual one for people with little to lose.
+- The first day has a road to look at: the yolk runs ahead to the goal and comes back.
+
+**Less to go through elsewhere**
+- Every page says its name. The camera is only where there is no line to write in.
+- The assistant fits the screen: the talk scrolls, the line to write in stays.
+- Habits in fewer sections, in two columns on a wide screen. Rest passes sit under the wall they protect.
+- In the diary the tools of a meal are behind its name.
+- The back button of a phone closes what is open, then goes to the first page, and only then leaves. Escape does the same for what is open.
+
+**One set of springs**
+- Sheets, switches, pages, toasts, charts and the theme move on three springs. A sheet can be pushed back down. The theme opens as a circle from the button that was pressed.
+- Small moments: the days in a row when today starts to count, a gleam when the protein ring closes, a tick in the hand on phones that can.
+
+**Put right on the way**
+- A new wall showed four huge columns, or blanks behind the first day. It is eight weeks wide and shows the days to come.
+- A weight that is being held no longer looks like a mountain range.
+- Someone light enough for their height is not shown a road further down.
+- The week's balance said its number twice.
+- Corners and tokens are named by what they show, for people who use the app by voice.
+
+**Compatibility**
+- Same storage key and format as 3.0 and 3.1. Data from 2.1, 3.0 and 3.1 opens unchanged, and 3.0 can read what 3.2 wrote.
+- Two small things are remembered on the device only: whether the sun has been dragged, and which news has been seen.
+
+**Tests**: 1,215.
