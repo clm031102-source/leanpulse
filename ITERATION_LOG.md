@@ -340,9 +340,11 @@
 - Someone light enough for their height is not shown a road further down.
 - The week's balance said its number twice.
 - Corners and tokens are named by what they show, for people who use the app by voice.
+- Enter on a question logged the food it named. It asks the question now.
+- A provider that never answered blocked every later question. It is given up on after two minutes.
 
 **Compatibility**
 - Same storage key and format as 3.0 and 3.1. Data from 2.1, 3.0 and 3.1 opens unchanged, and 3.0 can read what 3.2 wrote.
 - Two small things are remembered on the device only: whether the sun has been dragged, and which news has been seen.
 
-**Tests**: 1,230.
+**Tests**: 1,232.

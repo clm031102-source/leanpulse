@@ -768,6 +768,7 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
 }
 
 .drop-veil h2 {
+  --shade: rgb(96 116 58 / 0.3);
   display: grid;
   width: min(66vmin, 460px);
   aspect-ratio: 1;
@@ -776,8 +777,12 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
   background: var(--yolk);
   color: var(--on-yolk);
   font-size: min(8vmin, 50px);
-  box-shadow: 0 0 0 min(6vmin, 44px) var(--egg-white), -10px 14px 0 min(6.4vmin, 48px) color-mix(in srgb, #170b16 55%, transparent);
+  box-shadow: 0 0 0 min(6vmin, 44px) var(--egg-white), -10px 14px 0 min(6.4vmin, 48px) var(--shade);
   animation: drop-open 520ms var(--ease-bouncy);
+}
+
+.dark .drop-veil h2 {
+  --shade: rgb(10 4 10 / 0.62);
 }
 
 /* ---------------------------------------------------------------- the day as a list */

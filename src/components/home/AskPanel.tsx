@@ -123,7 +123,7 @@ export function AskPanel({ data, stage, onGhost, onClose }: {
     : reading
       ? count > 1 ? tr(locale, `正在看这 ${count} 张照片`, `Looking at ${count} photos`) : count === 1 ? tr(locale, '正在看这张照片', 'Looking at your photo') : tr(locale, '让我想想', 'Let me think')
       : things > 0
-        ? tr(locale, `看出来 ${things} 样`, `Found ${things}`)
+        ? tr(locale, `看出来 ${things} 样`, things === 1 ? 'Found 1 thing' : `Found ${things} things`)
         : reply?.mealIds || reply?.committed ? tr(locale, '已经记上了', 'Logged') : count > 0 ? tr(locale, '没有要记的', 'Nothing to log') : tr(locale, '助手说', 'The assistant says');
 
   return (

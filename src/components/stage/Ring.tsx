@@ -22,7 +22,8 @@ export interface DialSuggestion {
 /** The way ahead of the sun, as a line to write on. Letters stand upright in both halves of the dial. Null where there is no room */
 function hintPath(now: number, length: number): string | null {
   const lower = now >= 14 * 60;
-  const r = lower ? 201 : 183;
+  // Clear of the hours on the ring, which it often has to pass
+  const r = lower ? 193 : 175;
   const long = ((length + 16) / r) * (720 / Math.PI);
   const from = now + 52;
   if (from + long > 1425) return null;
