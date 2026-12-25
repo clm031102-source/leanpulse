@@ -1,7 +1,9 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { tr } from '@/lib/i18n';
+import { leave } from '@/lib/leave';
+import { calm, curve } from '@/lib/motion';
 import { useLocale } from '@/lib/useLocale';
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
@@ -89,7 +91,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full transition disabled:pointer-events-none disabled:opacity-45',
+        'press inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full disabled:pointer-events-none disabled:opacity-45',
         variants,
         sizes,
         className,
@@ -116,7 +118,7 @@ export function ProgressBar({
   return (
     <div className={cn('w-full overflow-hidden rounded-full bg-ink/10', heightClass, className)}>
       <div
-        className={cn('h-full rounded-full transition-[width] duration-500 ease-out', colorClass)}
+        className={cn('h-full rounded-full transition-[width] duration-700 ease-[var(--ease-soft)]', colorClass)}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -136,8 +138,31 @@ export function Segmented<T extends string | number>({
   label: string;
   className?: string;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  // One thumb slides from choice to choice
+  useLayoutEffect(() => {
+    const place = () => {
+      const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      const t = thumb.current;
+      if (!t) return;
+      t.style.opacity = on ? '1' : '0';
+      if (!on) return;
+      t.style.transition = placed.current ? '' : 'none';
+      t.style.width = `${on.offsetWidth}px`;
+      t.style.transform = `translateX(${on.offsetLeft}px)`;
+      placed.current = on.offsetWidth > 0;
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const o = new ResizeObserver(place);
+    o.observe(row.current!);
+    return () => o.disconnect();
+  });
   return (
-    <div role="group" aria-label={label} className={cn('inline-flex rounded-full bg-ink/8 p-1', className)}>
+    <div ref={row} role="group" aria-label={label} className={cn('segmented', className)}>
+      <span ref={thumb} className="segmented-thumb" aria-hidden="true" />
       {options.map((o) => (
         <button
           key={String(o.id)}
@@ -145,8 +170,8 @@ export function Segmented<T extends string | number>({
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            'cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
-            value === o.id ? 'bg-ink text-canvas' : 'text-ink-2 hover:text-ink',
+            'relative cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
+            value === o.id ? 'text-canvas' : 'text-ink-2 hover:text-ink',
           )}
         >
           {o.label}
@@ -175,6 +200,8 @@ export function Modal({
 }) {
   const locale = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const pull = useRef<{ y: number; at: number; by: number; speed: number } | null>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
 
@@ -216,10 +243,62 @@ export function Modal({
     };
   }, [open]);
 
+  // It goes the way it came
+  useLayoutEffect(() => {
+    if (!open) return;
+    const overlay = overlayRef.current;
+    return () => {
+      const by = pull.current?.by ?? 0;
+      leave(overlay, (copy) => {
+        const sheet = copy.firstElementChild as HTMLElement;
+        const wide = window.innerWidth >= 640;
+        return [
+          copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 230, easing: 'ease-in', fill: 'forwards' }),
+          sheet?.animate(
+            [{ transform: `translateY(${by}px)` }, { transform: wide ? 'translateY(14px) scale(.97)' : 'translateY(100%)' }],
+            { duration: 230, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards' },
+          ),
+        ];
+      });
+    };
+  }, [open]);
+
+  /** On a phone the sheet can be pushed back down by its head */
+  const grip = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' || window.innerWidth >= 640 || (e.target as Element).closest('button, input')) return;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      pull.current = { y: e.clientY, at: e.timeStamp, by: 0, speed: 0 };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = pull.current;
+      if (!p) return;
+      const by = Math.max(0, e.clientY - p.y);
+      p.speed = (by - p.by) / Math.max(1, e.timeStamp - p.at);
+      p.by = by;
+      p.at = e.timeStamp;
+      panelRef.current!.style.transform = `translateY(${by}px)`;
+    },
+    onPointerUp: () => {
+      const p = pull.current;
+      const panel = panelRef.current;
+      if (!p || !panel) return;
+      if (p.by > 120 || (p.speed > 0.6 && p.by > 24)) return onCloseRef.current();
+      pull.current = null;
+      panel.style.transform = '';
+      if (p.by > 0 && !calm()) panel.animate?.([{ transform: `translateY(${p.by}px)` }, { transform: 'none' }], { duration: 420, easing: curve('soft') });
+    },
+    onPointerCancel: () => {
+      pull.current = null;
+      if (panelRef.current) panelRef.current.style.transform = '';
+    },
+  };
+
   if (!open) return null;
 
   return (
     <div
+      ref={overlayRef}
       className="fade-in fixed inset-0 z-50 flex items-end justify-center bg-[#170b16]/65 sm:items-center sm:p-4"
       onClick={onClose}
     >
@@ -235,7 +314,7 @@ export function Modal({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="sheet-head flex items-start justify-between gap-3 px-5 pb-3 pt-5" {...grip}>
           <div>
             <h2 id={titleId} className="font-display text-2xl leading-tight text-ink">
               {title}
@@ -246,7 +325,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={tr(locale, '关闭', 'Close')}
-            className="-mr-1.5 -mt-1 cursor-pointer rounded-full p-2 text-ink-2 transition hover:bg-ink/8 hover:text-ink"
+            className="press -mr-1.5 -mt-1 cursor-pointer rounded-full p-2 text-ink-2 hover:bg-ink/8 hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>

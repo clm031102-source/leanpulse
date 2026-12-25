@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useSeen } from '@/lib/useSeen';
 import { labelGap, labelIndices, niceTicks } from './scale';
 
 export interface Series {
@@ -56,6 +57,8 @@ export function Chart({
   names, ticks, series, label, height = 240, format, axisFormat = format, band, refLine, fromZero = false, pad = 0, minSpan = 0, note,
 }: Props) {
   const [ref, W] = useWidth();
+  const uid = useId().replace(/:/g, '');
+  const seen = useSeen(ref);
   const [hover, setHover] = useState<number | null>(null);
   const n = names.length;
   const bars = series.filter((s) => s.kind === 'bars');
@@ -161,8 +164,12 @@ export function Chart({
           {hover !== null && !bars.length && (
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ih} stroke="var(--line-2)" />
           )}
+          <defs>
+            <clipPath id={`${uid}-in`}><rect key={n} className={cn('chart-open', seen && 'is-in')} x={0} y={-20} width={W} height={height + 40} /></clipPath>
+          </defs>
           {band && (
             <path
+              clipPath={`url(#${uid}-in)`}
               d={`${path(band.hi)}${[...band.lo].map((v, i) => ({ v, i })).reverse().filter((p) => p.v !== null).map((p) => `L${x(p.i).toFixed(1)} ${y(p.v as number).toFixed(1)}`).join('')}Z`}
               fill={band.color}
               fillOpacity={0.1}
@@ -181,6 +188,8 @@ export function Chart({
                   d={`M${bx} ${top + h}V${top + r}q0 ${-r} ${r} ${-r}h${barW - 2 - 2 * r}q${r} 0 ${r} ${r}V${top + h}Z`}
                   fill={s.colors?.[i] ?? s.color}
                   opacity={hover === null || hover === i ? 1 : 0.45}
+                  className={cn('chart-bar', seen && 'is-in')}
+                  style={{ transitionDelay: `${Math.round((i / Math.max(1, n)) * 380)}ms` }}
                 />
               );
             }),
@@ -193,6 +202,7 @@ export function Chart({
               </text>
             </g>
           )}
+          <g clipPath={`url(#${uid}-in)`}>
           {series.map((s) =>
             s.kind === 'line' || s.kind === 'step' ? (
               <path
@@ -213,6 +223,7 @@ export function Chart({
               )
             ) : null,
           )}
+          </g>
           {hover !== null &&
             series
               .filter((s) => s.kind === 'line')

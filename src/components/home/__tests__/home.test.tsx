@@ -116,7 +116,7 @@ describe('everything a day needs, on the first page and in place', () => {
     fireEvent.click(within(box as HTMLElement).getByRole('button', { name: '再加一样' }));
     expect(s().quickLog).toMatchObject({ open: true, mealType: 'lunch' });
     // Back to the meal, and from there back to the day
-    tap('不记了');
+    fireEvent.click(within(box as HTMLElement).getByRole('button', { name: '不记了' }));
     expect(within(box as HTMLElement).getByRole('button', { name: '再加一样' })).toBeInTheDocument();
     tap('收起');
     expect(screen.getByRole('region', { name: '现在做什么' })).toBeInTheDocument();

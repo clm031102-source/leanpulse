@@ -754,6 +754,222 @@ button.day-main:hover,
   animation: row-in 380ms var(--ease-soft) both;
 }
 
+.segmented {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.segmented-thumb {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 999px;
+  background: var(--ink);
+  transition: transform 420ms var(--ease-soft), width 420ms var(--ease-soft);
+}
+
+.sheet-head {
+  position: relative;
+  touch-action: none;
+}
+
+.sheet-head::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 4px;
+  background: var(--line-2);
+}
+
+@media (min-width: 640px) {
+  .sheet-head {
+    touch-action: auto;
+  }
+
+  .sheet-head::before {
+    display: none;
+  }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(var(--from, 24px)) scale(0.86); }
+}
+
+.toast {
+  animation: toast-in 520ms var(--ease-bouncy);
+}
+
+@keyframes toast-time {
+  to { stroke-dashoffset: 100; }
+}
+
+.toast-time {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.toast-time rect {
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  fill: none;
+  stroke: var(--on-yolk);
+  stroke-opacity: 0.55;
+  stroke-width: 2.4;
+  stroke-dasharray: 100;
+  animation: toast-time 6500ms linear forwards;
+}
+
+/* ---------------------------------------------------------------- charts and figures */
+
+@keyframes chart-open {
+  from { transform: scaleX(0); }
+}
+
+.chart-open {
+  transform: scaleX(0);
+}
+
+.chart-open.is-in {
+  transform: none;
+  animation: chart-open 900ms var(--ease-firm);
+}
+
+.chart-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+}
+
+.chart-bar.is-in {
+  transform: none;
+  transition: transform 620ms var(--ease-soft), opacity 120ms;
+}
+
+.roll {
+  position: relative;
+  display: inline-block;
+  height: 1.1em;
+  line-height: 1.1;
+  vertical-align: bottom;
+}
+
+.roll-value {
+  opacity: 0;
+}
+
+.roll-face {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  height: 1.1em;
+  overflow: hidden;
+  font-style: normal;
+}
+
+.roll-digit {
+  display: block;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.roll-digit::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  display: block;
+  white-space: pre;
+  transform: translateY(calc(var(--d) * -10%));
+  transition: transform 760ms var(--ease-soft);
+}
+
+.roll-sign {
+  font-style: normal;
+}
+
+.roll-sign::before {
+  content: attr(data-sign);
+}
+
+@media print {
+  .chart-open,
+  .chart-bar {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- pages */
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateX(var(--side, 0)); }
+}
+
+.page-in {
+  animation: page-in 440ms var(--ease-firm);
+}
+
+.nav-plus {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  margin-inline: auto;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  background: var(--yolk);
+  color: var(--on-yolk);
+  transition: transform 460ms var(--ease-bouncy), border-radius 460ms var(--ease-soft), background-color 200ms, color 200ms;
+}
+
+.nav-plus svg {
+  transition: transform 460ms var(--ease-bouncy);
+}
+
+.nav-plus:active {
+  transform: scale(0.88, 0.82);
+  transition-duration: 90ms;
+}
+
+.nav-plus.is-open {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+
+.nav-plus.is-open svg {
+  transform: rotate(135deg);
+}
+
+/* A small yolk that hops to the page that is open */
+.nav-dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 22px;
+  height: 5px;
+  margin-left: -11px;
+  border-radius: 0 0 6px 6px;
+  background: var(--yolk);
+}
+
+.nav-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transition: transform 480ms var(--ease-soft), width 480ms var(--ease-soft), opacity 160ms;
+}
+
 /* ---------------------------------------------------------------- widths */
 
 /* On a phone the egg steps back while something is being set, and further while a sentence is written, so the keyboard covers nothing */

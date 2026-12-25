@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useHealthStore } from '@/store/useHealthStore';
 import { tr } from '@/lib/i18n';
+import { leave } from '@/lib/leave';
 
 export function UndoToast() {
   const toast = useHealthStore((s) => s.toast);
@@ -16,6 +17,22 @@ export function UndoToast() {
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
 
+  const pill = useRef<HTMLDivElement>(null);
+  const id = toast?.id;
+  useLayoutEffect(() => {
+    if (!id) return;
+    const el = pill.current;
+    return () => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      leave(el, (copy) => {
+        Object.assign(copy.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: '69' });
+        return [copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' })];
+      });
+    };
+  }, [id]);
+  const fromTop = inChat || onHome;
+
   return (
     <div
       aria-live="polite"
@@ -24,15 +41,19 @@ export function UndoToast() {
       {toast && !(inChat && toast.mealReceipt) && (
         <div
           key={toast.id}
-          className="sheet-up pointer-events-auto flex max-w-lg items-center gap-4 rounded-full bg-ink py-2.5 pl-5 pr-2.5 text-sm text-canvas"
+          ref={pill}
+          style={{ '--from': fromTop ? '-28px' : '28px' } as React.CSSProperties}
+          className="toast pointer-events-auto flex max-w-lg items-center gap-3 rounded-full bg-ink py-1.5 pl-5 pr-1.5 text-sm text-canvas"
         >
           <span className="py-1 leading-snug">{toast.message}</span>
           {toast.undo ? (
             <button
               type="button"
               onClick={toast.undo}
-              className="shrink-0 cursor-pointer rounded-full bg-yolk px-3.5 py-1.5 text-xs font-semibold text-on-yolk"
+              className="press relative h-9 shrink-0 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk"
             >
+              {/* How long it can still be taken back */}
+              <svg className="toast-time" aria-hidden="true"><rect x="1.5" y="1.5" rx="16.5" pathLength={100} /></svg>
               {tr(locale, '撤销', 'Undo')}
             </button>
           ) : (

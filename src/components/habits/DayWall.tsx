@@ -7,6 +7,7 @@ import { noStreakLabel } from '@/lib/labels';
 import { calm } from '@/lib/motion';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { useDayMarks } from '@/lib/useDayData';
+import { useSeen } from '@/lib/useSeen';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
 import { MiniDial } from '@/components/today/MiniDial';
@@ -138,13 +139,7 @@ export function DayWall({ today, currentStreak, hasEarlier, weeks: most = 24, le
   };
 
   // The wall fills week by week the first time it is looked at
-  const [seen, setSeen] = useState(() => calm() || typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    if (seen) return;
-    const o = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.3 });
-    o.observe(wall.current!);
-    return () => o.disconnect();
-  }, [seen]);
+  const seen = useSeen(wall);
 
   return (
     <section className={cn(!lenses && 'day-wall-side')}>

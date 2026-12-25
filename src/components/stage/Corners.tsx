@@ -6,6 +6,7 @@ import { formatWeightNumber, weightUnitLabel } from '@/lib/units';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
+import { Roll } from '@/components/ui/Roll';
 
 const HOLD_MS = 360;
 const POUR_ML_PER_S = 160;
@@ -59,7 +60,7 @@ function Glass({ data, onSip }: { data: DayData; onSip: (from: DOMRect) => void 
     <Corner
       right
       className="bottom-0 right-[var(--edge)]"
-      value={pour ? `+${Math.round(pour / 10) * 10}` : data.waterMl.toLocaleString()}
+      value={pour ? `+${Math.round(pour / 10) * 10}` : <Roll value={data.waterMl.toLocaleString()} />}
       label={tr(locale, data.waterMl >= target ? '毫升，喝够了' : '毫升水', data.waterMl >= target ? 'ml, done' : 'ml water')}
       aria-label={tr(
         locale,
@@ -162,7 +163,7 @@ export function Corners({ data, mode, setting, onOpen, onSip }: {
       <Corner
         right
         className="right-[var(--edge)] top-0"
-        value={steps ? steps.toLocaleString() : '–'}
+        value={steps ? (setting.steps === undefined ? <Roll value={steps.toLocaleString()} /> : steps.toLocaleString()) : '–'}
         label={walked >= 1 ? tr(locale, '步，走够了', 'steps, done') : tr(locale, '步', 'steps')}
         aria-label={tr(locale, `步数 ${steps} / ${profile.stepTarget}，点一下改`, `Steps ${steps} of ${profile.stepTarget}. Tap to change`)}
         aria-expanded={mode === 'steps'}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Camera,
   ChevronLeft,
@@ -29,6 +29,7 @@ import { computeHabitStreakStats } from '@/lib/nutrition';
 import { WhatsNewNotice } from '@/components/shell/WhatsNew';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
+import { reveal } from '@/lib/reveal';
 import { useSaveFile } from '@/lib/useSaveFile';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { storageBlocked } from '@/lib/vaultStorage';
@@ -97,6 +98,28 @@ function DayHeading({ today }: { today: string }) {
   );
 }
 
+/** Keeps a mark under whichever page is open, and slides it there when that changes */
+function useFollow(box: React.RefObject<HTMLElement | null>, mark: React.RefObject<HTMLElement | null>, on: string) {
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const place = () => {
+      const to = box.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      const m = mark.current;
+      if (!m) return;
+      m.style.opacity = to ? '1' : '0';
+      if (!to || to.offsetWidth === 0) return;
+      m.style.transition = placed.current ? '' : 'none';
+      m.style.width = `${to.offsetWidth}px`;
+      m.style.height = `${to.offsetHeight}px`;
+      m.style.transform = `translate(${to.offsetLeft}px, ${to.offsetTop}px)`;
+      placed.current = true;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [box, mark, on]);
+}
+
 function useSyncLabel() {
   const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const enabled = useHealthStore((s) => s.cloudSyncEnabled);
@@ -135,6 +158,14 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const setNewsOpen = useHealthStore((s) => s.setNewsOpen);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
+  const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
+  const writing = useHealthStore((s) => s.quickLog.open);
+  const rail = useRef<HTMLElement>(null);
+  const railPill = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const barPill = useRef<HTMLSpanElement>(null);
+  useFollow(rail, railPill, activeTab);
+  useFollow(bar, barPill, activeTab);
   const profileName = useHealthStore((s) => s.profile.name);
   const habits = useHealthStore((s) => s.habits);
   const { all: habitCheckIns } = useCheckIns();
@@ -186,7 +217,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           <span className="mt-1.5 block text-xs text-ink-3">LeanPulse</span>
         </button>
 
-        <nav className="mt-9 space-y-0.5" aria-label={tr(locale, '主导航', 'Main')}>
+        <nav ref={rail} className="relative mt-9 space-y-0.5" aria-label={tr(locale, '主导航', 'Main')}>
+          <span ref={railPill} className="nav-pill rounded-full bg-panel" aria-hidden="true" />
           {NAV.map(({ id, icon: Icon }) => {
             const on = activeTab === id;
             return (
@@ -196,8 +228,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 onClick={() => go(id)}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2.5 text-[15px] transition-colors',
-                  on ? 'bg-panel font-semibold text-ink' : 'text-ink-2 hover:bg-ink/6 hover:text-ink',
+                  'press relative flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2.5 text-[15px]',
+                  on ? 'font-semibold text-ink' : 'text-ink-2 hover:bg-ink/6 hover:text-ink',
                 )}
               >
                 <Icon className={cn('h-[19px] w-[19px]', on && 'text-yolk-t')} strokeWidth={on ? 2.2 : 1.8} />
@@ -238,7 +270,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           <div className="flex items-center justify-between px-1 pt-2">
             <button
               type="button"
-              onClick={toggleTheme}
+              onClick={(e) => reveal(e.currentTarget, toggleTheme)}
               aria-label={theme === 'dark' ? tr(locale, '换成浅色', 'Light theme') : tr(locale, '换成深色', 'Dark theme')}
               className="cursor-pointer rounded-full p-2 text-ink-2 hover:bg-ink/8 hover:text-ink"
             >
@@ -372,7 +404,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         aria-label={tr(locale, '主导航', 'Main')}
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 items-center">
+        <div ref={bar} className="relative mx-auto grid max-w-md grid-cols-5 items-center">
+          <span ref={barPill} className="nav-pill nav-dot" aria-hidden="true" />
           {[NAV[0], NAV[1], null, NAV[3], NAV[4]].map((item) =>
             item ? (
               <button
@@ -381,7 +414,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 onClick={() => go(item.id)}
                 aria-current={activeTab === item.id ? 'page' : undefined}
                 className={cn(
-                  'flex cursor-pointer flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px]',
+                  'press relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px]',
                   activeTab === item.id ? 'font-semibold text-ink' : 'text-ink-3',
                 )}
               >
@@ -392,9 +425,9 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
               <button
                 key="log"
                 type="button"
-                onClick={() => openQuickLog()}
-                aria-label={tr(locale, '记一笔', 'Log')}
-                className="mx-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-yolk text-on-yolk transition active:scale-95"
+                onClick={() => (writing ? closeQuickLog() : openQuickLog())}
+                aria-label={writing ? tr(locale, '不记了', 'Cancel') : tr(locale, '记一笔', 'Log')}
+                className={cn('nav-plus', writing && 'is-open')}
               >
                 <Plus className="h-7 w-7" strokeWidth={2.4} />
               </button>
@@ -430,7 +463,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 <Segmented
                   label={tr(locale, '外观', 'Theme')}
                   value={theme}
-                  onChange={(t) => t !== theme && toggleTheme()}
+                  onChange={(t) => t !== theme && reveal(document.activeElement, toggleTheme)}
                   options={[{ id: 'light', label: tr(locale, '葱白', 'Light') }, { id: 'dark', label: tr(locale, '茄紫', 'Dark') }]}
                 />
               ),
