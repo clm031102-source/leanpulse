@@ -12,7 +12,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 import type { MealType } from '@/types/health';
 import type { DraftHandle } from '@/components/log/DraftPanel';
 import { WeighForm } from '@/components/log/WeighForm';
-import type { StageHandle } from '@/components/stage/Stage';
+import type { EggInTheMaking, StageHandle } from '@/components/stage/Stage';
 import { MealIdeas } from '@/components/today/MealIdeas';
 import { Button } from '@/components/ui/Primitives';
 import { Headline } from './bits';
@@ -22,9 +22,11 @@ import { useStepActions, type StepAction } from './useStepAction';
 
 const loadDraft = () => import('@/components/log/DraftPanel');
 const DraftPanel = lazy(() => loadDraft().then((m) => ({ default: m.DraftPanel })));
+const loadSetup = () => import('./Setup');
+const Setup = lazy(() => loadSetup().then((m) => ({ default: m.Setup })));
 
 export type Panel = { kind: 'meal'; key: string } | { kind: 'ideas'; meal: MealType } | { kind: 'steps' } | { kind: 'sleep' } | null;
-export type Mode = 'idle' | 'write' | 'weigh' | NonNullable<Panel>['kind'];
+export type Mode = 'idle' | 'write' | 'weigh' | 'setup' | NonNullable<Panel>['kind'];
 
 /** What is being set by hand, shown on the corner it belongs to before it is saved */
 export interface Setting {
@@ -67,7 +69,7 @@ function Actions({ list }: { list: StepAction[] }) {
  * Under the egg: one sentence on what to do now, and one place to do it. Whatever is being
  * changed takes this place, so there is never a window over the day.
  */
-export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onSetting, budgetFor }: {
+export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onSetting, onMaking, budgetFor }: {
   data: DayData;
   next: NextSteps;
   stage: React.RefObject<StageHandle | null>;
@@ -76,9 +78,11 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
   setPanel: (p: Panel) => void;
   onGhost: (ghost: { kcal: number; protein: number } | null) => void;
   onSetting: (s: Setting) => void;
+  onMaking: (m: EggInTheMaking | null) => void;
   budgetFor: (meal: MealType) => number;
 }) {
   const locale = useLocale();
+  const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
   const quickLog = useHealthStore((s) => s.quickLog);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
@@ -94,9 +98,12 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
 
   // The reader of sentences is the heaviest part of the app; fetch it once the page has settled
   useEffect(() => {
-    const t = window.setTimeout(() => void loadDraft(), 1800);
+    const t = window.setTimeout(() => {
+      void loadDraft();
+      if (isDemo) void loadSetup();
+    }, 1800);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [isDemo]);
 
   useLayoutEffect(() => {
     if (!writing) return;
@@ -116,10 +123,18 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
     onSetting({});
   };
 
-  const steps = data.isToday ? next.list : [];
+  // Nothing of their own yet: one thing to do, and it is not reading advice
+  const first = useHealthStore((s) => !s.preferences.showDemoBanner && s.foodLogs.length === 0) && data.isToday;
+  const steps = data.isToday && !first ? next.list : [];
   const step = steps[turn % Math.max(1, steps.length)];
   const actions = useStepActions(step, data, next, (meal) => setPanel({ kind: 'ideas', meal }));
-  const other = data.isToday ? null : otherDay(data, locale);
+  const other = first
+    ? {
+        title: tr(locale, '从最近一顿开始', 'Start with your last meal'),
+        why: tr(locale, '点一样，看它掉进蛋黄里。或者直接说：早上两个鸡蛋一杯豆浆。', 'Tap one and watch it drop into the yolk. Or just say it: 2 eggs and a latte this morning.'),
+        button: tr(locale, '记第一笔', 'Log it'),
+      }
+    : data.isToday ? null : otherDay(data, locale);
   const logged = new Set(data.foods.map((f) => f.mealType));
   const meal = step?.action.type === 'meal-ideas' || step?.action.type === 'log-meal' ? step.action.mealType : mealToLog(data.nowMinutes, logged);
   const openMeal = panel?.kind === 'meal' ? data.dial.meals.find((m) => m.key === panel.key) : undefined;
@@ -219,6 +234,11 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
           </>
         )}
 
+        {mode === 'setup' && (
+          <Suspense fallback={<div className="h-80" aria-busy="true" />}>
+            <Setup onMaking={onMaking} onLean={(by) => stage.current?.lean(by)} />
+          </Suspense>
+        )}
         {mode === 'ideas' && panel?.kind === 'ideas' && (
           <>
             <PanelHead title={tr(locale, '吃这些正好', 'These fit')} onClose={close} />

@@ -5,7 +5,7 @@ import { tr } from '@/lib/i18n';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useHealthStore } from '@/store/useHealthStore';
-import type { DialMeal } from '@/lib/dayClock';
+import type { DayDialModel, DialMeal } from '@/lib/dayClock';
 import type { MealType } from '@/types/health';
 import { NutritionLabel } from '@/components/today/NutritionLabel';
 import { centerOf } from './center';
@@ -14,6 +14,14 @@ import { blocksOf, throwBlocks, throwDrop, type Macros } from './fly';
 import { polar, R_WATER, STAGE } from './geometry';
 import { Ring, type DialSuggestion } from './Ring';
 
+/** An egg that is still being made: what stands in it, and how full it is */
+export interface EggInTheMaking {
+  say: { zh: string; en: string; kcal: number | null };
+  level: number;
+}
+
+const BARE: DayDialModel = { date: '', meals: [], fasts: [], water: [], exercise: [], weighInMinutes: null };
+
 export interface StageHandle {
   /** Food goes from where it was tapped into the yolk. Call it right before the food is put on record */
   drop: (from: DOMRect, food: Macros, wait?: number) => void;
@@ -21,6 +29,8 @@ export interface StageHandle {
   turn: () => void;
   /** Water goes from the glass to its hour on the ring */
   sip: (from: DOMRect, minutes: number) => void;
+  /** The liquid leans, as if the plate had been pushed */
+  lean: (by: number) => void;
 }
 
 /** One replay when the app is opened, and again after it has been away for a while */
@@ -28,10 +38,12 @@ let lastSeen = 0;
 const AWAY_MS = 30 * 60_000;
 
 export function Stage({
-  ref, data, suggestion, ghost, activeKey, onActive, onPick, onAddAt, onMoveMeal, children, className,
+  ref, data, making = null, suggestion, ghost, activeKey, onActive, onPick, onAddAt, onMoveMeal, children, className,
 }: {
   ref?: React.Ref<StageHandle>;
   data: DayData;
+  /** Shown in place of the day until the first one begins */
+  making?: EggInTheMaking | null;
   suggestion: DialSuggestion | null;
   /** What is being typed, before it is saved */
   ghost: { kcal: number; protein: number } | null;
@@ -50,6 +62,7 @@ export function Stage({
   const canvas = useRef<HTMLCanvasElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const engine = useRef<StageEngine | null>(null);
+  const made = useRef(false);
   const [living, setLiving] = useState(() => typeof WebGL2RenderingContext !== 'undefined');
   const [turned, setTurned] = useState(false);
   const { dial, macros, plan, when, nowMinutes, date } = data;
@@ -77,14 +90,23 @@ export function Stage({
   useLayoutEffect(() => {
     const intro = Date.now() - lastSeen > AWAY_MS;
     lastSeen = Date.now();
+    const en = locale === 'en';
+    if (making) {
+      made.current = true;
+      engine.current?.update({ date: 'making', when: 'ahead', model: BARE, end: 1440, kcal: making.level, protein: 0, targetKcal: 1, targetProtein: 1, ghost: null, say: making.say, dark, en }, false);
+      return;
+    }
+    // The first day of an egg that has just been made is worth the whole replay
+    const first = made.current;
+    made.current = false;
     engine.current?.update(
       {
         date, when, model: dial, end, kcal: macros.calories, protein: macros.protein,
-        targetKcal: plan.targetCalories, targetProtein: plan.proteinG, ghost, dark, en: locale === 'en',
+        targetKcal: plan.targetCalories, targetProtein: plan.proteinG, ghost, dark, en,
       },
-      intro,
+      intro || first,
     );
-  }, [date, when, dial, end, macros.calories, macros.protein, plan.targetCalories, plan.proteinG, ghost, dark, locale, living]);
+  }, [making, date, when, dial, end, macros.calories, macros.protein, plan.targetCalories, plan.proteinG, ghost, dark, locale, living]);
 
   // The page moves, the liquid lags behind
   useEffect(() => {
@@ -108,6 +130,7 @@ export function Stage({
     };
     return {
       turn: () => setTurned(true),
+      lean: (by) => engine.current?.sway(by),
       drop: (from, food, wait = 0) => {
         const e = engine.current;
         if (!e) return;
@@ -132,14 +155,14 @@ export function Stage({
   }, []);
 
   return (
-    <div ref={box} className={cn('stage', className)}>
+    <div ref={box} className={cn('stage', making && 'is-making', className)}>
       <div className={cn('stage-card', turned && 'is-turned')}>
         <div className="stage-face" inert={turned}>
           <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
           <Ring
             engine={engine} svgRef={svg} living={living} model={dial} when={when} nowMinutes={when === 'today' ? nowMinutes : null} end={end}
             center={center} suggestion={suggestion} locale={locale} activeKey={activeKey} onActive={onActive} onPick={onPick}
-            onAddAt={onAddAt} onMoveMeal={onMoveMeal} onYolk={() => setTurned(true)}
+            onAddAt={onAddAt} onMoveMeal={onMoveMeal} onYolk={making ? undefined : () => setTurned(true)}
           />
         </div>
         <div className="stage-face stage-back" inert={!turned}>

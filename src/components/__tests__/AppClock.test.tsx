@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
-import { OnboardingModal } from '@/components/modals/OnboardingModal';
+import { Setup } from '@/components/home/Setup';
 import { useHealthStore } from '@/store/useHealthStore';
 
 vi.mock('@/components/shell/CloudSyncManager', () => ({ CloudSyncManager: () => null }));
@@ -79,14 +79,13 @@ describe('a device outside China', () => {
   });
 
   it('asks a new user outside China which clock to keep, and nobody else', () => {
+    const last = () => {
+      for (const name of ['下一步', '下一步', '下一步', /轻度活跃/]) fireEvent.click(screen.getByRole('button', { name }));
+    };
     useHealthStore.getState().setOnboardingOpen(true);
-    const { unmount } = render(<OnboardingModal />);
+    const { unmount } = render(<Setup onMaking={() => {}} onLean={() => {}} />);
+    last();
     fireEvent.click(screen.getByRole('button', { name: /这台设备/ }));
-    for (const [label, value] of [['年龄', '30'], ['身高', '170'], ['现在多重', '70'], ['想到多少', '65']]) {
-      const field = screen.getByLabelText(new RegExp(label));
-      fireEvent.change(field, { target: { value } });
-      fireEvent.blur(field);
-    }
     fireEvent.click(screen.getByRole('button', { name: '开始' }));
     expect(useHealthStore.getState().profile.clock).toBe('device');
     expect(useHealthStore.getState().selectedDate).toBe('2026-12-24');
@@ -94,7 +93,8 @@ describe('a device outside China', () => {
     unmount();
     process.env.TZ = 'Asia/Shanghai';
     useHealthStore.getState().updateProfile({ clock: undefined });
-    render(<OnboardingModal />);
+    render(<Setup onMaking={() => {}} onLean={() => {}} />);
+    last();
     expect(screen.queryByRole('button', { name: /这台设备/ })).toBeNull();
   });
 });

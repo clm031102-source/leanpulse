@@ -396,7 +396,9 @@ export const useHealthStore = create<HealthStore>()(
       setQuickWeighOpen: (quickWeighOpen) => set({ quickWeighOpen }),
       setEditing: (editing) => set({ editing }),
       setQuickFoodMeal: (quickFoodMeal) => set({ quickFoodMeal }),
-      setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
+      // It happens on the first page, on the egg itself
+      setOnboardingOpen: (onboardingOpen) =>
+        set(onboardingOpen ? { onboardingOpen, activeTab: 'dashboard', selectedDate: toLocalIsoDate(), quickLog: { open: false }, quickWeighOpen: false } : { onboardingOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
       setNewsOpen: (newsOpen) => set({ newsOpen }),
       openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
@@ -1149,11 +1151,10 @@ export const useHealthStore = create<HealthStore>()(
           commandPaletteConfig: normalizeCommandPaletteConfig(s.commandPaletteConfig),
           selectedDate: toLocalIsoDate(),
           onboardingOpen: false,
-          toast: {
-            id: uid('toast'),
-            message: say('好了，从这顿开始记吧', 'All set. Log your next meal'),
-            ...(before.preferences.showDemoBanner ? {} : { undo: () => set({ ...readRecords(before), toast: null }) }),
-          },
+          // The page itself says what comes next. A word is only due about records that were theirs
+          toast: before.preferences.showDemoBanner
+            ? null
+            : { id: uid('toast'), message: say('重新开始了', 'Started over'), undo: () => set({ ...readRecords(before), toast: null }) },
         }));
       },
 

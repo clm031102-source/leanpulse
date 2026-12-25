@@ -19,6 +19,8 @@ export interface StageDay {
   targetKcal: number;
   targetProtein: number;
   ghost: { kcal: number; protein: number } | null;
+  /** Something else to say in the yolk than what is left to eat. A figure of null is one nobody knows yet */
+  say?: { zh: string; en: string; kcal: number | null };
   dark: boolean;
   en: boolean;
 }
@@ -106,8 +108,10 @@ export class StageEngine {
         const from = Math.max(0, Math.min(first - 150, day.end - 420));
         this.minute = from - 1;
         this.landed = { kcal: 0, protein: 0 };
-        if (!before) this.settle();
-        this.play = { from, to: day.end, ms: before ? 900 : 1500, at: 0, fills: true };
+        // Every day starts with an empty yolk
+        if (before) this.sim.to(0);
+        else this.settle();
+        this.play = { from, to: day.end, ms: before && !intro ? 900 : 1500, at: 0, fills: true };
       }
     } else if (!this.play && this.held === null) {
       this.minute = day.end;
@@ -259,7 +263,9 @@ export class StageEngine {
 
     // What is still in the air is as good as eaten: say so at once, the liquid follows
     const ghost = this.ghost(day);
-    const center = ghost
+    const center = day.say
+      ? { ...day.say, kcal: day.say.kcal ?? 0 }
+      : ghost
       ? centerAfter(day.when, this.landed.kcal + ghost.kcal, day.targetKcal)
       : centerOf(this.minute < day.end && day.when === 'past' ? 'today' : day.when, day.model.meals.length, this.landed.kcal, day.targetKcal);
     const fast = this.still ? 1e3 : 1;
@@ -298,7 +304,7 @@ export class StageEngine {
   private settle() {
     const day = this.day!;
     this.sim.settle(this.landed.kcal / Math.max(1, day.targetKcal));
-    this.figure = centerOf(day.when, day.model.meals.length, this.landed.kcal, day.targetKcal).kcal;
+    this.figure = day.say ? (day.say.kcal ?? 0) : centerOf(day.when, day.model.meals.length, this.landed.kcal, day.targetKcal).kcal;
     this.protein = this.landed.protein / Math.max(1, day.targetProtein);
     this.over = this.landed.kcal > day.targetKcal + 0.5 ? 1 : 0;
   }
@@ -327,7 +333,7 @@ export class StageEngine {
   private paint(center: Center) {
     const { svg, canvas } = this.parts;
     const day = this.day!;
-    const figure = Math.round(this.figure).toLocaleString('en-US');
+    const figure = day.say?.kcal === null ? '?' : Math.round(this.figure).toLocaleString('en-US');
     const num = svg.querySelector('[data-figure]');
     if (num && num.textContent !== figure) {
       num.textContent = figure;

@@ -47,11 +47,16 @@
   aspect-ratio: 1;
   margin-inline: auto;
   transform-style: preserve-3d;
-  transition: transform 900ms var(--ease-soft);
+  transition: transform 900ms var(--ease-soft), scale 900ms var(--ease-firm);
 }
 
 .stage-card.is-turned {
   transform: rotateY(180deg);
+}
+
+/* Without the hours around it the egg has room to grow */
+.is-making .stage-card {
+  scale: 1.42;
 }
 
 .stage-face {
@@ -357,6 +362,129 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
   outline-offset: 3px;
 }
 
+/* ---------------------------------------------------------------- the first minute */
+
+/* Everything but the egg steps aside while someone says who they are, and comes back with their first day */
+.stage-around {
+  transition: opacity 620ms 120ms;
+}
+
+.is-making .stage-around {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 240ms, visibility 0s 240ms;
+}
+
+.shell-side,
+.shell-head,
+.shell-bar {
+  transition: opacity 420ms, transform 560ms var(--ease-soft);
+}
+
+.shell[data-setup] .shell-side,
+.shell[data-setup] .shell-head {
+  opacity: 0;
+}
+
+.shell[data-setup] .shell-bar {
+  transform: translateY(calc(100% + 40px));
+}
+
+.home[data-mode='setup'] :is(.stage-corners, .macros) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.setup-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 12px;
+  padding-bottom: 8px;
+  animation: fade-in 420ms 160ms both;
+}
+
+.setup-side {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 99px;
+  color: var(--ink-2);
+}
+
+.setup-side:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.setup-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--line-2);
+  transition: background 260ms, transform 520ms var(--ease-bouncy);
+}
+
+.setup-dot.is-on {
+  background: var(--yolk);
+  transform: scale(1.18);
+}
+
+@keyframes setup-in {
+  from { opacity: 0; transform: translateX(var(--side, 0)); }
+}
+
+.setup-step {
+  min-width: 0;
+  animation: setup-in 460ms var(--ease-soft) both;
+}
+
+.setup-choice {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 10px 16px;
+  text-align: left;
+  font-size: 15px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  transition: background 200ms, color 200ms;
+}
+
+.setup-choice:hover {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+
+.setup-choice.is-on {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.setup-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-inline: -4px;
+  padding: 10px 4px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--canvas) 78%, transparent);
+}
+
 /* ---------------------------------------------------------------- the first page */
 
 .home {
@@ -648,6 +776,11 @@ button.day-main:hover,
 .weight-road {
   opacity: 0;
   transition: opacity 700ms 1300ms;
+}
+
+/* With nothing behind yet the road comes first, and the yolk runs along it */
+[data-begins] .weight-road {
+  transition: opacity 500ms;
 }
 
 .weight-behind {
@@ -1114,6 +1247,14 @@ button.day-main:hover,
 
   .home[data-mode='write'] .stage-corners {
     opacity: 0;
+  }
+
+  /* On a short screen the tapes come first */
+  @media (max-height: 720px) {
+    .home[data-mode='setup'] .home-egg {
+      transform: scale(0.54);
+      margin-bottom: calc(var(--stage) * -0.5);
+    }
   }
 
   .home[data-mode='write'] .corner {

@@ -8,6 +8,7 @@ import { simulateWhatIfTrajectory } from '@/lib/labelAndSimulator';
 import { buildWeightMilestonePlan } from '@/lib/milestones';
 import { calm, easeInOut, easeOut, tween } from '@/lib/motion';
 import { recentChange, type AdaptiveTdeeReport } from '@/lib/nutrition';
+import { roughly } from '@/lib/roughDate';
 import { formatWeight, formatWeightNumber, weightUnitLabel } from '@/lib/units';
 import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
@@ -17,16 +18,6 @@ import { Button, PanelTitle } from '@/components/ui/Primitives';
 
 const WALK = 2000;
 const LESS = -100;
-
-/** Which part of a month a far-off day falls in: a date by the day would promise too much */
-function roughly(iso: string, locale: 'zh' | 'en', year = true): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return tr(
-    locale,
-    `${year ? `${y} 年 ` : ''}${m} 月${d <= 10 ? '上旬' : d <= 20 ? '中旬' : '下旬'}`,
-    parseIsoDate(iso).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', ...(year ? { year: 'numeric' } : {}) }),
-  );
-}
 
 /**
  * The yolk rolls down the line of their weight and stops at today. Pulled back it shows any day
@@ -171,6 +162,13 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     return () => o.disconnect();
   }, []);
 
+  const letGo = useCallback(() => {
+    if (!held.current || !j) return;
+    held.current = false;
+    const from = at.current ?? j.today;
+    stop.current = tween(620, easeInOut, (f) => put(from + (j.today - from) * f));
+  }, [j, put]);
+
   const wanted = sim && trying ? sim.simulatedWeeklyRateKg / 7 : (j?.kgPerDay ?? 0);
   useLayoutEffect(() => {
     if (!j) return;
@@ -182,7 +180,15 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
         o.disconnect();
         seen.current = true;
         svg.current?.classList.add('is-seen');
-        stop.current = tween(1500, easeInOut, (f) => put(f * j.today));
+        if (j.today > 0) {
+          stop.current = tween(1500, easeInOut, (f) => put(f * j.today));
+          return;
+        }
+        // Nothing behind yet: it runs ahead to show the way, and comes back
+        held.current = true;
+        let back = 0;
+        const run = tween(1700, easeInOut, (f) => put(f * j.end), () => { back = window.setTimeout(letGo, 700); });
+        stop.current = () => { run(); window.clearTimeout(back); };
       }, { threshold: 0.45 });
       o.observe(svg.current!);
       return () => { o.disconnect(); stop.current(); };
@@ -191,7 +197,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     svg.current?.classList.add('is-seen');
     drawAhead(pace.current || j.kgPerDay);
     if (!held.current) put(j.today);
-  }, [j, put, drawAhead]);
+  }, [j, put, drawAhead, letGo]);
 
   // Another pace bends the road ahead
   useEffect(() => {
@@ -200,12 +206,6 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     return tween(560, easeOut, (f) => drawAhead(from + (wanted - from) * f));
   }, [wanted, j, drawAhead]);
 
-  const letGo = () => {
-    if (!held.current || !j) return;
-    held.current = false;
-    const from = at.current ?? j.today;
-    stop.current = tween(620, easeInOut, (f) => put(from + (j.today - from) * f));
-  };
   const pull = (e: React.PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
     put(map!.day(((e.clientX - r.left) / r.width) * w));
@@ -276,7 +276,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
       {j && map && lines && ends && (
         <div ref={box} className="min-w-0">
           <svg
-            ref={svg} viewBox={`0 0 ${w} ${h}`} className="weight-map block w-full select-none" style={{ height: h }}
+            ref={svg} viewBox={`0 0 ${w} ${h}`} data-begins={j.today === 0 || undefined} className="weight-map block w-full select-none" style={{ height: h }}
             role="group" aria-label={tr(locale, `从 ${num(j.past[0].kg)} 到 ${num(weightKg)} 的体重线`, `Weight line from ${num(j.past[0].kg)} to ${num(weightKg)}`)}
             onPointerDown={(e) => {
               if (e.button !== 0) return;

@@ -24,8 +24,8 @@ export function Tokens({ data, meal, stage, children }: {
   const commit = useHealthStore((s) => s.commitQuickLog);
   const left = data.plan.targetCalories - data.macros.calories;
   const list = useMemo(
-    () => (data.isToday ? oneTapFoods({ foodLogs, date: data.date, meal, minutes: data.nowMinutes, left }) : []),
-    [data.isToday, data.date, data.nowMinutes, foodLogs, meal, left],
+    () => (data.isToday ? oneTapFoods({ foodLogs, date: data.date, meal, minutes: data.nowMinutes, left, locale }) : []),
+    [data.isToday, data.date, data.nowMinutes, foodLogs, meal, left, locale],
   );
   const row = useRef<HTMLDivElement>(null);
   useFlip(row, list.map((t) => t.key).join());

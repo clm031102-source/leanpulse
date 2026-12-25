@@ -75,7 +75,8 @@ export function Ring({
   onPick: (key: string) => void;
   onAddAt: (minutes: number, mealType?: MealType) => void;
   onMoveMeal: (meal: DialMeal, minutes: number) => void;
-  onYolk: () => void;
+  /** Without it the yolk only wobbles */
+  onYolk?: () => void;
 }) {
   const [drag, setDrag] = useState<{ key: string; minutes: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
@@ -127,6 +128,7 @@ export function Ring({
         </g>
       )}
 
+      <g className="stage-around">
       {/* Empty stretch of the ring: press anywhere to log at that time */}
       <circle
         cx={C} cy={C} r={R_BAR + BAR_MAX / 2} fill="none" stroke="transparent" strokeWidth={BAR_MAX}
@@ -172,11 +174,13 @@ export function Ring({
           </rect>
         </g>
       )}
+      </g>
 
       {/* The yolk answers a touch, and turns over to show what is in it */}
       <circle
-        cx={C} cy={C} r={R_WHITE - 6} fill="transparent" role="button" tabIndex={0} className="cursor-pointer outline-none"
-        aria-label={tr(locale, '看成分表', 'Show nutrition facts')}
+        cx={C} cy={C} r={R_WHITE - 6} fill="transparent"
+        {...(onYolk ? { role: 'button', tabIndex: 0, 'aria-label': tr(locale, '看成分表', 'Show nutrition facts') } : {})}
+        className={onYolk ? 'cursor-pointer outline-none' : undefined}
         onPointerDown={(e) => {
           const [x, y] = inEgg(e);
           engine.current?.poke(x, y, 0.42);
@@ -186,7 +190,7 @@ export function Ring({
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return;
           e.preventDefault();
-          onYolk();
+          onYolk?.();
         }}
       />
       <g pointerEvents="none" fill="var(--on-yolk)" textAnchor="middle">
@@ -195,6 +199,7 @@ export function Ring({
         <text x={C} y={C + 60} fontSize={19} fontWeight={500}>{tr(locale, '千卡', 'kcal')}</text>
       </g>
 
+      <g className="stage-around">
       {/* The next meal, sketched where it would fall */}
       {suggestion && (
         <g
@@ -336,6 +341,7 @@ export function Ring({
           </g>
         </g>
       )}
+      </g>
     </svg>
   );
 }

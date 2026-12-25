@@ -123,7 +123,6 @@ describe('the whole app in English', () => {
     ['the log sheet', () => store().openQuickLog({ text: '2 eggs, 30 min run, bench press 60kg 5x8, blorp' })],
     ['the food list', () => store().setQuickFoodMeal('lunch')],
     ['the weigh-in', () => store().setQuickWeighOpen(true)],
-    ['the first-run setup', () => store().setOnboardingOpen(true)],
     ['the phone guide', () => store().setIphoneGuideOpen(true)],
     ['what is new', () => store().setNewsOpen(true)],
     ['the command list', () => store().setCommandPaletteOpen(true)],
@@ -168,6 +167,39 @@ describe('the whole app in English', () => {
     await settle();
     await settle();
     expect(chinese()).toEqual([]);
+  });
+
+  it.each([['losing', '110'], ['staying', '150'], ['gaining', '165'], ['too young to be asked', '']])('shows no Chinese in the first minute of someone %s', async (_, goal) => {
+    const unit = store().preferences.weightUnit;
+    store().loadDemoData();
+    store().setLocale('en');
+    store().setWeightUnit('lbs');
+    render(<App />);
+    act(() => store().setOnboardingOpen(true));
+    const found: string[] = [];
+    const sweepStep = async () => { await settle(); found.push(...chinese()); };
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Next' }, { timeout: 8000 });
+    if (!goal) fireEvent.change(screen.getByRole('textbox', { name: 'Age' }), { target: { value: '15' } });
+    await sweepStep();
+    next();
+    fireEvent.change(screen.getByRole('textbox', { name: /^Weight/ }), { target: { value: '150' } });
+    await sweepStep();
+    next();
+    if (goal) {
+      fireEvent.change(screen.getByRole('textbox', { name: /^Goal/ }), { target: { value: goal } });
+      await sweepStep();
+      next();
+    }
+    await sweepStep();
+    fireEvent.click(screen.getByRole('button', { name: /Lightly Active/ }));
+    await screen.findByRole('button', { name: 'Start' });
+    await sweepStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await sweepStep();
+    expect(found).toEqual([]);
+    cleanup();
+    store().setWeightUnit(unit ?? 'kg');
   });
 
   it.each<[AppTab, string[]]>([

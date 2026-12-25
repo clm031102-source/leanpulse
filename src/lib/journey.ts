@@ -16,6 +16,8 @@ export interface Journey {
 }
 
 const LONGEST = 182;
+/** The road ahead is at least this long, so that someone who has just begun can see where it goes */
+const IN_SIGHT = 90;
 
 /** The readings behind and the road ahead as one line, so a finger can run along it */
 export function weightJourney({ series, date, targetKg, goalDate }: {
@@ -30,11 +32,11 @@ export function weightJourney({ series, date, targetKg, goalDate }: {
   const shown = seen.filter((p) => p.date >= floor);
   const first = shown[0]?.date;
   const today = first ? diffDaysIso(first, date) : 0;
-  if (!first || today < 1) return null;
+  const left = goalDate ? diffDaysIso(date, goalDate) : 0;
+  if (!first || (today < 1 && left < 1)) return null;
   const past = shown.map((p) => ({ day: diffDaysIso(first, p.date), kg: p.trendKg, scale: p.scaleKg }));
   const now = past[past.length - 1].kg;
-  const left = goalDate ? diffDaysIso(date, goalDate) : 0;
-  const ahead = left > 0 ? Math.min(left, LONGEST, Math.max(28, Math.round(today * 1.5))) : 0;
+  const ahead = left > 0 ? Math.min(left, LONGEST, Math.max(IN_SIGHT, Math.round(today * 1.5))) : 0;
   return {
     first,
     today,

@@ -56,6 +56,18 @@ describe('the way a weight has come and the way it goes on', () => {
     expect(weightJourney({ series: down(1), date: TODAY, targetKg: 75, goalDate: null })).toBeNull();
   });
 
+  it('is all ahead on the first day', () => {
+    const first = weightJourney({ series: down(1), date: TODAY, targetKg: 75, goalDate: addDaysIso(TODAY, 84) })!;
+    expect(first).toMatchObject({ first: TODAY, today: 0, end: 84, goalDay: 84 });
+    expect(kgAt(first, 0)).toBeCloseTo(80);
+    expect(kgAt(first, 42)).toBeCloseTo(77.5);
+  });
+
+  it('shows a goal three months away to someone who has just begun', () => {
+    const early = weightJourney({ series: down(3), date: TODAY, targetKg: 75, goalDate: addDaysIso(TODAY, 90) })!;
+    expect(early).toMatchObject({ today: 2, end: 92, goalDay: 92 });
+  });
+
   it('ends on the day that is being looked at', () => {
     const then = weightJourney({ series, date: addDaysIso(TODAY, -20), targetKg: 75, goalDate: null })!;
     expect(then.today).toBe(40);

@@ -15,8 +15,7 @@ import { StreakScene } from '@/components/home/StreakScene';
 import { WeightScene } from '@/components/home/WeightScene';
 import { Corners } from '@/components/stage/Corners';
 import type { DialSuggestion } from '@/components/stage/Ring';
-import { Stage, type StageHandle } from '@/components/stage/Stage';
-import { FirstLog } from './FirstLog';
+import { Stage, type EggInTheMaking, type StageHandle } from '@/components/stage/Stage';
 
 /** The three kinds of energy, which also says what the colours on the ring stand for */
 function MacroLine({ data, ghost, onClick }: { data: DayData; ghost: { protein: number } | null; onClick: () => void }) {
@@ -55,6 +54,8 @@ export function TodayView() {
   const [panel, setPanel] = useState<Panel>(null);
   const [ghost, setGhost] = useState<{ kcal: number; protein: number } | null>(null);
   const [setting, setSetting] = useState<Setting>({});
+  const [making, setMaking] = useState<EggInTheMaking | null>(null);
+  const settingUp = useHealthStore((s) => s.onboardingOpen);
   const writing = useHealthStore((s) => s.quickLog.open);
   const weighing = useHealthStore((s) => s.quickWeighOpen);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
@@ -64,7 +65,7 @@ export function TodayView() {
   const { dial, plan, macros, isToday, nowMinutes, date } = data;
 
   const gone = panel?.kind === 'meal' && !dial.meals.some((m) => m.key === panel.key);
-  const mode: Mode = writing ? 'write' : weighing ? 'weigh' : panel && !gone ? panel.kind : 'idle';
+  const mode: Mode = settingUp ? 'setup' : writing ? 'write' : weighing ? 'weigh' : panel && !gone ? panel.kind : 'idle';
 
   // Another day is another page
   const [shownDate, setShownDate] = useState(date);
@@ -79,7 +80,7 @@ export function TodayView() {
   useEffect(() => {
     if (mode === 'idle' || !top.current) return;
     const over = top.current.getBoundingClientRect().top < -40;
-    if (over || writing) window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+    if (over || writing || mode === 'setup') window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   }, [mode, writing]);
 
   const show = (p: Panel) => {
@@ -105,13 +106,13 @@ export function TodayView() {
 
   return (
     <div className="home" data-mode={mode}>
-      <FirstLog />
       <section ref={top} className="home-first">
         <div className="home-stage">
           <div className="home-egg">
             <Stage
               ref={stage}
               data={data}
+              making={settingUp ? making : null}
               suggestion={suggestion}
               ghost={ghost}
               activeKey={activeKey ?? (panel?.kind === 'meal' ? panel.key : null)}
@@ -140,12 +141,12 @@ export function TodayView() {
         </div>
         <Console
           data={data} next={next} stage={stage} mode={mode} panel={panel} setPanel={show}
-          onGhost={setGhost} onSetting={setSetting} budgetFor={budgetFor}
+          onGhost={setGhost} onSetting={setSetting} onMaking={setMaking} budgetFor={budgetFor}
         />
       </section>
 
-      <DayList data={data} next={next} activeKey={activeKey} onActive={setActiveKey} />
-      {data.when !== 'ahead' && (
+      {!settingUp && <DayList data={data} next={next} activeKey={activeKey} onActive={setActiveKey} />}
+      {!settingUp && data.when !== 'ahead' && (
         <>
           <WeightScene data={data} adaptive={next.adaptive} />
           <StreakScene data={data} next={next} />

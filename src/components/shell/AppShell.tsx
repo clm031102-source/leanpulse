@@ -174,6 +174,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
   const storageProblem = useHealthStore((s) => s.storageProblem);
   const exportJsonBackup = useHealthStore((s) => s.exportJsonBackup);
+  const settingUp = useHealthStore((s) => s.onboardingOpen);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
   const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
@@ -230,9 +231,9 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const SyncIcon = sync.status === 'syncing' ? RefreshCw : Cloud;
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="shell flex min-h-screen flex-col md:flex-row" data-setup={settingUp || undefined}>
       {/* Desktop rail */}
-      <aside className="hidden w-[212px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
+      <aside inert={settingUp} className="shell-side hidden w-[212px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
         <button type="button" onClick={() => go('dashboard')} className="cursor-pointer px-3 text-left" aria-label="轻律 LeanPulse">
           <span className="font-display block text-[40px] leading-none text-ink">轻律</span>
           <span className="mt-1.5 block text-xs text-ink-3">LeanPulse</span>
@@ -317,7 +318,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
       </aside>
 
       <div className="page-frame flex min-w-0 flex-1 flex-col pb-24 md:pb-10" data-page={activeTab}>
-        <header className="safe-top sticky top-0 z-30 bg-canvas pb-3 md:pt-6">
+        <header inert={settingUp} className="shell-head safe-top sticky top-0 z-30 bg-canvas pb-3 md:pt-6">
           <div className="mx-auto flex w-full max-w-(--page) items-center justify-between gap-3 px-4 md:px-8">
             {activeTab === 'dashboard' || activeTab === 'diary' ? <DayHeading today={today} /> : <PageHeading tab={activeTab} today={today} />}
             <div className="flex shrink-0 items-center gap-1.5">
@@ -366,7 +367,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         </header>
 
         {/* What the app has to say comes one under the other, most pressing first */}
-        <div className="mx-auto w-full max-w-(--page) space-y-2 px-4 md:px-8">
+        {!settingUp && <div className="mx-auto w-full max-w-(--page) space-y-2 px-4 md:px-8">
           {storageProblem && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-chili/14 px-5 py-3 text-sm text-ink">
               <p className="min-w-0 flex-1 basis-64">
@@ -415,7 +416,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
         <main className="mx-auto w-full max-w-(--page) flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
       </div>
@@ -423,7 +424,8 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
       {/* Phone bar: the log button sits under the thumb */}
       <nav
         aria-label={tr(locale, '主导航', 'Main')}
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden"
+        inert={settingUp}
+        className="shell-bar safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden"
       >
         <div ref={bar} className="relative mx-auto grid max-w-md grid-cols-5 items-center">
           <span ref={barPill} className="nav-pill nav-dot" aria-hidden="true" />

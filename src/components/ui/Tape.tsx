@@ -28,6 +28,8 @@ export function Tape({ value, min, max, step, gap = 9, every = 10, label, text, 
   const drag = useRef<{ x: number; left: number } | null>(null);
   const rest = useRef(0);
   const count = Math.round((max - min) / step);
+  // Long ticks stand at round figures, wherever the tape begins
+  const lead = (every - (Math.round(min / step) % every)) % every;
   const at = Math.max(0, Math.min(count, Math.round((value - min) / step)));
   const now = useRef({ at, onChange, onRest });
   useLayoutEffect(() => { now.current = { at, onChange, onRest }; });
@@ -46,7 +48,7 @@ export function Tape({ value, min, max, step, gap = 9, every = 10, label, text, 
     const i = Math.max(0, Math.min(count, Math.round(el.scrollLeft / gap)));
     if (i !== now.current.at) {
       own.current = true;
-      if (i % every === 0) navigator.vibrate?.(4);
+      if ((i - lead) % every === 0) navigator.vibrate?.(4);
       now.current.onChange(valueAt(i));
     }
     window.clearTimeout(rest.current);
@@ -94,9 +96,9 @@ export function Tape({ value, min, max, step, gap = 9, every = 10, label, text, 
         onPointerCancel={() => { drag.current = null; }}
       >
         <div className="tape-strip">
-          <div className="tape-ticks" style={{ width: count * gap + 2, backgroundSize: `${gap}px 100%, ${gap * every}px 100%` }} />
-          {Array.from({ length: Math.floor(count / every) + 1 }, (_, i) => (
-            <span key={i} className="tape-figure" style={{ transform: `translateX(calc(${i * every * gap}px - 50%))` }}>{mark(valueAt(i * every))}</span>
+          <div className="tape-ticks" style={{ width: count * gap + 2, backgroundSize: `${gap}px 100%, ${gap * every}px 100%`, backgroundPosition: `0 0, ${lead * gap}px 0` }} />
+          {Array.from({ length: Math.floor((count - lead) / every) + 1 }, (_, i) => (
+            <span key={i} className="tape-figure" style={{ transform: `translateX(calc(${(lead + i * every) * gap}px - 50%))` }}>{mark(valueAt(lead + i * every))}</span>
           ))}
         </div>
       </div>

@@ -39,10 +39,6 @@ describe('foods that take one tap', () => {
     expect(list.at(-1)!.kind).toBe('same');
     expect(list).toHaveLength(3);
   });
-
-  it('offers nothing to someone who has just started', () => {
-    expect(oneTapFoods({ foodLogs: [], date: TODAY, meal: 'lunch', minutes: 720 })).toEqual([]);
-  });
 });
 
 describe('the meal a tap goes to', () => {
@@ -59,5 +55,29 @@ describe('the meal a tap goes to', () => {
     expect(mealToLog(12 * 60 + 40, new Set<MealType>(['lunch']))).toBe('lunch');
     expect(mealToLog(15 * 60, new Set<MealType>(['lunch']))).toBe('snack');
     expect(mealToLog(22 * 60, new Set<MealType>(['dinner']))).toBe('snack');
+  });
+});
+
+describe('for someone who has not logged anything yet', () => {
+  const at = (meal: 'breakfast' | 'lunch' | 'dinner' | 'snack', foodLogs: FoodLogEntry[] = []) =>
+    oneTapFoods({ foodLogs, date: '2026-12-24', meal, minutes: 720 });
+  it('offers what most people have at this hour', () => {
+    expect(at('breakfast').map((t) => t.items[0].foodId)).toEqual(['boiled-egg', 'unsweetened-soy-milk', 'baozi-meat', 'latte']);
+    expect(at('lunch').map((t) => t.items[0].foodId)).toEqual(['white-rice-cooked', 'tomato-egg-stirfry', 'chicken-breast-cooked', 'lanzhou-beef-noodle']);
+    for (const meal of ['breakfast', 'lunch', 'dinner', 'snack'] as const) {
+      expect(at(meal)).toHaveLength(4);
+      for (const t of at(meal)) expect(t.calories).toBeGreaterThan(20);
+    }
+  });
+  it('offers other things to someone who reads English', () => {
+    const list = oneTapFoods({ foodLogs: [], date: '2026-12-24', meal: 'lunch', minutes: 720, locale: 'en' });
+    expect(list.map((t) => t.items[0].foodId)).toEqual(['sandwich', 'caesar-salad', 'chicken-breast-cooked', 'white-rice-cooked']);
+  });
+  it('leaves out what was just logged, and makes room for their own habits', () => {
+    const egg = at('breakfast')[0].items[0];
+    expect(at('breakfast', [{ ...egg, id: '1', date: '2026-12-24', mealType: 'breakfast' }]).map((t) => t.items[0].foodId)).not.toContain('boiled-egg');
+    const usual = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'].flatMap((date) =>
+      ['a', 'b', 'c', 'd'].map((n) => ({ ...egg, id: date + n, foodId: undefined, name: n, date, mealType: 'lunch' as const, time: '12:00' })));
+    expect(at('lunch', usual).some((t) => t.key.startsWith('start-'))).toBe(false);
   });
 });

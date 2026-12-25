@@ -36,9 +36,6 @@ const EntryEditor = lazy(() =>
 const QuickFoodModal = lazy(() =>
   import('@/components/modals/QuickFoodModal').then((m) => ({ default: m.QuickFoodModal })),
 );
-const OnboardingModal = lazy(() =>
-  import('@/components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
-);
 const IphoneAppGuideModal = lazy(() =>
   import('@/components/modals/IphoneAppGuideModal').then((m) => ({
     default: m.IphoneAppGuideModal,
@@ -77,7 +74,6 @@ export function App() {
   const editing = useHealthStore((s) => s.editing !== null);
   const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
   const quickLogOpen = useHealthStore((s) => s.quickLog.open);
-  const onboardingOpen = useHealthStore((s) => s.onboardingOpen);
   const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
   const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
@@ -126,7 +122,6 @@ export function App() {
         {quickLogOpen && activeTab !== 'dashboard' && <QuickLogSheet />}
         {editing && <EntryEditor />}
         {quickFoodMeal !== null && <QuickFoodModal />}
-        {onboardingOpen && <OnboardingModal />}
         {iphoneGuideOpen && (
           <IphoneAppGuideModal
             open={iphoneGuideOpen}
