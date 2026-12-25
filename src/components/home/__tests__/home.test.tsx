@@ -337,6 +337,19 @@ describe('the assistant, on the first page', () => {
     expect(document.querySelector('.home')).toBeNull();
   });
 
+  it('asks a question that names a food, and does not log the food', async () => {
+    answers('不多。');
+    const before = s().foodLogs.length;
+    const line = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(line);
+    fireEvent.change(line, { target: { value: '晚饭再来两个鸡蛋？' } });
+    // What they come to is worth seeing all the same
+    expect(await screen.findByRole('button', { name: '记下来' }, { timeout: 5000 })).toBeEnabled();
+    fireEvent.keyDown(line, { key: 'Enter' });
+    expect(await screen.findByText('不多。')).toBeInTheDocument();
+    expect(s().foodLogs).toHaveLength(before);
+  });
+
   it('works out a dish that is not in the list, right in its row', async () => {
     answers(found([{ ...noodles, name: '咕噜咕噜饼', calories: 320, protein: 9 }]));
     const left = Number(figure());

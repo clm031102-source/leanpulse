@@ -315,7 +315,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
   const perUnit = (food: FoodItem) => (isOwnEstimate(food) && food.defaultServingName === '1份' ? food.defaultServingGrams : 1);
 
   const list = useRef<HTMLUListElement>(null);
-  useImperativeHandle(ref, () => ({ save: () => { if (ready.length > 0) save(); else if (onlyAsks) send(); } }));
+  useImperativeHandle(ref, () => ({ save: () => { if (question) send(); else if (ready.length > 0) save(); } }));
   const proteinHere = shown.reduce((s, { item, i }) => s + (item.date !== data.date ? 0 : item.kind === 'food' ? item.macros.protein : item.kind === 'unknown' ? Number(boxes(item, i).protein) || 0 : 0), 0);
   const ghost = useRef(onGhost);
   useEffect(() => { ghost.current = onGhost; }, [onGhost]);
