@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { BUILTIN_FOODS } from '@/data/foodCatalog';
 import { minutesOfDay } from '@/lib/clock';
@@ -6,6 +6,8 @@ import { guessMealType } from '@/lib/dayClock';
 import { tr } from '@/lib/i18n';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { useDayData } from '@/lib/useDayData';
+import { useSide } from '@/lib/useSide';
+import { useSwipe } from '@/lib/useSwipe';
 import type { MealType } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives';
@@ -49,12 +51,21 @@ export function DiaryView() {
 
 function DaySection({ data }: { data: ReturnType<typeof useDayData> }) {
   const [active, setActive] = useState<string | null>(null);
+  const shift = useHealthStore((s) => s.shiftSelectedDate);
+  // A finger turns the day here too, the way it does on the first page
+  const slide = useRef<HTMLDivElement>(null);
+  useSwipe(slide, { tilt: 0, onTurn: shift });
+  const side = useSide(data.date);
   return (
     <div className="space-y-9">
       <WeekStrip today={data.today} />
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <DayTimeline data={data} activeKey={active} onActive={setActive} saveTemplates />
+        <div className="min-w-0 overflow-x-clip lg:col-span-7">
+          <div ref={slide} className="touch-pan-y">
+            <div key={data.date} className={side ? 'page-in' : undefined} style={{ '--side': `${side * 34}px` } as React.CSSProperties}>
+              <DayTimeline data={data} activeKey={active} onActive={setActive} saveTemplates />
+            </div>
+          </div>
         </div>
         <div className="lg:col-span-5">
           <ExerciseForm data={data} />

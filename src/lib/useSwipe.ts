@@ -14,8 +14,10 @@ const EDGE = 22;
  * slides in from the other side. Its parent gets --pull, -1 to 1, while a finger is on it. Parts
  * that are moved by hand themselves carry data-own-touch.
  */
-export function useSwipe(ref: RefObject<HTMLElement | null>, { off = false, onTurn, onPush }: {
+export function useSwipe(ref: RefObject<HTMLElement | null>, { off = false, tilt = 0.02, onTurn, onPush }: {
   off?: boolean;
+  /** Degrees for every pixel it is moved: a plate turns a little, a list does not */
+  tilt?: number;
   onTurn: (to: 1 | -1) => void;
   /** Every bit it is moved, in pixels */
   onPush?: (by: number) => void;
@@ -40,7 +42,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, { off = false, onTu
       if (ready && !frame.hasAttribute('data-ready')) buzz(6);
       frame.toggleAttribute('data-ready', ready);
     };
-    const place = (x: number) => `translateX(${x.toFixed(1)}px) rotate(${(x * 0.02).toFixed(2)}deg)`;
+    const place = (x: number) => `translateX(${x.toFixed(1)}px) rotate(${(x * tilt).toFixed(2)}deg)`;
     const clear = () => {
       el.style.transform = '';
       pull(0);
@@ -121,5 +123,5 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, { off = false, onTu
       el.removeEventListener('pointercancel', up);
       el.removeEventListener('click', click, true);
     };
-  }, [ref]);
+  }, [ref, tilt]);
 }

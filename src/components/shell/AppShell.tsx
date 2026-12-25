@@ -173,6 +173,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
   const storageProblem = useHealthStore((s) => s.storageProblem);
   const exportJsonBackup = useHealthStore((s) => s.exportJsonBackup);
   const settingUp = useHealthStore((s) => s.onboardingOpen);
+  const onOtherDay = useHealthStore((s) => s.selectedDate !== today);
   const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
   const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
@@ -325,15 +326,18 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
               <Button className="hidden md:inline-flex lg:hidden" onClick={() => openQuickLog()}>
                 <Plus className="h-4 w-4" /> {tr(locale, '记一笔', 'Log')}
               </Button>
-              <button
-                type="button"
-                onClick={() => go('ai')}
-                aria-label={tr(locale, '拍照识别', 'Photo log')}
-                title={tr(locale, '拍照识别', 'Photo log')}
-                className="cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
-              >
-                <Camera className="h-5 w-5" strokeWidth={1.8} />
-              </button>
+              {/* The first page and the assistant have one of their own, next to where one writes */}
+              {activeTab !== 'dashboard' && activeTab !== 'ai' && (
+                <button
+                  type="button"
+                  onClick={() => go('ai')}
+                  aria-label={tr(locale, '拍照识别', 'Photo log')}
+                  title={tr(locale, '拍照识别', 'Photo log')}
+                  className={cn('cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink', activeTab === 'diary' && onOtherDay && 'max-sm:hidden')}
+                >
+                  <Camera className="h-5 w-5" strokeWidth={1.8} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
