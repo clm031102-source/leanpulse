@@ -84,6 +84,8 @@ interface HealthStore extends HealthDataState {
   onboardingOpen: boolean;
   iphoneGuideOpen: boolean;
   newsOpen: boolean;
+  /** Something the first page is asked to show from elsewhere: the day once more, or the road of their weight */
+  cue: 'replay' | 'road' | null;
   /** Universal log sheet; `minutes` pre-fills the time when opened from the dial */
   demoNoticeHidden: boolean;
   quickLog: { open: boolean; mealType?: MealType; minutes?: number; text?: string };
@@ -118,6 +120,8 @@ interface HealthStore extends HealthDataState {
   setOnboardingOpen: (open: boolean) => void;
   setIphoneGuideOpen: (open: boolean) => void;
   setNewsOpen: (open: boolean) => void;
+  cueHome: (cue: 'replay' | 'road') => void;
+  cueTaken: () => void;
   openQuickLog: (preset?: { mealType?: MealType; minutes?: number; text?: string }) => void;
   closeQuickLog: () => void;
   askAi: (text: string) => void;
@@ -345,6 +349,7 @@ export const useHealthStore = create<HealthStore>()(
       onboardingOpen: false,
       iphoneGuideOpen: false,
       newsOpen: false,
+      cue: null,
       demoNoticeHidden: false,
       quickLog: { open: false },
       aiDraft: null,
@@ -401,6 +406,9 @@ export const useHealthStore = create<HealthStore>()(
         set(onboardingOpen ? { onboardingOpen, activeTab: 'dashboard', selectedDate: toLocalIsoDate(), quickLog: { open: false }, quickWeighOpen: false } : { onboardingOpen }),
       setIphoneGuideOpen: (iphoneGuideOpen) => set({ iphoneGuideOpen }),
       setNewsOpen: (newsOpen) => set({ newsOpen }),
+      cueHome: (cue) =>
+        set({ cue, activeTab: 'dashboard', newsOpen: false, quickLog: { open: false }, quickWeighOpen: false, ...(cue === 'road' ? { selectedDate: toLocalIsoDate() } : {}) }),
+      cueTaken: () => set({ cue: null }),
       openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
       closeQuickLog: () => set({ quickLog: { open: false } }),
       askAi: (text) => set({ aiDraft: text, activeTab: 'ai', quickLog: { open: false } }),

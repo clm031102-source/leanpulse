@@ -144,6 +144,35 @@ describe('the stage', () => {
     expect(label()).toMatch(/^比目标[多少]$/);
   });
 
+  it('can play the day again, and ends where it was', () => {
+    const e = engineFor(dayOf(TODAY));
+    e.update(dayOf(TODAY), false);
+    run(e, 3);
+    const was = { kcal: figure(), shown: shown() };
+    e.replay();
+    run(e, 0.1);
+    expect(shown()).toBeLessThan(was.shown);
+    run(e, 6);
+    expect({ kcal: figure(), shown: shown() }).toEqual(was);
+  });
+
+  it('shows something else than the day while an egg is being made, then empties for the first day', () => {
+    const making = (level: number, kcal: number | null) => dayOf(TODAY, { date: 'making', when: 'ahead', model: { date: '', meals: [], fasts: [], water: [], exercise: [], weighInMinutes: null }, end: 1440, kcal: level, protein: 0, targetKcal: 1, targetProtein: 1, say: { zh: '每天吃', en: 'Eat', kcal } });
+    const e = engineFor(dayOf(TODAY));
+    e.update(making(0.2, null), false);
+    run(e, 3);
+    expect(at('[data-figure]').textContent).toBe('?');
+    e.update(making(1, 1380), false);
+    run(e, 6);
+    expect(label()).toBe('每天吃');
+    expect(figure()).toBe(1380);
+    expect(e.sim.level).toBeCloseTo(1, 2);
+    e.update(dayOf(TODAY, { model: making(0, 0).model, kcal: 0, protein: 0 }), true);
+    run(e, 6);
+    expect(label()).toBe('还能吃');
+    expect(e.sim.level).toBeCloseTo(0, 2);
+  });
+
   it('keeps still for people who ask for that', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const day = dayOf(TODAY);

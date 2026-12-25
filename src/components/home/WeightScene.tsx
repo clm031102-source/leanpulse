@@ -169,6 +169,31 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     stop.current = tween(620, easeInOut, (f) => put(from + (j.today - from) * f));
   }, [j, put]);
 
+  /** From the first day to today. With nothing behind yet it runs ahead to show the way, and comes back */
+  const roll = useCallback(() => {
+    if (!j) return;
+    stop.current();
+    if (j.today > 0) {
+      held.current = false;
+      stop.current = tween(1500, easeInOut, (f) => put(f * j.today));
+      return;
+    }
+    held.current = true;
+    let back = 0;
+    const run = tween(1700, easeInOut, (f) => put(f * j.end), () => { back = window.setTimeout(letGo, 700); });
+    stop.current = () => { run(); window.clearTimeout(back); };
+  }, [j, put, letGo]);
+
+  const cue = useHealthStore((s) => s.cue);
+  const cueTaken = useHealthStore((s) => s.cueTaken);
+  useEffect(() => {
+    if (cue !== 'road' || !box.current) return;
+    cueTaken();
+    const again = seen.current;
+    box.current.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    if (again) roll();
+  }, [cue, cueTaken, roll]);
+
   const wanted = sim && trying ? sim.simulatedWeeklyRateKg / 7 : (j?.kgPerDay ?? 0);
   useLayoutEffect(() => {
     if (!j) return;
@@ -180,15 +205,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
         o.disconnect();
         seen.current = true;
         svg.current?.classList.add('is-seen');
-        if (j.today > 0) {
-          stop.current = tween(1500, easeInOut, (f) => put(f * j.today));
-          return;
-        }
-        // Nothing behind yet: it runs ahead to show the way, and comes back
-        held.current = true;
-        let back = 0;
-        const run = tween(1700, easeInOut, (f) => put(f * j.end), () => { back = window.setTimeout(letGo, 700); });
-        stop.current = () => { run(); window.clearTimeout(back); };
+        roll();
       }, { threshold: 0.45 });
       o.observe(svg.current!);
       return () => { o.disconnect(); stop.current(); };
@@ -197,7 +214,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     svg.current?.classList.add('is-seen');
     drawAhead(pace.current || j.kgPerDay);
     if (!held.current) put(j.today);
-  }, [j, put, drawAhead, letGo]);
+  }, [j, put, drawAhead, roll]);
 
   // Another pace bends the road ahead
   useEffect(() => {

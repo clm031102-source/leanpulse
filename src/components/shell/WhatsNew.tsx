@@ -28,8 +28,8 @@ export function WhatsNewNotice() {
       <p className="min-w-0 flex-1 basis-64 text-balance">
         {tr(
           locale,
-          `更新到 ${NEWS_VERSION} 了，能记力量了，话也能随便说。`,
-          `Updated to ${NEWS_VERSION}. Log sets and weights, and say things your own way.`,
+          `更新到 ${NEWS_VERSION} 了，一天的事在首页就能做完。`,
+          `Updated to ${NEWS_VERSION}. The whole day now fits on the first page.`,
         )}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">

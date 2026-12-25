@@ -50,6 +50,8 @@ function DayHeading({ today }: { today: string }) {
   const selected = useHealthStore((s) => s.selectedDate);
   const shift = useHealthStore((s) => s.shiftSelectedDate);
   const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
+  const onHome = useHealthStore((s) => s.activeTab === 'dashboard');
+  const cueHome = useHealthStore((s) => s.cueHome);
   const diff = diffDaysIso(today, selected);
   const d = parseIsoDate(selected);
   const dateZh = formatShortDateZh(selected);
@@ -70,7 +72,11 @@ function DayHeading({ today }: { today: string }) {
         <ChevronLeft className="h-5 w-5" />
       </button>
       <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-        <span key={word} className="heading-in font-display text-[26px] leading-none text-ink">{word}</span>
+        {onHome ? (
+          <button key={word} type="button" onClick={() => cueHome('replay')} aria-label={tr(locale, `${word}，再放一遍`, `${word}, play it again`)} className="heading-in press cursor-pointer font-display text-[26px] leading-none text-ink">{word}</button>
+        ) : (
+          <span key={word} className="heading-in font-display text-[26px] leading-none text-ink">{word}</span>
+        )}
         <span className="truncate text-sm tabular-nums text-ink-2">{rest}</span>
       </div>
       <button

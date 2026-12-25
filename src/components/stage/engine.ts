@@ -104,15 +104,9 @@ export class StageEngine {
         this.fill();
         if (!before || this.still) this.settle();
       } else {
-        // Start a little before anything happened, so the sun is moving from the first moment
-        const first = Math.min(day.end, ...day.model.meals.map((m) => m.minutes), ...day.model.water.map((w) => w.minutes));
-        const from = Math.max(0, Math.min(first - 150, day.end - 420));
-        this.minute = from - 1;
-        this.landed = { kcal: 0, protein: 0 };
         // Every day starts with an empty yolk
-        if (before) this.sim.to(0);
-        else this.settle();
-        this.play = { from, to: day.end, ms: before && !intro ? 900 : 1500, at: 0, fills: true };
+        if (!before) this.settle();
+        this.begin(before && !intro ? 900 : 1500);
       }
     } else if (!this.play && this.held === null) {
       this.minute = day.end;
@@ -128,6 +122,26 @@ export class StageEngine {
     this.marks();
     if (this.still) this.step(1);
     this.wake();
+  }
+
+  /** The day once more, from its first hours to now */
+  replay() {
+    if (!this.day || this.still || this.day.when === 'ahead') return;
+    this.held = null;
+    this.begin(1700);
+    this.marks();
+    this.wake();
+  }
+
+  private begin(ms: number) {
+    const day = this.day!;
+    // A little before anything happened, so the sun is moving from the first moment
+    const first = Math.min(day.end, ...day.model.meals.map((m) => m.minutes), ...day.model.water.map((w) => w.minutes));
+    const from = Math.max(0, Math.min(first - 150, day.end - 420));
+    this.minute = from - 1;
+    this.landed = { kcal: 0, protein: 0 };
+    this.sim.to(0);
+    this.play = { from, to: day.end, ms, at: 0, fills: true };
   }
 
   /** The sun is held at a minute of the day; null lets it run back to where it belongs */

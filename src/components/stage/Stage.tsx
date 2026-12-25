@@ -35,6 +35,8 @@ export interface StageHandle {
   lean: (by: number) => void;
   /** The sun flares up once */
   shine: () => void;
+  /** Plays the day once more */
+  replay: () => void;
 }
 
 /** One replay when the app is opened, and again after it has been away for a while */
@@ -135,6 +137,10 @@ export function Stage({
     return {
       turn: () => setTurned(true),
       lean: (by) => engine.current?.sway(by),
+      replay: () => {
+        setTurned(false);
+        engine.current?.replay();
+      },
       shine: () => {
         if (calm()) return;
         svg.current!.querySelector('.stage-sun-rays')?.animate?.(

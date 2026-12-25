@@ -18,7 +18,7 @@ const oldHand = () => {
   s().resetToFreshProfile({ name: 'Test' });
   useHealthStore.setState({ foodLogs: [egg] });
 };
-const notice = () => screen.queryByText(/更新到 3\.1 了/);
+const notice = () => screen.queryByText(/更新到 3\.2 了/);
 
 beforeEach(() => {
   localStorage.clear();
@@ -107,7 +107,19 @@ describe('the page behind it', () => {
     expect(screen.queryByRole('button', { name: '去改' })).toBeNull();
   });
 
-  it('lets them try the first line right there', () => {
+  it('shows what is new on the first page itself', () => {
+    oldHand();
+    s().setActiveTab('trends');
+    const { unmount } = render(<WhatsNewModal />);
+    fireEvent.click(screen.getByRole('button', { name: '放一遍' }));
+    expect(s()).toMatchObject({ newsOpen: false, activeTab: 'dashboard', cue: 'replay' });
+    unmount();
+    render(<WhatsNewModal />);
+    fireEvent.click(screen.getByRole('button', { name: '去看看' }));
+    expect(s().cue).toBe('road');
+  });
+
+  it('lets them try a line right there', () => {
     oldHand();
     render(<WhatsNewModal />);
     fireEvent.click(screen.getByRole('button', { name: '试一句' }));

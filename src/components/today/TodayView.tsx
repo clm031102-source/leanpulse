@@ -99,6 +99,16 @@ export function TodayView() {
     onPush: (by) => stage.current?.lean(Math.max(-0.35, Math.min(0.35, by * -0.03))),
   });
 
+  // Asked for from the title or from the news
+  const cue = useHealthStore((s) => s.cue);
+  const cueTaken = useHealthStore((s) => s.cueTaken);
+  useEffect(() => {
+    if (cue !== 'replay') return;
+    cueTaken();
+    window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+    stage.current?.replay();
+  }, [cue, cueTaken]);
+
   useStreakUp(useStreak(data.today).currentStreak, data.today, () => stage.current?.shine());
 
   const show = (p: Panel) => {

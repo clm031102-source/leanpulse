@@ -1,5 +1,5 @@
 /** The version the news is about. Raise it together with the text in WhatsNewModal. */
-export const NEWS_VERSION = '3.1';
+export const NEWS_VERSION = '3.2';
 
 const SEEN_KEY = 'leanpulse-news-seen';
 

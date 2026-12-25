@@ -19,17 +19,50 @@ export function WhatsNewModal() {
   const setNewsOpen = useHealthStore((s) => s.setNewsOpen);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const cueHome = useHealthStore((s) => s.cueHome);
   const synced = useHealthStore((s) => s.cloudSyncEnabled);
   const clock = useHealthStore((s) => s.profile.clock);
   const close = () => setNewsOpen(false);
 
   const items: Item[] = [
     {
-      title: tr(locale, '记力量', 'Strength sets'),
+      title: tr(locale, '首页就能做完一天的事', 'The whole day on the first page'),
       text: tr(
         locale,
-        `说“${LIFT_ZH}”就行。「趋势」里的「身体」会告诉你，体重在掉，力量守没守住。`,
-        `Say “${LIFT_EN}”. Under Trends, Body shows whether your strength holds while the weight comes down.`,
+        '吃的、喝的、体重、步数、运动和睡眠，都在蛋的旁边点一下就记，不再弹窗。常吃的点一下，会掉进蛋黄里。',
+        'Food, water, weight, steps, workouts and sleep are logged right around the egg, with no windows. Tap a usual food and it drops into the yolk.',
+      ),
+      action: {
+        label: tr(locale, '放一遍', 'Play it'),
+        run: () => cueHome('replay'),
+      },
+    },
+    {
+      title: tr(locale, '一天可以拖着看', 'Drag through the day'),
+      text: tr(
+        locale,
+        '拖动太阳，回看这一天是怎么过来的。左右划蛋，换一天。点蛋黄，翻到成分表。',
+        'Drag the sun to see how the day went. Swipe the egg to change the day. Tap the yolk for the nutrition label.',
+      ),
+    },
+    {
+      title: tr(locale, '体重有了一条路', 'Your weight has a road'),
+      text: tr(
+        locale,
+        '往下滑，拖动蛋黄，看过去哪天多重，也看以后大概多重。',
+        'Scroll down and drag the yolk: back to any day, or ahead to where you are going.',
+      ),
+      action: {
+        label: tr(locale, '去看看', 'Show me'),
+        run: () => cueHome('road'),
+      },
+    },
+    {
+      title: tr(locale, '能记力量，话也能随便说', 'Strength sets, said your way'),
+      text: tr(
+        locale,
+        `“${LIFT_ZH}”“${SHARED_ZH}”“${OWN_ZH}”“${DAYS_ZH}”都听得懂。认错的点名字换掉，下次就记得。`,
+        `“${LIFT_EN}”, “${SHARED_EN}”, “${OWN_EN}” and “${DAYS_EN}” all work. Tap a food it got wrong, pick the right one, and it remembers.`,
       ),
       action: {
         label: tr(locale, '试一句', 'Try it'),
@@ -40,27 +73,11 @@ export function WhatsNewModal() {
       },
     },
     {
-      title: tr(locale, '话可以说得更随便', 'Say it your way'),
+      title: tr(locale, '少点几下，错了也改得回来', 'Fewer taps, and nothing is final'),
       text: tr(
         locale,
-        `“${SHARED_ZH}”“${OWN_ZH}”“${DAYS_ZH}”都听得懂。认错的食物点名字换掉，下次就记得。`,
-        `“${SHARED_EN}”, “${OWN_EN}” and “${DAYS_EN}” all work. Tap a food it got wrong, pick the right one, and it remembers.`,
-      ),
-    },
-    {
-      title: tr(locale, '习惯自己打勾', 'Habits tick themselves'),
-      text: tr(
-        locale,
-        '蛋白质、喝水、步数、睡眠和记全三餐，都按你的记录来，不用再点。',
-        'Protein, water, steps, sleep and a full day of meals follow your log. Nothing to tap.',
-      ),
-    },
-    {
-      title: tr(locale, '记错了改得回来', 'Mistakes can be undone'),
-      text: tr(
-        locale,
-        '点开任何一条都能整条改。每天还会自动留一份存档，在「方案和数据」里可以回到那一天。',
-        'Open any entry to change all of it. A copy is also kept every day, and Plan & data can take you back to it.',
+        '习惯按你的记录自己打勾。每一条都能整条改。每天自动留一份存档，在「方案和数据」里可以回到那一天。',
+        'Habits tick themselves from your log. Any entry can be changed as a whole. A copy is kept every day, and Plan & data can take you back to it.',
       ),
     },
     {
