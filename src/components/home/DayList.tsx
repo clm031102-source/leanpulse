@@ -154,7 +154,7 @@ export function DayList({ data, next, activeKey, onActive }: {
                     <span className="-my-1 flex shrink-0">
                       {yesterday.has(row.mealType) && (
                         <Button size="sm" variant="ghost" onClick={() => copyMeal(data.date, row.mealType)}>
-                          {data.isToday ? tr(locale, '和昨天一样', 'Same as yesterday') : tr(locale, '和前一天一样', 'Same as the day before')}
+                          {data.isToday ? tr(locale, '和昨天一样', 'As yesterday') : tr(locale, '和前一天一样', 'As the day before')}
                         </Button>
                       )}
                       <Button size="sm" variant="subtle" onClick={() => openQuickLog({ mealType: row.mealType })}>

@@ -126,6 +126,13 @@ describe('someone who holds or gains on purpose', () => {
   });
 });
 
+describe('how the week adds up', () => {
+  it('says the amount once, then what to do about it', () => {
+    expect(read(gaining(), 'today')).toMatch(/这周到现在多吃 [\d,]+ 千卡。后面 \d 天每天吃到/);
+    expect(read(newcomer(3), 'today')).toMatch(/这周到现在省下 [\d,]+ 千卡。周末聚餐可以从这里出/);
+  });
+});
+
 describe('someone who only steps on the scale', () => {
   it('still gets a date from the pace of the scale', () => {
     expect(read(onlyWeighs(), 'today')).toContain('照这个速度，2027 年 3 月');

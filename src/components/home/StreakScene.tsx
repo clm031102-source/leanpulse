@@ -59,7 +59,7 @@ export function StreakScene({ data, next }: { data: DayData; next: NextSteps }) 
       <DayWall
         today={today} currentStreak={streak} hasEarlier={hasEarlier} weeks={wide ? 24 : 12} lenses={false}
         note={<WeekNote data={data} pool={next.pool} />}
-        aside={<Button size="sm" variant="ghost" className="-mr-3.5" onClick={() => setPoster(true)}>{tr(locale, '做成海报', 'Make a poster')}</Button>}
+        aside={<Button size="sm" variant="ghost" className="-mr-3.5" onClick={() => setPoster(true)}>{tr(locale, '做成海报', 'Poster')}</Button>}
       />
       {poster && <Suspense fallback={null}><PosterPreviewModal open onClose={() => setPoster(false)} /></Suspense>}
     </div>

@@ -41,7 +41,6 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
   const [w, setW] = useState(358);
   const [walk, setWalk] = useState(false);
   const [less, setLess] = useState(false);
-  const h = w < 560 ? 236 : 320;
 
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -86,9 +85,14 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
   );
 
   // ------------------------------------------------------------ the map
+  const [lo, hi] = useMemo(
+    () => weightSpan(j ? [...j.past.flatMap((p) => [p.kg, p.scale]), kgAt(j, j.end), ...(j.goalDay ? [j.targetKg] : [])] : [profile.targetWeightKg]),
+    [j, profile.targetWeightKg],
+  );
+  // A weight that stays where it is needs no tall picture
+  const h = Math.round((w < 560 ? 236 : 320) * (hi - lo > 3.01 ? 1 : 0.76));
   const map = useMemo(() => {
     if (!j) return null;
-    const [lo, hi] = weightSpan([...j.past.flatMap((p) => [p.kg, p.scale]), kgAt(j, j.end), ...(j.goalDay ? [j.targetKg] : [])]);
     const room = hi - lo;
     const pad = { l: 12, r: j.end > j.today ? 30 : 16, t: 40, b: 40 };
     return {
@@ -96,7 +100,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
       y: (kg: number) => pad.t + ((hi - kg) / room) * (h - pad.t - pad.b),
       day: (x: number) => Math.max(0, Math.min(j.end, ((x - pad.l) / (w - pad.l - pad.r)) * j.end)),
     };
-  }, [j, w, h]);
+  }, [j, w, h, lo, hi]);
 
   const lines = useMemo(() => {
     if (!j || !map) return null;
@@ -130,7 +134,8 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     const label = q<SVGTextElement>('[data-date]');
     if (label) {
       label.textContent = word;
-      label.setAttribute('x', `${Math.max(30, Math.min(w - 34, x)).toFixed(1)}`);
+      const half = word.length * (locale === 'zh' ? 6.5 : 3.6) + 2;
+      label.setAttribute('x', `${Math.max(half, Math.min(w - half, x)).toFixed(1)}`);
     }
     for (const el of svg.current.querySelectorAll<SVGElement>('[data-day]')) el.toggleAttribute('data-in', Number(el.dataset.day) <= day + 0.5);
     if (number.current) {
@@ -206,6 +211,17 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
     put(map!.day(((e.clientX - r.left) / r.width) * w));
   };
 
+  // The figures at both ends keep clear of the line they belong to
+  const ends = useMemo(() => {
+    if (!j || !map) return null;
+    const near = 46;
+    const start = map.y(j.past[0].kg);
+    const rises = map.y(kgAt(j, map.day(map.x(0) + near))) < start - 6;
+    const goalX = map.x(j.end);
+    const falls = map.y(kgAt(j, j.end)) - map.y(kgAt(j, map.day(goalX - near)));
+    return { start: rises ? start + 32 : Math.max(24, start - 16), goal: -15 - Math.max(0, Math.min(34, falls)) };
+  }, [j, map]);
+
   const goalText = goalDate ? roughly(goalDate, locale) : null;
   const nextKg = plan.nextMilestoneKg ?? profile.targetWeightKg;
 
@@ -257,7 +273,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
         </div>
       </div>
 
-      {j && map && lines && (
+      {j && map && lines && ends && (
         <div ref={box} className="min-w-0">
           <svg
             ref={svg} viewBox={`0 0 ${w} ${h}`} className="weight-map block w-full select-none" style={{ height: h }}
@@ -282,7 +298,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
               {j.goalDay !== null && (
                 <g transform={`translate(${map.x(j.goalDay).toFixed(1)} ${map.y(j.targetKg).toFixed(1)})`}>
                   <circle r={6} fill="var(--canvas)" stroke="var(--ink)" strokeWidth={2.6} />
-                  <text y={-15} x={8} textAnchor="end" fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.targetKg))}>{num(j.targetKg)}</text>
+                  <text y={ends.goal} x={8} textAnchor="end" fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.targetKg))}>{num(j.targetKg)}</text>
                 </g>
               )}
             </g>
@@ -291,7 +307,7 @@ export function WeightScene({ data, adaptive }: { data: DayData; adaptive: Adapt
             <path d={lines.past} clipPath="url(#weight-trail)" fill="none" stroke="var(--ink)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
             {/* Where it began, once that is far enough behind to be another number than today's */}
             {map.x(j.today) - map.x(0) > 90 && (
-              <text x={map.x(0)} y={Math.max(24, map.y(j.past[0].kg) - 16)} fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.past[0].kg))}>{num(j.past[0].kg)}</text>
+              <text x={map.x(0)} y={ends.start} fontSize={w < 560 ? 24 : 30} fill="var(--ink)" style={weightTypeStyle(lightness(profile, j.past[0].kg))}>{num(j.past[0].kg)}</text>
             )}
             <path data-plumb stroke="var(--line-2)" strokeWidth={1.6} fill="none" />
             <text data-date y={h - 8} x={map.x(j.today)} textAnchor="middle" fontSize={13} fill="var(--ink-2)" className="tabular-nums" />

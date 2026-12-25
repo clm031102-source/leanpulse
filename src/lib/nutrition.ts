@@ -626,17 +626,17 @@ export function computeWeeklyCaloriePool(
     messageEn = 'Log a day and this shows how much slack the week has.';
   } else if (bankedKcal > 150) {
     status = 'flex-buffer';
-    messageZh = `前几天省下 ${bankedKcal.toLocaleString()} 千卡，周末聚餐可以从这里出。`;
-    messageEn = `${bankedKcal.toLocaleString()} kcal saved on earlier days. Spend it on a dinner out if you like.`;
+    messageZh = '周末聚餐可以从这里出。';
+    messageEn = 'Spend it on a dinner out if you like.';
   } else if (bankedKcal < -250) {
     status = 'gentle-rebalance';
-    const over = Math.abs(bankedKcal);
     if (openDays > 0) {
-      messageZh = `目前多吃了 ${over.toLocaleString()} 千卡。后面 ${openDays} 天每天吃到 ${suggestedDailyForRestOfWeek.toLocaleString()} 千卡左右就能拉平，不用饿一顿来补。`;
-      messageEn = `${over.toLocaleString()} kcal over so far. About ${suggestedDailyForRestOfWeek.toLocaleString()} kcal a day for the next ${openDays} days evens it out. No need to skip a meal.`;
+      const kcal = suggestedDailyForRestOfWeek.toLocaleString();
+      messageZh = `后面 ${openDays} 天每天吃到 ${kcal} 千卡左右就能拉平，不用饿一顿来补。`;
+      messageEn = `About ${kcal} kcal a day for the next ${openDays} days evens it out. No need to skip a meal.`;
     } else {
-      messageZh = `这周多吃了 ${over.toLocaleString()} 千卡，过去就过去了，下周照常吃。`;
-      messageEn = `${over.toLocaleString()} kcal over this week. Leave it there and eat normally next week.`;
+      messageZh = '过去就过去了，下周照常吃。';
+      messageEn = 'Leave it there and eat normally next week.';
     }
   }
   if (loggedDays > 0 && unloggedDays > 0) {
