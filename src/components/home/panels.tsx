@@ -146,7 +146,7 @@ export function StepsPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
           >
             <span className="day-bar !h-[22px] !w-2" aria-hidden="true" />
             {exerciseLabel(m.name, locale)}
-            <span className="tabular-nums text-ink-3">{tr(locale, `${m.minutes} 分钟`, `${m.minutes} min`)}</span>
+            <span className="tabular-nums text-ink-2">{tr(locale, `${m.minutes} 分钟`, `${m.minutes} min`)}</span>
           </button>
         ))}
       </div>

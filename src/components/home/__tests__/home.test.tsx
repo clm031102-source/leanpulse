@@ -78,31 +78,31 @@ describe('everything a day needs, on the first page and in place', () => {
 
   it('adds a glass with a tap on the glass', () => {
     const before = s().waterLogs.length;
-    tap(/^喝水/);
+    tap(/按住一直倒$/);
     expect(s().waterLogs).toHaveLength(before + 1);
     expect(s().waterLogs.at(-1)!.amountMl).toBeGreaterThanOrEqual(200);
     noWindow();
   });
 
   it('weighs in place, and the scale in the corner follows the hand', () => {
-    tap(/^体重 .*点一下记体重/);
+    tap(/点一下记体重$/);
     noWindow();
     const field = screen.getByRole('textbox', { name: /^体重，单位/ });
     fireEvent.change(field, { target: { value: '74.2' } });
-    expect(button(/^体重 74\.2 kg/)).toBeInTheDocument();
+    expect(button(/^74\.2 kg 体重/)).toBeInTheDocument();
     tap('记下来');
     expect(s().weightLogs.at(-1)).toMatchObject({ date: TODAY, weightKg: 74.2 });
     expect(screen.queryByRole('textbox', { name: /^体重，单位/ })).toBeNull();
-    expect(button(/^体重/)).not.toHaveAccessibleName(/74\.2/);
+    expect(button(/点一下记体重$/)).not.toHaveAccessibleName(/74\.2/);
   });
 
   it('sets steps and sleep in place', () => {
-    tap(/^步数/);
+    tap(/^[\d,]+ 步 目标/);
     fireEvent.change(screen.getByRole('textbox', { name: '这天的步数' }), { target: { value: '9100' } });
-    expect(button(/^步数 9100/)).toBeInTheDocument();
+    expect(button(/^9,100 步/)).toBeInTheDocument();
     tap('记下来');
     expect(s().dailySteps[TODAY]).toBe(9100);
-    tap(/^昨晚睡了/);
+    tap(/小时 昨晚睡了 点一下改$/);
     fireEvent.keyDown(screen.getByRole('slider', { name: '滑动选睡了多久' }), { key: 'Home' });
     tap('昨晚吃得咸？');
     tap('记下来');
@@ -145,7 +145,7 @@ describe('everything a day needs, on the first page and in place', () => {
   });
 
   it('puts away what was open when the day or the page changes', () => {
-    tap(/^步数/);
+    tap(/^[\d,]+ 步 目标/);
     act(() => s().setSelectedDate('2026-12-23'));
     expect(screen.queryByRole('textbox', { name: '这天的步数' })).toBeNull();
     act(() => s().openQuickLog());
@@ -213,11 +213,11 @@ describe('the moment today counts', () => {
     expect(s().waterLogs.some((w) => w.date === TODAY)).toBe(true);
     act(() => useHealthStore.setState({ waterLogs: s().waterLogs.filter((w) => w.date !== TODAY), habitCheckIns: {} }));
     expect(pill()).toBeNull();
-    tap(/^喝水/);
+    tap(/按住一直倒$/);
     expect(pill()).toMatch(/^连续 \d+ 天$/);
     act(() => s().clearToast());
     expect(pill()).toBeNull();
-    tap(/^喝水/);
+    tap(/按住一直倒$/);
     expect(pill()).toBeNull();
   });
   it('is not mistaken for records that arrive from elsewhere', () => {
@@ -253,12 +253,12 @@ describe('turning the day with a finger', () => {
 
   it('leaves alone what is moved by hand on the ring', () => {
     swipe([120, 6], screen.getByRole('slider', { name: '拖动太阳，回看这一天' }));
-    swipe([120, 6], button(/^体重/));
+    swipe([120, 6], button(/点一下记体重$/));
     expect(s().selectedDate).toBe(TODAY);
   });
 
   it('is off while something is being set', () => {
-    tap(/^体重/);
+    tap(/点一下记体重$/);
     swipe([120, 6]);
     expect(s().selectedDate).toBe(TODAY);
   });

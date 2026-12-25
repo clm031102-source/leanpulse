@@ -156,8 +156,8 @@ describe('the whole app in English', () => {
     ['a question', () => store().openQuickLog({ text: 'what should I eat tonight?' })],
     ['an empty box', () => store().openQuickLog()],
     ['the weigh-in', () => store().setQuickWeighOpen(true)],
-    ['the steps', () => fireEvent.click(screen.getByRole('button', { name: /^Steps/ }))],
-    ['the sleep', () => fireEvent.click(screen.getByRole('button', { name: /^Slept/ }))],
+    ['the steps', () => fireEvent.click(screen.getByRole('button', { name: /steps.* Goal/ }))],
+    ['the sleep', () => fireEvent.click(screen.getByRole('button', { name: /hours slept/ }))],
     ['a meal', () => fireEvent.click(screen.getAllByRole('button', { name: /Arrow keys change the time/ })[0])],
     ['the next small thing', () => { const more = screen.queryByRole('button', { name: /^\d more$/ }); if (more) fireEvent.click(more); }],
   ])('shows no Chinese on the first page with %s', async (_, open) => {

@@ -34,7 +34,7 @@ export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/
 export const LIVE_PWA_URL = 'https://clm031102-source.github.io/leanpulse/';
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '3.1.0';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '3.2.0';
 
 export function detectRuntimePlatform(): RuntimePlatform {
   if (typeof window === 'undefined') return 'web';

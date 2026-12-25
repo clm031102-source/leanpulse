@@ -11,17 +11,22 @@ import { Roll } from '@/components/ui/Roll';
 const HOLD_MS = 360;
 const POUR_ML_PER_S = 160;
 
-function Corner({ value, label, right, className, children, ...rest }: {
+function Corner({ value, unit, label, said, right, className, children, ...rest }: {
   value: React.ReactNode;
+  /** What the value counts, where only the picture says so */
+  unit?: string;
   label: React.ReactNode;
+  /** What a touch does, for people who listen */
+  said: string;
   right?: boolean;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'value'>) {
   return (
     <button type="button" data-own-touch className={cn('corner', right && 'corner-right', className)} {...rest}>
       {children}
       <span className="min-w-0 whitespace-nowrap">
-        <span className="corner-value">{value}</span>
+        <span className="corner-value">{value}{unit && <span className="sr-only"> {unit}</span>}</span>{' '}
         <span className="corner-label">{label}</span>
+        <span className="sr-only"> {said}</span>
       </span>
     </button>
   );
@@ -62,11 +67,7 @@ function Glass({ data, onSip }: { data: DayData; onSip: (from: DOMRect) => void 
       className="bottom-0 right-[var(--edge)]"
       value={pour ? `+${Math.round(pour / 10) * 10}` : <Roll value={data.waterMl.toLocaleString()} />}
       label={tr(locale, data.waterMl >= target ? '毫升，喝够了' : '毫升水', data.waterMl >= target ? 'ml, done' : 'ml water')}
-      aria-label={tr(
-        locale,
-        `喝水 ${data.waterMl} / ${target} 毫升。点一下加 ${cup}，按住一直倒`,
-        `Water ${data.waterMl} of ${target} ml. Tap to add ${cup}, hold to pour`,
-      )}
+      said={tr(locale, `目标 ${target}，点一下加 ${cup}，按住一直倒`, `Goal ${target}. Tap to add ${cup}, hold to pour`)}
       style={{ touchAction: 'none' }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
@@ -141,9 +142,9 @@ export function Corners({ data, mode, setting, onOpen, onSip }: {
     <>
       <Corner
         className="left-[var(--edge)] top-0"
-        value={<>{formatWeightNumber(weightKg, unit, 1)}<span className="ml-1 text-xs font-medium text-ink-3">{weightUnitLabel(unit)}</span></>}
+        value={<>{formatWeightNumber(weightKg, unit, 1)}{' '}<span className="ml-0.5 text-xs font-medium text-ink-3">{weightUnitLabel(unit)}</span></>}
         label={series.length === 0 ? tr(locale, '还没称过', 'Not weighed yet') : tr(locale, '体重', 'Weight')}
-        aria-label={tr(locale, `体重 ${formatWeightNumber(weightKg, unit, 1)} ${weightUnitLabel(unit)}，点一下记体重`, `Weight ${formatWeightNumber(weightKg, unit, 1)} ${weightUnitLabel(unit)}. Tap to log`)}
+        said={tr(locale, '点一下记体重', 'Tap to log')}
         aria-expanded={mode === 'weigh'}
         disabled={ahead}
         onClick={() => onOpen('weigh')}
@@ -165,7 +166,7 @@ export function Corners({ data, mode, setting, onOpen, onSip }: {
         className="right-[var(--edge)] top-0"
         value={steps ? (setting.steps === undefined ? <Roll value={steps.toLocaleString()} /> : steps.toLocaleString()) : '–'}
         label={walked >= 1 ? tr(locale, '步，走够了', 'steps, done') : tr(locale, '步', 'steps')}
-        aria-label={tr(locale, `步数 ${steps} / ${profile.stepTarget}，点一下改`, `Steps ${steps} of ${profile.stepTarget}. Tap to change`)}
+        said={tr(locale, `目标 ${profile.stepTarget}，点一下改`, `Goal ${profile.stepTarget}. Tap to change`)}
         aria-expanded={mode === 'steps'}
         disabled={ahead}
         onClick={() => onOpen('steps')}
@@ -184,7 +185,8 @@ export function Corners({ data, mode, setting, onOpen, onSip }: {
         className="bottom-0 left-[var(--edge)]"
         value={hours ?? '–'}
         label={tr(locale, data.isToday ? '昨晚睡了' : '前一晚睡了', 'hours slept')}
-        aria-label={tr(locale, `${data.isToday ? '昨晚' : '前一晚'}睡了 ${hours ?? '–'} 小时，点一下改`, `Slept ${hours ?? '–'} hours. Tap to change`)}
+        unit={tr(locale, '小时', '')}
+        said={tr(locale, '点一下改', 'Tap to change')}
         aria-expanded={mode === 'sleep'}
         disabled={ahead}
         onClick={() => onOpen('sleep')}

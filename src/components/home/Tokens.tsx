@@ -60,7 +60,7 @@ export function Tokens({ data, meal, stage, children }: {
           >
             <MiniStack food={t} />
             <span className="truncate">{name}</span>
-            <span className="tabular-nums text-ink-3">{Math.round(t.calories)}</span>
+            <span className="tabular-nums text-ink-2">{Math.round(t.calories)}</span>
           </button>
         );
       })}
