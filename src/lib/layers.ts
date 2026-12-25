@@ -64,6 +64,8 @@ export function useBackButton(fromPage: Close | null) {
 
   useEffect(() => {
     if (window.top !== window.self) return;
+    // Taking an entry back must not move the page to where it stood when the entry was made
+    window.history.scrollRestoration = 'manual';
     const onPop = () => {
       if (own.current > 0) {
         own.current -= 1;

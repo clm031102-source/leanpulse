@@ -25,6 +25,10 @@ describe('the back button of a phone', () => {
     expect(guarded()).toBe(false);
   });
 
+  it('does not let the browser jump to where the page stood when something was opened', () => {
+    expect(history.scrollRestoration).toBe('manual');
+  });
+
   it('closes what is open on the first page', async () => {
     act(() => s().setQuickWeighOpen(true));
     expect(guarded()).toBe(true);
