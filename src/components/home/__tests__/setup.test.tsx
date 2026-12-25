@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toLocalIsoDate } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { EggInTheMaking } from '@/components/stage/Stage';
 import { Setup } from '../Setup';
@@ -12,6 +13,26 @@ const set = (name: RegExp, value: string) => {
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const next = () => press('下一步');
 const title = () => screen.getByRole('heading').textContent;
+
+describe('starting over', () => {
+  afterEach(cleanup);
+  it('begins with what is known about them, and keeps their name', () => {
+    store().resetToFreshProfile({ name: '小满', gender: 'male', age: 41, heightCm: 178, startWeightKg: 90, targetWeightKg: 80, activityLevel: 'active' });
+    store().addWeightLog({ date: toLocalIsoDate(), weightKg: 84.3 });
+    render(<Setup onMaking={() => {}} onLean={() => {}} />);
+    expect(screen.getByRole('button', { name: '男' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('textbox', { name: /身高/ })).toHaveValue('178');
+    expect(screen.getByRole('textbox', { name: /年龄/ })).toHaveValue('41');
+    next();
+    expect(screen.getByRole('textbox', { name: /体重/ })).toHaveValue('84.3');
+    next();
+    next();
+    expect(screen.getByRole('button', { name: /高度活跃/ })).toHaveAttribute('aria-pressed', 'true');
+    next();
+    press('开始');
+    expect(store().profile).toMatchObject({ name: '小满', gender: 'male', age: 41, heightCm: 178, startWeightKg: 84.3 });
+  });
+});
 
 describe('the first minute', () => {
   const shown = vi.fn<(m: EggInTheMaking | null) => void>();

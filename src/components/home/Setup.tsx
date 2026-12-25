@@ -7,7 +7,7 @@ import { lowestHealthyKg } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
 import { useLayer } from '@/lib/layers';
 import { calm } from '@/lib/motion';
-import { ACTIVITY_MULTIPLIERS, calculateBmr, calculateDailyTargetPlan } from '@/lib/nutrition';
+import { ACTIVITY_MULTIPLIERS, calculateBmr, calculateDailyTargetPlan, computeWeightTrendSeries } from '@/lib/nutrition';
 import { roughly } from '@/lib/roughDate';
 import { directionOf, growing, pacesFor, profileFrom, slimness, suggestGoal, typicalBody, weeksToGoal, type Answers } from '@/lib/setup';
 import { stopCloudSync } from '@/lib/stopSync';
@@ -91,18 +91,21 @@ export function Setup({ onMaking, onLean }: { onMaking: (m: EggInTheMaking | nul
   const locale = useLocale();
   const base = useHealthStore((s) => s.profile);
   const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
+  const lastKg = useHealthStore((s) => computeWeightTrendSeries(s.weightLogs).at(-1)?.scaleKg);
   const syncing = useHealthStore((s) => s.cloudSyncEnabled);
   const unit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
   const setUnit = useHealthStore((s) => s.setWeightUnit);
   const start = useHealthStore((s) => s.resetToFreshProfile);
   const setOpen = useHealthStore((s) => s.setOnboardingOpen);
 
-  const [gender, setGender] = useState<Gender>('female');
-  const [age, setAge] = useState(30);
-  const [height, setHeight] = useState<number | null>(null);
-  const [weight, setWeight] = useState<number | null>(null);
+  // Someone who starts over has said most of it before
+  const [mine] = useState(() => (isDemo ? null : { ...base, kg: lastKg ?? base.startWeightKg }));
+  const [gender, setGender] = useState<Gender>(mine?.gender ?? 'female');
+  const [age, setAge] = useState(mine?.age ?? 30);
+  const [height, setHeight] = useState<number | null>(mine?.heightCm ?? null);
+  const [weight, setWeight] = useState<number | null>(mine?.kg ?? null);
   const [aim, setAim] = useState<number | null>(null);
-  const [activity, setActivity] = useState<ActivityLevel>('light');
+  const [activity, setActivity] = useState<ActivityLevel>(mine?.activityLevel ?? 'light');
   const [pace, setPace] = useState<number | null>(null);
   // Outside China, English readers most likely want their own midnight
   const [clock, setClock] = useState<Answers['clock']>(() => base.clock ?? (locale === 'en' && !deviceIsOnBeijingTime() ? 'device' : undefined));
@@ -117,7 +120,7 @@ export function Setup({ onMaking, onLean }: { onMaking: (m: EggInTheMaking | nul
   const goalKg = aim ?? suggestGoal(nowKg, heightCm);
   const answers: Answers = { gender, age, heightCm, nowKg, goalKg, activity, pace, clock };
   const direction = directionOf(answers);
-  const profile = profileFrom(base, answers, tr(locale, '我', 'Me'));
+  const profile = profileFrom(base, answers, mine?.name || tr(locale, '我', 'Me'));
   const plan = useMemo(() => calculateDailyTargetPlan(profile, profile.startWeightKg, today, 0), [profile, today]);
   const weeks = weeksToGoal(profile);
 
