@@ -132,8 +132,8 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
             {!writing && (
               <section aria-label={tr(locale, '现在做什么', 'What to do now')}>
                 <Headline text={other ? other.title : step ? tr(locale, step.titleZh, step.titleEn) : ''} className="text-[30px] leading-[1.18] lg:text-[38px]" />
-                <p className="mt-2 max-w-[44ch] text-sm leading-relaxed text-ink-2 lg:text-[15px]">{other ? other.why : step ? tr(locale, step.whyZh, step.whyEn) : ''}
-                  {steps.length > 1 && '\u00a0\u00a0 '}
+                <p className="mt-2 max-w-[44ch] text-sm leading-relaxed text-ink-2 lg:text-[15px]">
+                  <span className="mr-2">{other ? other.why : step ? tr(locale, step.whyZh, step.whyEn) : ''}</span>{' '}
                   {steps.length > 1 && (
                     <button type="button" className="more-steps" onClick={() => setTurn((t) => (t + 1) % steps.length)}>
                       {turn % steps.length === 0

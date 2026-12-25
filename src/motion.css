@@ -17,6 +17,18 @@
 }
 
 @layer components {
+/* ---------------------------------------------------------------- the page */
+
+.page-frame {
+  --page: 1180px;
+}
+
+@media (min-width: 1700px) {
+  .page-frame[data-page='dashboard'] {
+    --page: 1400px;
+  }
+}
+
 /* ---------------------------------------------------------------- the stage */
 
 .stage {
@@ -31,6 +43,9 @@
 .stage-card {
   position: absolute;
   inset: 0;
+  height: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
   transform-style: preserve-3d;
   transition: transform 900ms var(--ease-soft);
 }
@@ -429,7 +444,6 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
 }
 
 .more-steps {
-  margin-left: 0.6em;
   cursor: pointer;
   white-space: nowrap;
   color: var(--ink);
@@ -957,7 +971,7 @@ button.day-main:hover,
 
 .chat {
   display: flex;
-  height: calc(100dvh - var(--top, 76px) - 92px - env(safe-area-inset-bottom));
+  height: calc(100dvh - var(--above, 76px) - 92px - env(safe-area-inset-bottom));
   min-height: 380px;
   flex-direction: column;
 }
@@ -1007,7 +1021,7 @@ button.day-main:hover,
 
 @media (min-width: 768px) {
   .chat {
-    height: calc(100dvh - var(--top, 100px) - 32px);
+    height: calc(100dvh - var(--above, 100px) - 32px);
   }
 }
 
@@ -1070,9 +1084,19 @@ button.day-main:hover,
 
 /* On a phone the egg steps back while something is being set, and further while a sentence is written, so the keyboard covers nothing */
 @media (max-width: 1023px) {
+  /* As large as leaves the words and the line to write in on the first screen */
+  .home-first {
+    --stage: clamp(300px, calc(100svh - var(--above, 72px) - 366px - env(safe-area-inset-bottom)), min(100vw, 560px));
+  }
+
+  .stage {
+    aspect-ratio: auto;
+    height: var(--stage);
+  }
+
   .home:not([data-mode='idle'], [data-mode='write']) .home-egg {
     transform: scale(0.72);
-    margin-bottom: -28vw;
+    margin-bottom: calc(var(--stage) * -0.28);
   }
 
   .home:not([data-mode='idle']) .macros {
@@ -1085,7 +1109,7 @@ button.day-main:hover,
 
   .home[data-mode='write'] .home-egg {
     transform: scale(0.56);
-    margin-bottom: -49vw;
+    margin-bottom: calc(var(--stage) * -0.5);
   }
 
   .home[data-mode='write'] .stage-corners {
@@ -1111,16 +1135,8 @@ button.day-main:hover,
 
 @media (min-width: 640px) and (max-width: 1023px) {
   .home-egg {
-    max-width: 560px;
+    max-width: 640px;
     margin-inline: auto;
-  }
-
-  .home:not([data-mode='idle'], [data-mode='write']) .home-egg {
-    margin-bottom: -156px;
-  }
-
-  .home[data-mode='write'] .home-egg {
-    margin-bottom: -270px;
   }
 }
 
@@ -1137,11 +1153,11 @@ button.day-main:hover,
     grid-template-columns: minmax(0, 1.28fr) minmax(340px, 1fr);
     align-items: center;
     gap: 56px;
-    min-height: min(760px, calc(100dvh - 130px));
+    min-height: min(860px, calc(100dvh - var(--above, 110px) - 40px));
   }
 
   .home-egg {
-    max-width: min(100%, calc(100dvh - 210px), 680px);
+    max-width: min(100%, calc(100dvh - var(--above, 110px) - 84px), 680px);
     margin-inline: auto;
   }
 

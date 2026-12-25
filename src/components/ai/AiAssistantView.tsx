@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Camera,
@@ -33,6 +33,7 @@ import {
   recentChange,
 } from '@/lib/nutrition';
 import { useGrow } from '@/lib/useGrow';
+import { useAbove } from '@/lib/useAbove';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
 import { formatTime } from '@/lib/date';
@@ -620,15 +621,8 @@ export function AiAssistantView() {
 
   const grow = useGrow(inputText);
   const frame = useRef<HTMLDivElement>(null);
-  // The talk fills what the head and the notices leave of the screen, and those come and go
-  useLayoutEffect(() => {
-    const place = () => frame.current?.style.setProperty('--top', `${Math.round(frame.current.getBoundingClientRect().top + window.scrollY)}px`);
-    place();
-    if (typeof ResizeObserver === 'undefined') return;
-    const o = new ResizeObserver(place);
-    o.observe(document.body);
-    return () => o.disconnect();
-  }, []);
+  // The talk fills what the head and the notices leave of the screen
+  useAbove(frame);
   const activePreset =
     AI_PROVIDER_PRESETS.find((p) => p.id === config.providerId) ?? AI_PROVIDER_PRESETS[0];
 

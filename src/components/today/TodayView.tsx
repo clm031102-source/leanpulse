@@ -3,6 +3,7 @@ import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { tr } from '@/lib/i18n';
 import { calm } from '@/lib/motion';
 import { kcalForMeal, missedMeals } from '@/lib/nextStep';
+import { useAbove } from '@/lib/useAbove';
 import { useDayData, type DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useNextSteps } from '@/lib/useNextSteps';
@@ -49,6 +50,7 @@ export function TodayView() {
   const next = useNextSteps(data);
   const stage = useRef<StageHandle>(null);
   const top = useRef<HTMLDivElement>(null);
+  useAbove(top);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [ghost, setGhost] = useState<{ kcal: number; protein: number } | null>(null);

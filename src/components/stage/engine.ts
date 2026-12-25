@@ -343,7 +343,8 @@ export class StageEngine {
     if (this.painter && canvas && !this.painter.lost) {
       const width = Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1));
       if (width === 0) return;
-      if (canvas.width !== width) canvas.width = canvas.height = width;
+      // A new canvas is 300 by 150, so its width alone says nothing
+      if (canvas.width !== width || canvas.height !== width) canvas.width = canvas.height = width;
       const set = day.dark ? LOOK.dark : LOOK.light;
       const colors = {} as EggLook['colors'];
       for (const [name, hex] of Object.entries(set)) {

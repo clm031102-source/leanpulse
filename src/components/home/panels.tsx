@@ -108,7 +108,7 @@ export function StepsPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
     <div>
       <PanelHead title={tr(locale, '走动和运动', 'Steps and exercise')} onClose={onClose} />
       <input
-        type="text" inputMode="numeric" value={text}
+        type="text" inputMode="numeric" value={text && Number(text).toLocaleString('en-US')}
         onFocus={(e) => e.target.select()}
         onChange={(e) => {
           const t = e.target.value.replace(/[^\d]/g, '').slice(0, 6);
@@ -171,7 +171,7 @@ export function SleepPanel({ data, onDraft, onClose }: { data: DayData; onDraft:
         {hours >= 7 ? tr(locale, '睡够了，胃口也会稳一些。', 'Enough sleep keeps the appetite steady.') : tr(locale, '睡得少的第二天更容易饿，不是你意志力差。', 'Short nights make people hungrier. It is not a lack of will.')}
       </p>
       <Tape
-        value={hours} min={2} max={14} step={0.5} gap={22} every={2}
+        value={hours} min={2} max={14} step={0.1} gap={8}
         label={tr(locale, '滑动选睡了多久', 'Slide to set the hours slept')} text={tr(locale, `${hours} 小时`, `${hours} hours`)}
         mark={(v) => String(v)}
         onChange={(v) => { setHours(v); onDraft(v); }}

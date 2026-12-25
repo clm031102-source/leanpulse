@@ -73,7 +73,7 @@ function DayHeading({ today }: { today: string }) {
         type="button"
         onClick={() => shift(-1)}
         aria-label={tr(locale, '前一天', 'Previous day')}
-        className="-ml-2 cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
+        className="-ml-2 cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink md:-ml-9"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -316,9 +316,9 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
-        <header className="safe-top sticky top-0 z-30 bg-canvas px-4 pb-3 md:px-8 md:pt-6">
-          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
+      <div className="page-frame flex min-w-0 flex-1 flex-col pb-24 md:pb-10" data-page={activeTab}>
+        <header className="safe-top sticky top-0 z-30 bg-canvas pb-3 md:pt-6">
+          <div className="mx-auto flex w-full max-w-(--page) items-center justify-between gap-3 px-4 md:px-8">
             {activeTab === 'dashboard' || activeTab === 'diary' ? <DayHeading today={today} /> : <PageHeading tab={activeTab} today={today} />}
             <div className="flex shrink-0 items-center gap-1.5">
               {activeTab !== 'dashboard' && <button
@@ -366,7 +366,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
         </header>
 
         {/* What the app has to say comes one under the other, most pressing first */}
-        <div className="mx-auto w-full max-w-[1180px] space-y-2 px-4 md:px-8">
+        <div className="mx-auto w-full max-w-(--page) space-y-2 px-4 md:px-8">
           {storageProblem && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-chili/14 px-5 py-3 text-sm text-ink">
               <p className="min-w-0 flex-1 basis-64">
@@ -417,7 +417,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           )}
         </div>
 
-        <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
+        <main className="mx-auto w-full max-w-(--page) flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
       </div>
 
       {/* Phone bar: the log button sits under the thumb */}
