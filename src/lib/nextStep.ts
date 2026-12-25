@@ -34,6 +34,8 @@ export interface NextStepInput {
   targetProtein: number;
   eatenProtein: number;
   loggedMeals: Set<MealType>;
+  /** The meal they are in the middle of, with what is on record for it so far */
+  eating?: { mealType: 'breakfast' | 'lunch' | 'dinner'; kcal: number } | null;
   /** See usualMeals. Without it nothing counts as missed */
   usualMeals?: Set<MealType>;
   waterMl: number;
@@ -240,6 +242,26 @@ export function getNextSteps(input: NextStepInput): NextStep[] {
       action: { type: 'meal-ideas', mealType: due, ...(missed.length > 0 ? { missed: missed[missed.length - 1] } : {}) },
       priority: due === 'breakfast' ? 70 : 80,
     });
+  }
+
+  // One thing logged is not a whole meal: go on from there
+  if (input.eating && remaining > 0) {
+    const { mealType: meal, kcal: had } = input.eating;
+    const others = new Set([...loggedMeals].filter((m) => m !== meal));
+    const more = Math.min(remaining, kcalForMeal(remaining + had, meal, others, missedMeals(meal, others, input.usualMeals ?? new Set())) - had);
+    if (more >= 90) {
+      const share = Math.min(proteinLeft, Math.max(10, Math.round((proteinLeft * more) / Math.max(1, remaining))));
+      const food = proteinAsFood(share);
+      out.push({
+        id: `more-${meal}`,
+        titleZh: `${MEAL_ZH[meal]}还能加 ${more.toLocaleString()} 千卡`,
+        titleEn: `Room for ${more.toLocaleString()} kcal more at ${MEAL_EN[meal].toLowerCase()}`,
+        whyZh: proteinLeft > 8 ? `蛋白质还差 ${share} 克，差不多是${food.zh}。` : '蛋白质已经够了，还想吃就加点蔬菜。',
+        whyEn: proteinLeft > 8 ? `${share} g of protein would round it off, about ${food.en}.` : 'Protein is covered. Add vegetables if you are still hungry.',
+        action: { type: 'meal-ideas', mealType: meal },
+        priority: 79,
+      });
+    }
   }
 
   if (remaining < -100) {

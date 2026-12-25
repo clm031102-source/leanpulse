@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { polar } from './dialGeometry';
+import { polar } from '@/components/stage/geometry';
 
 export interface MiniMeal {
   minutes: number;

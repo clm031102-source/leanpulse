@@ -361,7 +361,8 @@ export const useHealthStore = create<HealthStore>()(
       deletedIds: {},
       updatedAt: 0,
 
-      setActiveTab: (activeTab) => set({ activeTab }),
+      // What was being written on one page does not follow to the next
+      setActiveTab: (activeTab) => set((s) => (s.activeTab === activeTab ? {} : { activeTab, quickLog: { open: false }, quickWeighOpen: false })),
       setSelectedDate: (selectedDate) => set({ selectedDate }),
       shiftSelectedDate: (deltaDays) =>
         set((s) => ({ selectedDate: addDaysIso(s.selectedDate, deltaDays) })),

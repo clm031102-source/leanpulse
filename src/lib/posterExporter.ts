@@ -1,6 +1,6 @@
 import { withinTarget, type DayMark } from '@/lib/dayMarks';
 import type { UserProfile } from '@/types/health';
-import { polar } from '@/components/today/dialGeometry';
+import { polar } from '@/components/stage/geometry';
 
 export type PosterTheme = 'aubergine' | 'scallion' | 'yolk';
 

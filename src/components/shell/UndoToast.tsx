@@ -7,6 +7,8 @@ export function UndoToast() {
   const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
   const clearToast = useHealthStore((s) => s.clearToast);
   const inChat = useHealthStore((s) => s.activeTab === 'ai');
+  // On the first page the row that was just tapped is at the bottom
+  const onHome = useHealthStore((s) => s.activeTab === 'dashboard');
 
   useEffect(() => {
     if (!toast) return;
@@ -17,7 +19,7 @@ export function UndoToast() {
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-4 z-[70] flex justify-center ${inChat ? 'safe-top top-0' : 'bottom-24 md:bottom-6'}`}
+      className={`pointer-events-none fixed inset-x-4 z-[70] flex justify-center ${inChat ? 'safe-top top-0' : onHome ? 'top-[max(0.6rem,env(safe-area-inset-top))] md:bottom-6 md:top-auto' : 'bottom-24 md:bottom-6'}`}
     >
       {toast && !(inChat && toast.mealReceipt) && (
         <div

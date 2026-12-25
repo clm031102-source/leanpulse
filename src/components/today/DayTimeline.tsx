@@ -17,7 +17,7 @@ import { MEAL_LABEL } from '@/lib/mealLabels';
 import { foodLabel, servingText, shortFoodName } from '@/lib/foodNames';
 import { liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
 
-function FoodRow({ item }: { item: FoodLogEntry }) {
+export function FoodRow({ item }: { item: FoodLogEntry }) {
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [grams, setGrams] = useState(String(item.grams));

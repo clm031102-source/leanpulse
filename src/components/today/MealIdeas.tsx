@@ -9,16 +9,21 @@ import { Button } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 import { foodLabel } from '@/lib/foodNames';
+import type { Macros } from '@/components/stage/fly';
+import { MiniStack } from '@/components/home/bits';
 
 export function MealIdeas({
   data,
   mealType,
   budgetKcal,
+  onTake,
   onDone,
 }: {
   data: DayData;
   mealType: MealType;
   budgetKcal: number;
+  /** Where the meal was on screen, right before it is put on record */
+  onTake?: (from: DOMRect, food: Macros) => void;
   onDone: () => void;
 }) {
   const locale = useLocale();
@@ -65,8 +70,15 @@ export function MealIdeas({
               ? tr(locale, '你存的套餐', 'Your saved meal')
               : tr(locale, '可以试试', 'Something new');
         const after = left - idea.calories;
+        const food = {
+          calories: idea.calories,
+          protein: idea.protein,
+          carbs: idea.items.reduce((sum, i) => sum + i.carbs, 0),
+          fat: idea.items.reduce((sum, i) => sum + i.fat, 0),
+        };
         return (
-          <li key={idea.id} className="flex items-center gap-3 py-3">
+          <li key={idea.id} className="row-in flex items-center gap-3 py-3">
+            <MiniStack food={food} className="h-11 w-3.5" />
             <div className="min-w-0 flex-1">
               <div className="text-xs text-ink-3">{title}</div>
               <div className="mt-0.5 text-sm font-medium leading-snug text-ink">
@@ -83,7 +95,8 @@ export function MealIdeas({
             <Button
               size="sm"
               variant="subtle"
-              onClick={() => {
+              onClick={(e) => {
+                onTake?.(e.currentTarget.closest('li')!.getBoundingClientRect(), food);
                 commit({
                   foods: idea.items.map((i) => ({
                     foodId: i.foodId,

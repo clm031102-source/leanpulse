@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./motion.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -53,6 +54,8 @@
   --leaf-t: #0f6b5b;
   --chili: #c9353a;
   --chili-t: #b3262b;
+  --moon: #f6cf6b;
+  --moon-shade: #e6b645;
   color-scheme: light;
 }
 
@@ -86,6 +89,8 @@
   --leaf-t: #5ccbb3;
   --chili: #e5525a;
   --chili-t: #ff8d92;
+  --moon: #ffe3a3;
+  --moon-shade: #eec67a;
   color-scheme: dark;
 }
 

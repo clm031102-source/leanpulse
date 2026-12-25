@@ -338,3 +338,38 @@ describe('store: logging, undo and sync', () => {
     get().setWeightUnit('kg');
   });
 });
+
+describe('a meal that is still being logged', () => {
+  const pool = computeWeeklyCaloriePool(profile, 76, [], [], TODAY, TODAY);
+  const base: NextStepInput = {
+    isToday: true, nowMinutes: 18 * 60 + 30, targetKcal: 1800, eatenKcal: 1200, targetProtein: 130, eatenProtein: 90,
+    loggedMeals: new Set<MealType>(['breakfast', 'lunch', 'dinner']), waterMl: 2000, waterTargetMl: 2200, steps: 8000, stepTarget: 8000,
+    weighedToday: true, daysSinceWeighIn: 0, fast: null, pool, checkIn: null, goalKgPerWeek: -0.5,
+  };
+
+  it('is told what is left for it, not sent on to something else', () => {
+    const [first] = getNextSteps({ ...base, eating: { mealType: 'dinner', kcal: 170 } });
+    expect(first.id).toBe('more-dinner');
+    expect(first.titleZh).toBe('晚餐还能加 600 千卡');
+    expect(first.whyZh).toContain('40 克');
+    expect(first.action).toEqual({ type: 'meal-ideas', mealType: 'dinner' });
+  });
+
+  it('gets its share when there are meals to come', () => {
+    const [first] = getNextSteps({
+      ...base, nowMinutes: 12 * 60 + 20, eatenKcal: 700, loggedMeals: new Set<MealType>(['breakfast', 'lunch']), eating: { mealType: 'lunch', kcal: 300 },
+    });
+    // 1,400 for lunch and dinner, of which lunch is a little more than half; 300 of it is eaten
+    expect(first.id).toBe('more-lunch');
+    expect(first.titleZh).toBe('午餐还能加 430 千卡');
+  });
+
+  it('is left alone once it is as good as full, or over', () => {
+    expect(getNextSteps({ ...base, eatenKcal: 1720, eating: { mealType: 'dinner', kcal: 690 } }).some((s) => s.id.startsWith('more'))).toBe(false);
+    expect(getNextSteps({ ...base, eatenKcal: 2100, eating: { mealType: 'dinner', kcal: 900 } })[0].id).toBe('over');
+  });
+
+  it('says nothing about a meal that ended a while ago', () => {
+    expect(getNextSteps(base).some((s) => s.id.startsWith('more'))).toBe(false);
+  });
+});

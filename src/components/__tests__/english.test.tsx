@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import type { AppTab } from '@/types/health';
@@ -130,7 +130,8 @@ describe('the whole app in English', () => {
     ['the food editor', () => store().setEditing({ kind: 'food', id: store().foodLogs.at(-1)!.id })],
     ['the workout editor', () => store().setEditing({ kind: 'exercise', id: store().exerciseLogs.at(-1)!.id })],
   ])('shows no Chinese in %s', async (_, open) => {
-    store().setActiveTab('dashboard');
+    // The first page logs and weighs in place, every other page in a window
+    store().setActiveTab('diary');
     render(<App />);
     act(open);
     const dialog = await waitFor(() => {
@@ -149,6 +150,24 @@ describe('the whole app in English', () => {
       }
     }
     expect([...new Set(found)]).toEqual([]);
+  });
+
+  it.each<[string, () => void]>([
+    ['a sentence', () => store().openQuickLog({ text: '2 eggs, 30 min run, bench press 60kg 5x8, blorp' })],
+    ['a question', () => store().openQuickLog({ text: 'what should I eat tonight?' })],
+    ['an empty box', () => store().openQuickLog()],
+    ['the weigh-in', () => store().setQuickWeighOpen(true)],
+    ['the steps', () => fireEvent.click(screen.getByRole('button', { name: /^Steps/ }))],
+    ['the sleep', () => fireEvent.click(screen.getByRole('button', { name: /^Slept/ }))],
+    ['a meal', () => fireEvent.click(screen.getAllByRole('button', { name: /Arrow keys change the time/ })[0])],
+    ['the next small thing', () => { const more = screen.queryByRole('button', { name: /^\d more$/ }); if (more) fireEvent.click(more); }],
+  ])('shows no Chinese on the first page with %s', async (_, open) => {
+    store().setActiveTab('dashboard');
+    render(<App />);
+    act(open);
+    await settle();
+    await settle();
+    expect(chinese()).toEqual([]);
   });
 
   it.each<[AppTab, string[]]>([

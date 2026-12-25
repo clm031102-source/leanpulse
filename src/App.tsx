@@ -104,8 +104,9 @@ export function App() {
       </AppShell>
 
       <Suspense fallback={null}>
-        {quickWeighOpen && <QuickWeighModal />}
-        {quickLogOpen && <QuickLogSheet />}
+        {/* The first page has these built in */}
+        {quickWeighOpen && activeTab !== 'dashboard' && <QuickWeighModal />}
+        {quickLogOpen && activeTab !== 'dashboard' && <QuickLogSheet />}
         {editing && <EntryEditor />}
         {quickFoodMeal !== null && <QuickFoodModal />}
         {onboardingOpen && <OnboardingModal />}

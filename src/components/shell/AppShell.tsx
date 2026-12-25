@@ -17,6 +17,7 @@ import {
   SunMedium,
   Sprout,
   UserRound,
+  X,
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -267,7 +268,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
             <DayHeading today={today} />
             <div className="flex shrink-0 items-center gap-1.5">
-              <button
+              {activeTab !== 'dashboard' && <button
                 type="button"
                 onClick={() => openQuickLog()}
                 className="hidden h-11 w-[min(34vw,360px)] cursor-text items-center gap-3 rounded-full bg-panel pl-5 pr-2 text-left text-sm text-ink-3 transition hover:text-ink-2 lg:flex"
@@ -276,7 +277,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-yolk text-on-yolk">
                   <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />
                 </span>
-              </button>
+              </button>}
               <Button className="hidden md:inline-flex lg:hidden" onClick={() => openQuickLog()}>
                 <Plus className="h-4 w-4" /> {tr(locale, '记一笔', 'Log')}
               </Button>
@@ -337,29 +338,26 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           <WhatsNewNotice />
 
           {isDemo && !noticeHidden && (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink-2">
-              <p className="min-w-0 flex-1 basis-64">
-                {sampleFrom < today
-                  ? tr(
-                      locale,
-                      `这是一份 12 周的示范记录，停在 ${formatShortDateZh(sampleFrom)}。随便点，不会影响真实数据。`,
-                      `This is a 12-week sample that ends on ${parseIsoDate(sampleFrom).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}. Try anything, nothing real is touched.`,
-                    )
-                  : tr(
-                      locale,
-                      '这是一份 12 周的示范记录，停在傍晚，方便你看全貌。随便点，不会影响真实数据。',
-                      'This is a 12-week sample, paused in the late afternoon. Try anything, nothing real is touched.',
-                    )}
+            <div className="flex items-center justify-between gap-x-4 rounded-full bg-panel py-1 pl-4 pr-1 text-sm text-ink-2 md:pl-5">
+              <p className="min-w-0 flex-1 truncate">
+                <span className="max-sm:sr-only">{tr(locale, '这是一份 ', 'This is a ')}</span>
+                {tr(locale, '12 周的示范记录', '12-week sample')}
+                <span className="max-sm:sr-only">
+                  {sampleFrom < today
+                    ? tr(locale, `，停在 ${formatShortDateZh(sampleFrom)}。`, ` that ends on ${parseIsoDate(sampleFrom).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}. `)
+                    : tr(locale, '，停在傍晚。', ', paused in the late afternoon. ')}
+                </span>
+                <span className="max-lg:sr-only">{tr(locale, '随便点，不会影响真实数据。', 'Try anything, nothing real is touched.')}</span>
               </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => setOnboardingOpen(true)} className="h-8 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk">
-                  {tr(locale, '开始我的记录', 'Start mine')}
+              <div className="flex shrink-0 items-center">
+                <button type="button" onClick={() => setOnboardingOpen(true)} className="press h-9 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk">
+                  {tr(locale, '开始我的', 'Start mine')}
                 </button>
-                <button type="button" onClick={() => go('plan')} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
-                  {tr(locale, '用口令找回', 'Restore')}
+                <button type="button" onClick={() => go('plan')} className="press h-9 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink max-sm:px-2.5">
+                  {tr(locale, '找回', 'Restore')}
                 </button>
-                <button type="button" onClick={dismissDemoBanner} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
-                  {tr(locale, '知道了', 'Got it')}
+                <button type="button" onClick={dismissDemoBanner} aria-label={tr(locale, '知道了', 'Got it')} className="press cursor-pointer rounded-full p-2 hover:bg-ink/8 hover:text-ink">
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>

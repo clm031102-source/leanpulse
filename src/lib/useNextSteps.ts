@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { addDaysIso, diffDaysIso } from '@/lib/date';
-import { timeSinceLastMeal } from '@/lib/dayClock';
+import { mealUnderWay, timeSinceLastMeal } from '@/lib/dayClock';
 import { holdingKcal, justArrived, lowestHealthyKg, roomToGoOn, tooLight } from '@/lib/goal';
 import { formatWeight } from '@/lib/units';
 import { getNextSteps, usualMeals } from '@/lib/nextStep';
@@ -66,6 +66,7 @@ export function useNextSteps(data: DayData) {
     eatenProtein: data.macros.protein,
     loggedMeals: new Set<MealType>(data.foods.map((f) => f.mealType)),
     usualMeals: usual,
+    eating: mealUnderWay(data.dial.meals, data.nowMinutes),
     waterMl: data.waterMl,
     waterTargetMl: profile.waterTargetMl,
     tracksWater: tracksWater || data.waterMl > 0,

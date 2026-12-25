@@ -1,0 +1,208 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '@/App';
+import { createDemoHealthState } from '@/data/demoSeed';
+import { useHealthStore } from '@/store/useHealthStore';
+
+const TODAY = '2026-12-24';
+const s = useHealthStore.getState;
+const text = () => document.body.textContent ?? '';
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const tap = (name: string | RegExp) => fireEvent.click(button(name));
+const figure = () => document.querySelector('[data-figure]')!.textContent;
+const noWindow = () => expect(document.querySelector('[role=dialog]')).toBeNull();
+const kcalToday = () => s().foodLogs.filter((f) => f.date === TODAY).reduce((n, f) => n + f.calories, 0);
+
+/** 17:20 in Beijing, breakfast, lunch and a snack on record */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T09:20:00Z') });
+  const demo = createDemoHealthState(TODAY);
+  act(() => useHealthStore.setState({ ...demo, preferences: { ...demo.preferences, showDemoBanner: false, locale: 'zh' }, selectedDate: TODAY, activeTab: 'dashboard', quickLog: { open: false }, quickWeighOpen: false, toast: null }));
+  render(<App />);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('everything a day needs, on the first page and in place', () => {
+  it('logs a usual food with one tap, into the meal of this hour', () => {
+    const before = kcalToday();
+    const first = within(screen.getByRole('group', { name: '点一下就记上' })).getAllByRole('button', { name: /^记上/ })[0];
+    const kcal = Number(first.getAttribute('aria-label')!.match(/，([\d,]+) 千卡/)![1]);
+    fireEvent.click(first);
+    expect(kcalToday()).toBe(before + kcal);
+    expect(s().foodLogs[0]).toMatchObject({ date: TODAY, mealType: 'dinner' });
+    noWindow();
+    act(() => s().toast!.undo!());
+    expect(kcalToday()).toBe(before);
+  });
+
+  it('shows what a sentence would leave before it is saved, and saves it with Enter', async () => {
+    const before = Number(figure());
+    const box = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '两个鸡蛋，走了8000步' } });
+    await waitFor(() => expect(document.querySelector('[data-label]')!.textContent).toBe('吃完还能吃'), { timeout: 5000 });
+    const eggs = before - Number(figure());
+    expect(eggs).toBeGreaterThan(100);
+    noWindow();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(s().dailySteps[TODAY]).toBe(8000);
+    expect(s().quickLog.open).toBe(false);
+    expect(document.querySelector('[data-label]')!.textContent).toBe('还能吃');
+    expect(Number(figure())).toBe(before - eggs);
+    expect(box).toHaveValue('');
+  });
+
+  it('keeps in the box what it did not understand', async () => {
+    const box = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '一个鸡蛋，咕噜咕噜饼' } });
+    await screen.findByText('食物库里没有，填一次以后就认识了', {}, { timeout: 5000 });
+    fireEvent.click(button('先记这 1 条'));
+    expect(box).toHaveValue('咕噜咕噜饼');
+    expect(s().quickLog.open).toBe(true);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(s().quickLog.open).toBe(false);
+    expect(box).toHaveValue('');
+  });
+
+  it('hands a question to the assistant', async () => {
+    const box = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '今晚火锅怎么点' } });
+    fireEvent.click(await screen.findByRole('button', { name: /交给 AI 助手/ }, { timeout: 5000 }));
+    expect(s()).toMatchObject({ activeTab: 'ai', aiDraft: '今晚火锅怎么点' });
+  });
+
+  it('adds a glass with a tap on the glass', () => {
+    const before = s().waterLogs.length;
+    tap(/^喝水/);
+    expect(s().waterLogs).toHaveLength(before + 1);
+    expect(s().waterLogs.at(-1)!.amountMl).toBeGreaterThanOrEqual(200);
+    noWindow();
+  });
+
+  it('weighs in place, and the scale in the corner follows the hand', () => {
+    tap(/^体重 .*点一下记体重/);
+    noWindow();
+    const field = screen.getByRole('textbox', { name: /^体重，单位/ });
+    fireEvent.change(field, { target: { value: '74.2' } });
+    expect(button(/^体重 74\.2 kg/)).toBeInTheDocument();
+    tap('记下来');
+    expect(s().weightLogs.at(-1)).toMatchObject({ date: TODAY, weightKg: 74.2 });
+    expect(screen.queryByRole('textbox', { name: /^体重，单位/ })).toBeNull();
+    expect(button(/^体重/)).not.toHaveAccessibleName(/74\.2/);
+  });
+
+  it('sets steps and sleep in place', () => {
+    tap(/^步数/);
+    fireEvent.change(screen.getByRole('textbox', { name: '这天的步数' }), { target: { value: '9100' } });
+    expect(button(/^步数 9100/)).toBeInTheDocument();
+    tap('记下来');
+    expect(s().dailySteps[TODAY]).toBe(9100);
+    tap(/^昨晚睡了/);
+    fireEvent.keyDown(screen.getByRole('slider', { name: '滑动选睡了多久' }), { key: 'Home' });
+    tap('昨晚吃得咸？');
+    tap('记下来');
+    expect(s().sleepLogs.find((x) => x.date === TODAY)).toMatchObject({ hours: 2, highSodium: true });
+  });
+
+  it('opens a meal of the ring under the egg', () => {
+    tap(/^12:37 午餐/);
+    const box = document.querySelector('.console')!;
+    expect(box.querySelectorAll('li')).toHaveLength(3);
+    fireEvent.click(within(box as HTMLElement).getByRole('button', { name: '再加一样' }));
+    expect(s().quickLog).toMatchObject({ open: true, mealType: 'lunch' });
+    // Back to the meal, and from there back to the day
+    tap('不记了');
+    expect(within(box as HTMLElement).getByRole('button', { name: '再加一样' })).toBeInTheDocument();
+    tap('收起');
+    expect(screen.getByRole('region', { name: '现在做什么' })).toBeInTheDocument();
+  });
+
+  it('turns the egg over to the label and back', () => {
+    const back = document.querySelector('.stage-back')!;
+    expect(back).toHaveAttribute('inert');
+    fireEvent.click(screen.getAllByRole('button', { name: '看成分表' })[0]);
+    expect(back).not.toHaveAttribute('inert');
+    fireEvent.click(within(back as HTMLElement).getByRole('button', { name: '翻回去' }));
+    expect(back).toHaveAttribute('inert');
+  });
+
+  it('goes back over the day with the sun', () => {
+    const now = Number(figure());
+    const sun = screen.getByRole('slider', { name: '拖动太阳，回看这一天' });
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(sun, { key: 'PageDown' });
+    expect(document.querySelector('[data-label]')!.textContent).toBe('13:20 还能吃');
+    expect(Number(figure()!.replace(',', ''))).toBeGreaterThan(now);
+    fireEvent.keyDown(sun, { key: 'Home' });
+    expect(Number(figure()!.replace(',', ''))).toBeGreaterThan(1400);
+    fireEvent.keyDown(sun, { key: 'Escape' });
+    expect(Number(figure())).toBe(now);
+    expect(document.querySelector('[data-label]')!.textContent).toBe('还能吃');
+  });
+
+  it('puts away what was open when the day or the page changes', () => {
+    tap(/^步数/);
+    act(() => s().setSelectedDate('2026-12-23'));
+    expect(screen.queryByRole('textbox', { name: '这天的步数' })).toBeNull();
+    act(() => s().openQuickLog());
+    act(() => s().setActiveTab('habits'));
+    expect(s().quickLog.open).toBe(false);
+    noWindow();
+  });
+
+  it('says the same in a window on the other pages', async () => {
+    act(() => s().setActiveTab('habits'));
+    act(() => s().openQuickLog());
+    expect(await screen.findByRole('dialog', { name: '记一笔' }, { timeout: 5000 })).toBeInTheDocument();
+    act(() => s().closeQuickLog());
+    act(() => s().setQuickWeighOpen(true));
+    expect(await screen.findByRole('dialog', { name: '记体重' }, { timeout: 5000 })).toBeInTheDocument();
+    act(() => s().setQuickWeighOpen(false));
+  });
+
+  it('walks through the small things one at a time', () => {
+    act(() => useHealthStore.setState({ waterLogs: s().waterLogs.filter((w) => w.date !== TODAY) }));
+    const more = button(/^还有 \d 件小事$/);
+    const first = screen.getByRole('region', { name: '现在做什么' }).textContent;
+    fireEvent.click(more);
+    expect(screen.getByRole('region', { name: '现在做什么' }).textContent).not.toBe(first);
+    expect(text()).toMatch(/第 2 件，共 \d 件/);
+  });
+});
+
+describe('the weight line on the first page', () => {
+  it('can be read on any day, behind and ahead', () => {
+    const map = document.querySelector('.weight-scene')!;
+    const yolk = screen.getByRole('slider', { name: '拖动蛋黄，看哪天多重' });
+    const said = () => yolk.getAttribute('aria-valuetext')!;
+    expect(said()).toMatch(/^今天 75\.\d kg$/);
+    fireEvent.keyDown(yolk, { key: 'Home' });
+    expect(said()).toMatch(/^10月1日 8\d\.\d kg$/);
+    fireEvent.keyDown(yolk, { key: 'End' });
+    expect(said()).toMatch(/^3 月.旬 70\.0 kg$/);
+    expect(map.textContent).toContain('大约会是这个数');
+    fireEvent.blur(yolk);
+    expect(said()).toMatch(/^今天/);
+  });
+
+  it('bends when they would walk more', () => {
+    expect(text()).toMatch(/照这个速度，2027 年 3 月.旬到目标/);
+    tap('每天多走 2,000 步');
+    expect(text()).toMatch(/这样走，2027 年 \d 月.旬就能到目标，早 \d+ 天/);
+    tap('每天多走 2,000 步');
+    expect(text()).toContain('照这个速度');
+  });
+});
+
+describe('the wall on the first page', () => {
+  it('opens a day and goes back up to it', () => {
+    const cell = document.querySelector<HTMLElement>('[data-cell="2026-12-20"]')!;
+    expect(cell).toHaveAccessibleName(/^2026-12-20 吃了/);
+    fireEvent.click(cell);
+    expect(s().selectedDate).toBe('2026-12-20');
+  });
+});

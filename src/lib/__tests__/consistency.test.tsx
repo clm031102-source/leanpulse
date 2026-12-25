@@ -90,7 +90,7 @@ describe('one app, one story', () => {
 
   it('a week that is over does not call it what is left', () => {
     render(<TodayView />);
-    expect(text()).toMatch(/这周到现在多吃235千卡/);
+    expect(text()).toContain('这周到现在多吃 235 千卡');
   });
 
   it('a date worked out from the plan is not called the present pace', () => {

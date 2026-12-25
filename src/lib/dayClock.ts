@@ -189,6 +189,12 @@ export function buildDayDial(params: {
   };
 }
 
+/** The main meal they sat down to within the last three quarters of an hour */
+export function mealUnderWay(meals: DialMeal[], nowMinutes: number): { mealType: 'breakfast' | 'lunch' | 'dinner'; kcal: number } | null {
+  const m = meals.filter((x) => x.minutes <= nowMinutes + 20 && x.minutes >= nowMinutes - 45 && !x.estimated).at(-1);
+  return m && m.mealType !== 'snack' ? { mealType: m.mealType, kcal: m.calories } : null;
+}
+
 export interface FoodGap {
   /** Epoch ms of the last food that breaks a fast */
   since: number;

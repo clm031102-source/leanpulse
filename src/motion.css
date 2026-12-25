@@ -1,0 +1,877 @@
+/*
+ * One set of springs for the whole app. What moves is either answering a touch or telling
+ * the time; nothing moves only to be looked at.
+ */
+:root {
+  --ease-bouncy: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --ease-soft: cubic-bezier(0.3, 1.15, 0.4, 1);
+  --ease-firm: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-bouncy: linear(0, 0.096, 0.317, 0.576, 0.812, 0.991, 1.105, 1.156, 1.16, 1.134, 1.094, 1.053, 1.017, 0.992, 0.978, 0.974, 0.975, 0.981, 0.988, 0.994, 0.999, 1.002, 1.004, 1.004, 1.004, 1.003, 1);
+    --ease-soft: linear(0, 0.047, 0.159, 0.301, 0.45, 0.59, 0.712, 0.813, 0.892, 0.95, 0.991, 1.017, 1.031, 1.037, 1.038, 1.035, 1.03, 1.025, 1.019, 1.014, 1.01, 1.006, 1.003, 1.001, 1);
+    --ease-firm: linear(0, 0.07, 0.219, 0.386, 0.54, 0.669, 0.771, 0.846, 0.901, 0.938, 0.963, 0.98, 0.99, 0.996, 0.999, 1);
+  }
+}
+
+@layer components {
+/* ---------------------------------------------------------------- the stage */
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  perspective: 1500px;
+  container-type: inline-size;
+}
+
+.stage-card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 900ms var(--ease-soft);
+}
+
+.stage-card.is-turned {
+  transform: rotateY(180deg);
+}
+
+.stage-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.stage-back {
+  display: grid;
+  place-items: center;
+  padding: 3cqw;
+  transform: rotateY(180deg);
+}
+
+.stage-back[inert] {
+  visibility: hidden;
+  transition: visibility 0s 500ms;
+}
+
+/* A record is not there until the sun has reached it */
+.stage-pop,
+.stage-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform 160ms ease-in;
+}
+
+.stage-bar {
+  transform-origin: 50% 100%;
+}
+
+.stage-pop[data-in],
+.stage-bar[data-in] {
+  transform: none;
+  transition: transform 620ms var(--ease-bouncy);
+}
+
+.stage-grow {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.stage-draw {
+  visibility: hidden;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.stage-draw[data-in] {
+  visibility: visible;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 500ms ease-out;
+}
+
+.stage-seeds {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes stage-seed {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(150px) scale(0.6); }
+}
+
+svg[data-playing] .stage-bar[data-in] + .stage-seeds {
+  opacity: 1;
+}
+
+svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
+  animation: stage-seed 230ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+
+@keyframes stage-next {
+  50% { stroke-dashoffset: -8; }
+  to { stroke-dashoffset: -16; }
+}
+
+.stage-next {
+  animation: stage-next 2.4s linear infinite;
+}
+
+.stage-sun-rays,
+.stage-sun-disc,
+.stage-moon,
+.stage-sun {
+  transition: transform 520ms var(--ease-bouncy), opacity 200ms;
+}
+
+.stage-moon,
+[data-night] .stage-sun-rays,
+[data-night] .stage-sun-disc {
+  opacity: 0;
+}
+
+.stage-moon {
+  transform: rotate(-80deg) scale(0.4);
+}
+
+[data-night] .stage-moon {
+  opacity: 1;
+  transform: none;
+}
+
+[data-night] .stage-sun-rays {
+  transform: rotate(60deg) scale(0.5);
+}
+
+.stage-sun:hover .stage-sun-rays,
+.stage-sun:active .stage-sun-rays {
+  transform: rotate(45deg) scale(1.16);
+}
+
+.stage-sun:focus-visible .stage-sun-ground,
+.stage [role='button']:focus-visible > g > rect:first-child {
+  stroke: var(--yolk);
+  stroke-width: 3;
+}
+
+/* ---------------------------------------------------------------- the four corners */
+
+.stage-corners {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 260ms;
+}
+
+.stage-corners.is-away {
+  opacity: 0;
+}
+
+.corner {
+  --edge: 12px;
+  pointer-events: auto;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: max(6px, 1.4cqw);
+  padding: 4px;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 18px;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 420ms var(--ease-bouncy);
+}
+
+.corner:active {
+  transform: scale(0.94);
+  transition-duration: 90ms;
+}
+
+.corner svg {
+  flex-shrink: 0;
+  width: clamp(40px, 11.5cqw, 68px);
+  height: clamp(40px, 11.5cqw, 68px);
+  overflow: visible;
+}
+
+.corner-right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.corner-value {
+  display: block;
+  font-size: clamp(16px, 4.2cqw, 24px);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.corner-label {
+  display: block;
+  margin-top: 1px;
+  font-size: clamp(12px, 2.4cqw, 14px);
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+
+.corner-move {
+  transition: transform 900ms var(--ease-bouncy);
+}
+
+/* ---------------------------------------------------------------- things in the air */
+
+.fly-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fly-layer > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.fly-block {
+  position: absolute;
+  border-radius: 5px;
+}
+
+.fly-drop {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--water);
+}
+
+.corner-line {
+  transition: stroke-dasharray 900ms var(--ease-soft);
+}
+
+@keyframes glass-slosh {
+  0% { transform: translateX(-18px) rotate(-7deg); }
+  28% { transform: translateX(8px) rotate(5deg); }
+  55% { transform: translateX(-5px) rotate(-3deg); }
+  78% { transform: translateX(2px) rotate(1.2deg); }
+  100% { transform: none; }
+}
+
+.glass-slosh {
+  transform-origin: 24px 0;
+  animation: glass-slosh 1.3s ease-out;
+}
+
+/* ---------------------------------------------------------------- the tape */
+
+.tape {
+  position: relative;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+}
+
+.tape-run {
+  height: 64px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  border-radius: 14px;
+  outline: none;
+}
+
+.tape-run:active {
+  cursor: grabbing;
+}
+
+.tape-strip {
+  position: relative;
+  width: max-content;
+  height: 100%;
+  padding-inline: 50%;
+}
+
+.tape-ticks {
+  height: 30px;
+  margin-left: -1px;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 30%, transparent) 2px, transparent 2px),
+    linear-gradient(to right, var(--ink-2) 2px, transparent 2px);
+  background-position: 0 0, 0 0;
+  background-repeat: repeat-x;
+}
+
+.tape-figure {
+  position: absolute;
+  top: 38px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+.tape-mark {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  width: 4px;
+  height: 38px;
+  margin-left: -2px;
+  border-radius: 4px;
+  background: var(--yolk);
+  box-shadow: 0 0 0 3px var(--canvas);
+  pointer-events: none;
+}
+
+.tape-run:focus-visible + .tape-mark {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- the first page */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+
+.home-first {
+  display: grid;
+  gap: 18px;
+}
+
+.home-stage {
+  min-width: 0;
+}
+
+.home-egg {
+  margin-inline: -16px;
+  transform-origin: 50% 0;
+  transition: margin-bottom 520ms var(--ease-firm), transform 520ms var(--ease-soft);
+}
+
+.macros {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 10px;
+  padding: 4px 2px;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.macro-bar {
+  position: relative;
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+
+.macro-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  transform-origin: 0 50%;
+  transition: transform 800ms var(--ease-soft), opacity 200ms;
+}
+
+/* ---------------------------------------------------------------- the console */
+
+@keyframes console-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+.console {
+  min-width: 0;
+}
+
+.console-page {
+  animation: console-in 460ms var(--ease-soft) both;
+}
+
+@keyframes headline-piece {
+  from { opacity: 0; transform: translateY(0.62em) rotate(5deg); }
+}
+
+.headline-piece {
+  display: inline-block;
+  transform-origin: 0 100%;
+  animation: headline-piece 620ms var(--ease-soft) both;
+}
+
+.tokens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px -16px 0;
+  padding: 2px 16px;
+  overflow-x: auto;
+}
+
+.more-steps {
+  margin-left: 0.6em;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 4px;
+}
+
+.more-steps:hover {
+  text-decoration-color: currentColor;
+}
+
+.token {
+  display: inline-flex;
+  flex-shrink: 0;
+  max-width: 220px;
+  height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 15px 0 12px;
+  cursor: pointer;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: transform 380ms var(--ease-bouncy), background-color 160ms;
+}
+
+.token:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.token:active {
+  transform: scale(0.93);
+  transition-duration: 80ms;
+}
+
+.mini-stack {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-direction: column-reverse;
+  gap: 1.5px;
+  width: 8px;
+  height: 22px;
+}
+
+.mini-stack i {
+  flex-basis: 2px;
+  border-radius: 2px;
+}
+
+.mini-stack.is-empty {
+  border: 1.6px dashed var(--ink-3);
+  border-radius: 3px;
+}
+
+.composer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 54px;
+  margin-top: 14px;
+  padding: 5px 6px 5px 20px;
+  border-radius: 27px;
+  background: var(--panel);
+  transition: background-color 200ms, box-shadow 260ms;
+}
+
+.composer:focus-within {
+  box-shadow: inset 0 0 0 2px var(--yolk);
+}
+
+:root:not(.dark) .composer:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  outline: none;
+  scrollbar-width: none;
+}
+
+.composer textarea::placeholder {
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-side {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 50%;
+  color: var(--ink-2);
+  transition: transform 380ms var(--ease-bouncy), background-color 160ms;
+}
+
+.composer-side:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.composer-side:active {
+  transform: scale(0.88);
+  transition-duration: 80ms;
+}
+
+/* ---------------------------------------------------------------- the day as a list */
+
+.day-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.day-time {
+  width: 44px;
+  flex-shrink: 0;
+  padding-top: 11px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+input.day-time {
+  padding: 0;
+  margin-top: 8px;
+  height: 26px;
+}
+
+.day-main {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 14px;
+  text-align: left;
+  font-size: 15px;
+}
+
+button.day-main {
+  cursor: pointer;
+}
+
+button.day-main:hover,
+.day-row.is-active button.day-main {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.day-diamond,
+.day-bar,
+.day-fast {
+  width: 10px;
+  flex-shrink: 0;
+}
+
+.day-diamond {
+  height: 10px;
+  border-radius: 1px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+.day-bar {
+  height: 24px;
+  border-radius: 5px;
+  background: var(--leaf);
+}
+
+.day-fast {
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(to top, var(--ink-3) calc(var(--p) * 100%), color-mix(in srgb, var(--ink) 14%, transparent) 0);
+}
+
+/* ---------------------------------------------------------------- the weight line */
+
+.weight-map {
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.weight-road {
+  opacity: 0;
+  transition: opacity 700ms 1300ms;
+}
+
+.weight-behind {
+  opacity: 0;
+  transition: opacity 0s 1500ms;
+}
+
+.is-seen .weight-road,
+.is-seen .weight-behind {
+  opacity: 1;
+}
+
+.weight-when:not(:empty) + .weight-now {
+  display: none;
+}
+
+[data-ball]:focus-visible > circle:nth-child(2) {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+/* ---------------------------------------------------------------- the wall of days */
+
+.day-wall {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.day-week {
+  min-width: 0;
+}
+
+.day-month {
+  display: block;
+  height: 20px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+
+.day-cell {
+  position: relative;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 28%;
+  transition: transform 160ms ease-out;
+}
+
+.day-name {
+  aspect-ratio: auto;
+  height: calc((100% - 20px) / 7);
+  justify-content: flex-start;
+  cursor: default;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.day-cell.is-today {
+  background: var(--panel);
+}
+
+.day-cell > * {
+  transform: scale(0);
+}
+
+@keyframes day-in {
+  from { transform: scale(0) rotate(-50deg); }
+  to { transform: none; }
+}
+
+.is-seen .day-cell > * {
+  transform: none;
+  animation: day-in 560ms var(--ease-bouncy) var(--in, 0ms) backwards;
+}
+
+.habit-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  transition: background-color 200ms;
+}
+
+.habit-dot.is-done {
+  background: var(--yolk);
+  animation: pop-in 460ms var(--ease-bouncy);
+}
+
+@keyframes pop-in {
+  from { transform: scale(0.3); }
+}
+
+.habit-check {
+  animation: pop-in 460ms var(--ease-bouncy);
+}
+
+/* ---------------------------------------------------------------- small answers */
+
+.press {
+  transition: transform 380ms var(--ease-bouncy), background-color 160ms, color 160ms;
+}
+
+.press:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+.row-in {
+  animation: row-in 380ms var(--ease-soft) both;
+}
+
+/* ---------------------------------------------------------------- widths */
+
+/* On a phone the egg steps back while something is being set, and further while a sentence is written, so the keyboard covers nothing */
+@media (max-width: 1023px) {
+  .home:not([data-mode='idle'], [data-mode='write']) .home-egg {
+    transform: scale(0.72);
+    margin-bottom: -28vw;
+  }
+
+  .home:not([data-mode='idle']) .macros {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+
+  .home[data-mode='write'] .home-egg {
+    transform: scale(0.56);
+    margin-bottom: -49vw;
+  }
+
+  .home[data-mode='write'] .stage-corners {
+    opacity: 0;
+  }
+
+  .home[data-mode='write'] .corner {
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .weight-scene {
+    display: grid;
+    gap: 18px;
+  }
+
+  .home-day {
+    display: grid;
+    gap: 28px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .home-egg {
+    max-width: 560px;
+    margin-inline: auto;
+  }
+
+  .home:not([data-mode='idle'], [data-mode='write']) .home-egg {
+    margin-bottom: -156px;
+  }
+
+  .home[data-mode='write'] .home-egg {
+    margin-bottom: -270px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .corner {
+    --edge: 0px;
+  }
+
+  .home {
+    gap: 88px;
+  }
+
+  .home-first {
+    grid-template-columns: minmax(0, 1.28fr) minmax(340px, 1fr);
+    align-items: center;
+    gap: 56px;
+    min-height: min(760px, calc(100dvh - 130px));
+  }
+
+  .home-egg {
+    max-width: min(100%, calc(100dvh - 210px), 680px);
+    margin-inline: auto;
+  }
+
+  .macros {
+    max-width: 520px;
+    margin: 18px auto 0;
+  }
+
+  .tokens {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .composer {
+    margin-top: 20px;
+  }
+
+  .day-wall-side {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 56px;
+  }
+
+  .day-wall-side .day-wall {
+    margin-top: 0;
+    justify-content: end;
+  }
+
+  .weight-scene {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 56px;
+  }
+
+  .home-day {
+    display: grid;
+    grid-template-columns: minmax(0, 1.28fr) minmax(340px, 1fr);
+    gap: 56px;
+  }
+}
+}

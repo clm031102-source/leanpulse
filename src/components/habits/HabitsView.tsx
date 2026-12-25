@@ -1,173 +1,30 @@
 import { isAutoHabit } from '@/lib/autoHabits';
-import { habitLabel, habitNote, noStreakLabel } from '@/lib/labels';
+import { habitLabel, habitNote } from '@/lib/labels';
 import { useCheckIns } from '@/lib/useCheckIns';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { addDaysIso, parseIsoDate, toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, toLocalIsoDate } from '@/lib/date';
 import { analyzeHabitAdherence, habitTip } from '@/lib/habitAnalytics';
-import { formatDisplayDateLocalized, tr } from '@/lib/i18n';
+import { tr } from '@/lib/i18n';
 import { computeHabitStreakStats, recentChange } from '@/lib/nutrition';
 import { formatWeightDelta } from '@/lib/units';
-import { TARGET_ROOM, type DayMark } from '@/lib/dayMarks';
 import { places } from '@/lib/places';
-import { useDayMarks, useWeightSeries } from '@/lib/useDayData';
+import { useDayData, useDayMarks, useWeightSeries } from '@/lib/useDayData';
 import type { HabitCategory } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
 import { cn } from '@/lib/cn';
 import { Chart } from '@/components/charts/Chart';
 import { PosterPreviewModal } from '@/components/modals/PosterPreviewModal';
+import { DayWall } from '@/components/habits/DayWall';
 import { MiniDial } from '@/components/today/MiniDial';
-import { HabitChecks } from '@/components/today/SideNotes';
-import { Button, Card, PanelTitle, ProgressBar, Segmented } from '@/components/ui/Primitives';
+import { HabitChecks } from '@/components/habits/HabitChecks';
+import { RhythmScore } from '@/components/habits/RhythmScore';
+import { Button, Card, PanelTitle, ProgressBar } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 
-type Lens = 'days' | 'habits' | 'protein' | 'water';
-const WEEKS = 24;
 const CATEGORY_COLOR: Record<HabitCategory, string> = {
   nutrition: '#f0664c', hydration: '#4a97cf', movement: '#2ba08a', recovery: '#9a84ee', mindfulness: '#ffb81f',
 };
-
-function DayWall({ today, currentStreak, hasEarlier }: { today: string; currentStreak: number; hasEarlier: boolean }) {
-  const locale = useLocale();
-  const [lens, setLens] = useState<Lens>('days');
-  const [hover, setHover] = useState<string | null>(null);
-  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
-  const habits = useHealthStore((s) => s.habits);
-  const { all: checkIns } = useCheckIns();
-  const waterLogs = useHealthStore((s) => s.waterLogs);
-  const waterTarget = useHealthStore((s) => s.profile.waterTargetMl);
-  const frozen = useHealthStore((s) => s.streakFreezeDates);
-
-  // Columns are Monday-first weeks, ending with the current one
-  const dow = (parseIsoDate(today).getUTCDay() + 6) % 7;
-  const lastSunday = addDaysIso(today, 6 - dow);
-  const all = useDayMarks(lastSunday, WEEKS * 7);
-  const firstUsed = all.findIndex((d) => d.kcal > 0 || checkIns[d.date]?.length);
-  // A new user sees a wall sized to what they have, not half a year of blanks
-  const startWeek = firstUsed < 0 ? WEEKS - 4 : Math.max(0, Math.min(WEEKS - 4, Math.floor(firstUsed / 7)));
-  const days = all.slice(startWeek * 7);
-  const weeks = days.length / 7;
-
-  const water = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const w of waterLogs) m.set(w.date, (m.get(w.date) ?? 0) + w.amountMl);
-    return m;
-  }, [waterLogs]);
-  const activeIds = useMemo(() => new Set(habits.filter((h) => !h.archived).map((h) => h.id)), [habits]);
-
-  const read = (d: DayMark): { level: number; text: string } => {
-    if (lens === 'habits') {
-      const done = (checkIns[d.date] ?? []).filter((id) => activeIds.has(id)).length;
-      return { level: activeIds.size ? done / activeIds.size : 0, text: tr(locale, `完成 ${done} / ${activeIds.size} 个小习惯`, `${done} of ${activeIds.size} habits`) };
-    }
-    if (lens === 'protein') return { level: d.proteinG / Math.max(1, d.proteinTarget), text: tr(locale, `蛋白质 ${Math.round(d.proteinG)} / ${d.proteinTarget} 克`, `${Math.round(d.proteinG)} / ${d.proteinTarget} g protein`) };
-    if (lens === 'water') {
-      const ml = water.get(d.date) ?? 0;
-      return { level: ml / Math.max(1, waterTarget), text: tr(locale, `喝水 ${ml} / ${waterTarget} 毫升`, `${ml} / ${waterTarget} ml water`) };
-    }
-    return {
-      level: d.kcal / Math.max(1, d.target),
-      text: d.kcal
-        ? tr(locale, `吃了 ${Math.round(d.kcal).toLocaleString()} 千卡，目标 ${d.target.toLocaleString()}，${d.meals.length} 餐`, `${Math.round(d.kcal).toLocaleString()} of ${d.target.toLocaleString()} kcal, ${d.meals.length} meals`)
-        : tr(locale, '没有记录', 'Nothing logged'),
-    };
-  };
-  const lensColor = { days: '', habits: 'var(--yolk)', protein: 'var(--protein)', water: 'var(--water)' }[lens];
-  const focus = hover ? days.find((d) => d.date === hover) : null;
-
-  return (
-    <section>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <p className="font-display text-[34px] leading-tight text-ink sm:text-[40px]">
-          {currentStreak > 0 ? tr(locale, `连续 ${currentStreak} 天`, `${currentStreak} days in a row`) : noStreakLabel(hasEarlier, locale)}
-        </p>
-        <Segmented<Lens>
-          label={tr(locale, '看什么', 'Show')}
-          value={lens}
-          onChange={setLens}
-          options={[
-            { id: 'days', label: tr(locale, '每一天', 'Days') },
-            { id: 'habits', label: tr(locale, '小习惯', 'Habits') },
-            { id: 'protein', label: tr(locale, '蛋白质', 'Protein') },
-            { id: 'water', label: tr(locale, '喝水', 'Water') },
-          ]}
-        />
-      </div>
-      <p className="mt-2 min-h-6 text-sm text-ink-2" aria-live="polite">
-        {focus ? (
-          <>
-            <strong className="font-semibold text-ink">{formatDisplayDateLocalized(focus.date, today, locale)}</strong>{' '}
-            {read(focus).text}
-            {frozen.includes(focus.date) && tr(locale, '，用了休息券', ', rest pass used')}
-          </>
-        ) : lens === 'days' ? (
-          tr(locale, '每天一颗蛋黄：填得越满，吃得越接近目标，每根光芒是一餐。橙色是吃多了的日子。', 'One yolk a day: fuller means closer to target, each ray is a meal, orange is a day over.')
-        ) : (
-          tr(locale, '颜色越满，那天完成得越多。点一天可以回去看。', 'Fuller colour means more done that day. Tap a day to open it.')
-        )}
-      </p>
-
-      <div className="no-scrollbar mt-4 overflow-x-auto pb-1" ref={(el) => { if (el && el.scrollLeft === 0) el.scrollLeft = el.scrollWidth; }}>
-        <div className="grid grid-flow-col grid-rows-[18px_repeat(7,auto)] gap-0.5" style={{ gridTemplateColumns: `22px repeat(${weeks}, minmax(${weeks > 14 ? 34 : 44}px, ${weeks > 14 ? '1fr' : '72px'}))` }}>
-          <span />
-          {['一', '', '三', '', '五', '', '日'].map((l, i) => (
-            <span key={i} className="flex items-center text-xs text-ink-3">
-              {locale === 'en' ? ['M', '', 'W', '', 'F', '', 'S'][i] : l}
-            </span>
-          ))}
-          {Array.from({ length: weeks }, (_, w) => {
-            const col = days.slice(w * 7, w * 7 + 7);
-            const month = Number(col[0].date.slice(5, 7));
-            const prev = w > 0 ? Number(days[(w - 1) * 7].date.slice(5, 7)) : null;
-            return [
-              <span key={`m${w}`} className="whitespace-nowrap text-xs text-ink-3">
-                {month !== prev ? tr(locale, `${month}月`, parseIsoDate(col[0].date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short' })) : ''}
-              </span>,
-              ...col.map((d) => {
-                if (d.date > today) return <span key={d.date} />;
-                const r = read(d);
-                const rest = frozen.includes(d.date);
-                return (
-                  <button
-                    key={d.date}
-                    type="button"
-                    onPointerEnter={() => setHover(d.date)}
-                    onPointerLeave={() => setHover(null)}
-                    onFocus={() => setHover(d.date)}
-                    onBlur={() => setHover(null)}
-                    onClick={() => {
-                      setSelectedDate(d.date);
-                      setActiveTab('dashboard');
-                    }}
-                    aria-label={`${d.date} ${r.text}`}
-                    className={cn('flex aspect-square cursor-pointer items-center justify-center rounded-xl hover:bg-panel', d.date === today && 'bg-panel')}
-                  >
-                    {lens === 'days' ? (
-                      <MiniDial meals={d.meals} fill={r.level} over={r.level > TARGET_ROOM} frozen={rest} className="h-full w-full max-w-[60px]" />
-                    ) : (
-                      <span
-                        className="rounded-full"
-                        style={{
-                          width: `${r.level > 0 ? 26 + 50 * Math.min(1, r.level) : 14}%`,
-                          height: `${r.level > 0 ? 26 + 50 * Math.min(1, r.level) : 14}%`,
-                          background: r.level > 0 ? lensColor : 'var(--line-2)',
-                          opacity: r.level > 0 ? 0.45 + 0.55 * Math.min(1, r.level) : 1,
-                          outline: rest ? '2px solid var(--water)' : undefined,
-                          outlineOffset: 2,
-                        }}
-                      />
-                    )}
-                  </button>
-                );
-              }),
-            ];
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function ManageHabits() {
   const locale = useLocale();
@@ -257,6 +114,7 @@ export function HabitsView() {
   const activateStreakFreeze = useHealthStore((s) => s.activateStreakFreeze);
   const showToast = useHealthStore((s) => s.showToast);
   const series = useWeightSeries();
+  const day = useDayData();
   const [managing, setManaging] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
 
@@ -307,6 +165,7 @@ export function HabitsView() {
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <HabitChecks date={selectedDate > today ? today : selectedDate} />
+          {day.when !== 'ahead' && <div className="mt-6"><RhythmScore data={day} /></div>}
           <Button size="sm" variant="ghost" className="-ml-3.5 mt-3" onClick={() => setManaging((v) => !v)} aria-expanded={managing}>
             {managing ? tr(locale, '改好了', 'Done') : tr(locale, '增加或删除习惯', 'Add or remove habits')}
           </Button>
