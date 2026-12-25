@@ -44,8 +44,13 @@ def title_chars():
         # Things to say when ordering
         for m in re.finditer(r"\bsay: \['([^']+)'", src):
             chars |= set(m.group(1))
-        # The next-step sentence is assembled from these files
-        if path.endswith(('lib/nextStep.ts', 'today/NextStepPanel.tsx', 'lib/posterExporter.ts', 'trends/WhatIf.tsx', 'trends/WeightTrend.tsx', 'trends/FoodTrend.tsx', 'habits/HabitsView.tsx', 'diary/FastingPanel.tsx')):
+        # { title: tr(locale, '...', '...') }, and the questions of the first minute
+        for m in re.finditer(r"\btitle: [^\n]*", src):
+            chars |= set(m.group(0))
+        for m in re.finditer(r'const heads\b.*?\n  \};', src, re.S):
+            chars |= set(m.group(0))
+        # Headlines are assembled from these files
+        if path.endswith(('lib/nextStep.ts', 'lib/roughDate.ts', 'lib/labels.ts', 'lib/posterExporter.ts', 'habits/DayWall.tsx', 'trends/WhatIf.tsx', 'trends/WeightTrend.tsx', 'trends/FoodTrend.tsx', 'habits/HabitsView.tsx', 'diary/FastingPanel.tsx')):
             chars |= set(src)
     return {c for c in chars if '\u3000' <= c <= '\u9fff' or '\uff00' <= c <= '\uffef'}
 
