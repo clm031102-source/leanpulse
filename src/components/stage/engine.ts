@@ -129,7 +129,9 @@ export class StageEngine {
     }
     this.marks();
     if (this.still) this.step(1);
-    this.wake();
+    // A minute that has gone by moves the sun, it is no reason to stir the egg
+    const same = before?.date === day.date && before.kcal === day.kcal && before.protein === day.protein && before.ghost === day.ghost && before.say === day.say && before.dark === day.dark;
+    this.wake(same ? 0 : undefined);
   }
 
   /** The day once more, from its first hours to now */

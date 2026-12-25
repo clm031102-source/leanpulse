@@ -51,7 +51,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, { off = false, tilt
     const down = (e: PointerEvent) => {
       if (now.current.off || e.pointerType === 'mouse' || !e.isPrimary) return;
       if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE) return;
-      if ((e.target as Element).closest('[data-own-touch]')) return;
+      if ((e.target as Element).closest('[data-own-touch], input, textarea')) return;
       from = { id: e.pointerId, x: e.clientX, y: e.clientY };
       last = { x: e.clientX, t: e.timeStamp };
       on = false;

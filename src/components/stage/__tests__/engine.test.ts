@@ -64,6 +64,17 @@ describe('the stage', () => {
     expect(e.sim.busy).toBe(false);
   });
 
+  it('hardly stirs when only a minute has gone by', () => {
+    const e = engineFor(dayOf(TODAY));
+    e.update(dayOf(TODAY), false);
+    run(e, 20);
+    e.update(dayOf(TODAY, { end: 1041 }), false);
+    expect(run(e, 1)).toBe(false);
+    // Something new to eat is another matter
+    e.update(dayOf(TODAY, { end: 1041, kcal: 1300 }), false);
+    expect(run(e, 1)).toBe(true);
+  });
+
   it('shows the day as it stands when it has been seen already', () => {
     const day = dayOf(TODAY);
     const e = engineFor(day);

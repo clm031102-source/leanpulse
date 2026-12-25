@@ -130,7 +130,7 @@ export function Stage({
 
   useLayoutEffect(() => {
     const intro = Date.now() - lastSeen > AWAY_MS;
-    lastSeen = Date.now();
+    if (!document.hidden) lastSeen = Date.now();
     const en = locale === 'en';
     if (making) {
       made.current = true;
@@ -148,6 +148,15 @@ export function Stage({
       intro || first,
     );
   }, [making, date, when, dial, end, macros.calories, macros.protein, plan.targetCalories, plan.proteinG, ghost, dark, locale, living]);
+
+  useEffect(() => {
+    const back = () => {
+      if (!document.hidden && Date.now() - lastSeen > AWAY_MS) engine.current?.replay();
+      lastSeen = Date.now();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
 
   // The page moves, the liquid lags behind
   useEffect(() => {
