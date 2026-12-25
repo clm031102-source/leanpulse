@@ -409,6 +409,24 @@ describe('the assistant, on the first page', () => {
     expect(asked().at(-1).text).toContain('只吃了一半');
   });
 
+  it('promises nothing for a file that is not a photo, and keeps the browser from opening it', () => {
+    const sheet = { types: ['Files'], files: [new File(['{}'], 'backup.json', { type: 'application/json' })], items: [{ kind: 'file', type: 'application/json' }] };
+    fireEvent.dragEnter(document.body, { dataTransfer: sheet });
+    expect(screen.queryByText('放下来，我来认')).toBeNull();
+    expect(fireEvent.drop(document.body, { dataTransfer: sheet })).toBe(false);
+    expect(useAsk.getState().waiting).toBeNull();
+  });
+
+  it('leaves copied cells alone, though they bring a picture of themselves along', () => {
+    const cells = { ...files(), types: ['text/plain', 'text/html', 'Files'] };
+    const line = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(line);
+    expect(fireEvent.paste(line, { clipboardData: cells })).toBe(true);
+    expect(fireEvent.paste(document.body, { clipboardData: cells })).toBe(true);
+    expect(useAsk.getState().waiting).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('says what went wrong, and looks again', async () => {
     answers('', 500);
     pick();

@@ -25,7 +25,7 @@ import { tr } from '@/lib/i18n';
 import { formatTime } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
-import { ask, putAway, takePhotos, useAsk } from '@/store/useAsk';
+import { ask, pastedPhotos, putAway, takePhotos, useAsk } from '@/store/useAsk';
 import { Headline } from '@/components/home/bits';
 import { Button } from '@/components/ui/Primitives';
 import { KeyCard } from '@/components/ai/KeyCard';
@@ -124,17 +124,10 @@ export function AiAssistantView() {
   };
 
   const handlePaste = async (e: React.ClipboardEvent) => {
-    const files: File[] = [];
-    for (const item of e.clipboardData.items) {
-      if (item.type.startsWith('image/')) {
-        const f = item.getAsFile();
-        if (f) files.push(f);
-      }
-    }
-    if (files.length > 0) {
-      e.preventDefault();
-      await attachFiles(files);
-    }
+    const files = Array.from(pastedPhotos(e.clipboardData));
+    if (files.length === 0) return;
+    e.preventDefault();
+    await attachFiles(files);
   };
 
   const removePendingImage = (id: string) => {

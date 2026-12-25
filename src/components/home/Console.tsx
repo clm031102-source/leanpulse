@@ -10,7 +10,7 @@ import { useGrow } from '@/lib/useGrow';
 import { useLocale } from '@/lib/useLocale';
 import type { NextSteps } from '@/lib/useNextSteps';
 import { useHealthStore } from '@/store/useHealthStore';
-import { askForPhotos, putAway, takePhotos } from '@/store/useAsk';
+import { askForPhotos, pastedPhotos, putAway, takePhotos } from '@/store/useAsk';
 import type { MealType } from '@/types/health';
 import type { DraftHandle } from '@/components/log/DraftPanel';
 import { WeighForm } from '@/components/log/WeighForm';
@@ -182,7 +182,7 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
                 onFocus={() => !writing && openQuickLog()}
                 onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => {
-                  if (!takePhotos(e.clipboardData.files, text)) return;
+                  if (!takePhotos(pastedPhotos(e.clipboardData), text)) return;
                   e.preventDefault();
                   setText('');
                 }}

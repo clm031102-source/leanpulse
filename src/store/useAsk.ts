@@ -39,6 +39,10 @@ export function takePhotos(files: ArrayLike<File>, text = ''): boolean {
   return true;
 }
 
+/** Cells and paragraphs copied from an office program bring a picture of themselves along; what is meant is the text */
+export const pastedPhotos = (data: DataTransfer | null): ArrayLike<File> =>
+  data && !Array.from(data.types).includes('text/plain') ? data.files : [];
+
 export const pickPhotos = (from: 'album' | 'camera') => document.querySelector<HTMLInputElement>(`[data-photos=${from}]`)?.click();
 
 /** Where the key is entered, opened at it */
