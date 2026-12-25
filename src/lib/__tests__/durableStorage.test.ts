@@ -5,9 +5,8 @@ import {
   isEncryptedBackupJson,
   sanitizeExportJson,
 } from '@/lib/durableStorage';
+import { AI_CONFIG_STORAGE_KEY, AI_SESSION_KEY_STORAGE_KEY } from '@/lib/aiKey';
 import {
-  AI_CONFIG_STORAGE_KEY,
-  AI_SESSION_KEY_STORAGE_KEY,
   clearStoredApiKey,
   loadAiConfig,
   maskApiKey,

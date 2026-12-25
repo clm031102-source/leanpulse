@@ -7,6 +7,7 @@ import { keepCopy } from '@/lib/archive';
 import { setSayLocale } from '@/lib/say';
 import { AppShell } from '@/components/shell/AppShell';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
+import { PhotoPicker } from '@/components/shell/PhotoPicker';
 import { UndoToast } from '@/components/shell/UndoToast';
 import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
 import { TodayView } from '@/components/today/TodayView';
@@ -137,6 +138,7 @@ export function App() {
         {commandPaletteOpen && <CommandPalette />}
       </Suspense>
 
+      <PhotoPicker />
       <CloudSyncManager />
       <ShortcutsHandler />
       <UndoToast />

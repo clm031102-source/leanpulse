@@ -7,6 +7,7 @@ import { PackageForm } from '@/components/food/PackageForm';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { tr } from '@/lib/i18n';
 import { useHealthStore } from '@/store/useHealthStore';
+import { askForPhotos } from '@/store/usePhotos';
 import type { MealType } from '@/types/health';
 
 export function MyFoods({ date, meal }: { date: string; meal: MealType }) {
@@ -15,7 +16,6 @@ export function MyFoods({ date, meal }: { date: string; meal: MealType }) {
   const update = useHealthStore((s) => s.updateCustomFood);
   const remove = useHealthStore((s) => s.deleteCustomFood);
   const addFoodLog = useHealthStore((s) => s.addFoodLog);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -40,7 +40,7 @@ export function MyFoods({ date, meal }: { date: string; meal: MealType }) {
         !adding && (
           <p className="mt-2 text-sm leading-relaxed text-ink-2">
             {tr(locale, '食物库里没有的，照着包装抄一次，或者', 'Copy the label once, or ')}
-            <button type="button" onClick={() => setActiveTab('ai')} className="cursor-pointer text-ink underline decoration-line-2 underline-offset-4 hover:decoration-ink">
+            <button type="button" onClick={askForPhotos} className="cursor-pointer text-ink underline decoration-line-2 underline-offset-4 hover:decoration-ink">
               {tr(locale, '让 AI 看照片', 'let AI read a photo')}
             </button>
             {tr(locale, '。以后点一下就能记。', '. After that it is one tap.')}

@@ -562,6 +562,11 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
   animation: headline-piece 620ms var(--ease-soft) both;
 }
 
+/* A row that slides also has to hold the words that only screen readers get, or they make the whole page wider */
+:is(.tokens, .prints, .overflow-x-auto) {
+  position: relative;
+}
+
 .tokens {
   display: flex;
   align-items: center;
@@ -690,6 +695,89 @@ svg[data-playing] .stage-bar[data-in] + .stage-seeds rect {
 .composer-side:active {
   transform: scale(0.88);
   transition-duration: 80ms;
+}
+
+/* ---------------------------------------------------------------- photos, held up to the light */
+
+.prints {
+  --print: 104px;
+  display: flex;
+  gap: 8px;
+  margin: 14px -4px 0;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.prints:not([data-reading]) {
+  --print: 50px;
+}
+
+@keyframes print-in {
+  from { opacity: 0; transform: translateY(26px) rotate(-7deg) scale(0.8); }
+}
+
+.print {
+  position: relative;
+  width: var(--print);
+  height: var(--print);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  animation: print-in 620ms var(--ease-bouncy) backwards;
+  animation-delay: calc(var(--i) * 70ms);
+  transition: width 460ms var(--ease-firm), height 460ms var(--ease-firm);
+}
+
+.print img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* An egg is held before a lamp to see what is in it; the photos are too */
+@keyframes candle {
+  from { transform: translateX(-46%); }
+  to { transform: translateX(46%); }
+}
+
+.prints[data-reading] .print::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  background: radial-gradient(circle, color-mix(in srgb, #ffdf7a 88%, transparent) 0, color-mix(in srgb, #ffb52e 46%, transparent) 26%, transparent 52%);
+  mix-blend-mode: hard-light;
+  animation: candle 1.15s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.18s);
+}
+
+@keyframes drop-open {
+  from { transform: scale(0.2); }
+}
+
+.drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--canvas) 78%, transparent);
+  backdrop-filter: blur(5px);
+}
+
+.drop-veil p {
+  display: grid;
+  width: min(66vmin, 460px);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-size: min(8vmin, 50px);
+  box-shadow: 0 0 0 min(6vmin, 44px) var(--egg-white), -10px 14px 0 min(6.4vmin, 48px) color-mix(in srgb, #170b16 55%, transparent);
+  animation: drop-open 520ms var(--ease-bouncy);
 }
 
 /* ---------------------------------------------------------------- the day as a list */

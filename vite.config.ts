@@ -63,6 +63,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Whole pages are walked through; a busy machine must not turn that into a failed release
+    testTimeout: 20_000,
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,

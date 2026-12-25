@@ -14,6 +14,7 @@ import { lastSets, liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
 import { formatWeight } from '@/lib/units';
 import type { FoodItem, MealType } from '@/types/health';
 import { useHealthStore, type NewFoodLog, type QuickLogBatch } from '@/store/useHealthStore';
+import { askForPhotos } from '@/store/usePhotos';
 import { Button, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { TimeField } from '@/components/ui/TimeField';
@@ -65,7 +66,6 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
   const askAi = useHealthStore((s) => s.askAi);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const foodLogs = useHealthStore((s) => s.foodLogs);
   const exerciseLogs = useHealthStore((s) => s.exerciseLogs);
   const customFoods = useHealthStore((s) => s.customFoods);
@@ -522,7 +522,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
           )}
           <div className="mt-6 grid grid-cols-3 gap-2">
             {[
-              { icon: Camera, zh: '拍照识别', en: 'Photo', run: () => { onDone(); setActiveTab('ai'); } },
+              { icon: Camera, zh: '拍照识别', en: 'Photo', run: askForPhotos },
               { icon: ListPlus, zh: '翻食物库', en: 'Food list', run: () => { onDone(); setQuickFoodMeal(meal); } },
               { icon: Scale, zh: '记体重', en: 'Weight', run: () => { onDone(); setQuickWeighOpen(true); } },
             ].map(({ icon: Icon, zh, en, run }) => (

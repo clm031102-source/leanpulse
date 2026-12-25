@@ -1,3 +1,4 @@
+import { AI_CONFIG_STORAGE_KEY, AI_SESSION_KEY_STORAGE_KEY } from './aiKey';
 import { say } from '@/lib/say';
 import type { ExerciseCategory, MealType, WeightLogEntry } from '@/types/health';
 
@@ -80,8 +81,6 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   },
 ];
 
-export const AI_CONFIG_STORAGE_KEY = 'leanpulse-ai-vision-config-v1';
-export const AI_SESSION_KEY_STORAGE_KEY = 'leanpulse-ai-session-key-v1';
 
 export function maskApiKey(key: string): string {
   const trimmed = key.trim();

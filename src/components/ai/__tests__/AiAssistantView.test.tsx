@@ -4,6 +4,12 @@ import { AiAssistantView } from '@/components/ai/AiAssistantView';
 import { parseAiExtractionJson } from '@/lib/aiScreenshotImport';
 import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
+import { takePhotos, usePhotos } from '@/store/usePhotos';
+
+vi.mock('@/lib/aiScreenshotImport', async (load) => ({
+  ...(await load<typeof import('@/lib/aiScreenshotImport')>()),
+  compressImageToDataUrl: async () => 'data:image/jpeg;base64,AA',
+}));
 
 describe('AI meal receipts and confirmation', () => {
   beforeEach(() => {
@@ -45,5 +51,18 @@ describe('AI meal receipts and confirmation', () => {
     expect(screen.queryByText('记上')).toBeNull();
     expect(useHealthStore.getState().foodLogs).toMatchObject([{ grams: 50, calories: 125, date: '2026-12-01' }]);
     expect(screen.getByLabelText('入账明细')).toBeVisible();
+  });
+
+  it('keeps photos from the first page in the box until there is a key, and sends nothing', async () => {
+    const dish = new File(['x'], 'dish.jpg', { type: 'image/jpeg' });
+    expect(takePhotos([dish, dish], '吃了一半')).toBe(true);
+    expect(useHealthStore.getState().activeTab).toBe('ai');
+    render(<AiAssistantView />);
+    expect(await screen.findByAltText('图2')).toBeInTheDocument();
+    expect(screen.getByLabelText('报餐或提问')).toHaveValue('吃了一半');
+    expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument();
+    expect(usePhotos.getState().waiting).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(useCoachChat.getState().messages).toEqual([]);
   });
 });

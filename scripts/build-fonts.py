@@ -50,7 +50,7 @@ def title_chars():
         for m in re.finditer(r'const heads\b.*?\n  \};', src, re.S):
             chars |= set(m.group(0))
         # Headlines are assembled from these files
-        if path.endswith(('lib/nextStep.ts', 'lib/roughDate.ts', 'lib/labels.ts', 'lib/posterExporter.ts', 'habits/DayWall.tsx', 'trends/WhatIf.tsx', 'trends/WeightTrend.tsx', 'trends/FoodTrend.tsx', 'habits/HabitsView.tsx', 'diary/FastingPanel.tsx')):
+        if path.endswith(('lib/nextStep.ts', 'lib/roughDate.ts', 'lib/labels.ts', 'lib/posterExporter.ts', 'habits/DayWall.tsx', 'trends/WhatIf.tsx', 'trends/WeightTrend.tsx', 'trends/FoodTrend.tsx', 'habits/HabitsView.tsx', 'diary/FastingPanel.tsx', 'home/PhotoPanel.tsx', 'today/TodayView.tsx')):
             chars |= set(src)
     return {c for c in chars if '\u3000' <= c <= '\u9fff' or '\uff00' <= c <= '\uffef'}
 

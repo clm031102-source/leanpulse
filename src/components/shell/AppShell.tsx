@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
+import { askForPhotos } from '@/store/usePhotos';
 import { sampleDay } from '@/data/demoSeed';
 import { dayWord, getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
 import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
@@ -330,7 +331,7 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
               {activeTab !== 'dashboard' && activeTab !== 'ai' && (
                 <button
                   type="button"
-                  onClick={() => go('ai')}
+                  onClick={askForPhotos}
                   aria-label={tr(locale, '拍照识别', 'Photo log')}
                   title={tr(locale, '拍照识别', 'Photo log')}
                   className={cn('cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink', activeTab === 'diary' && onOtherDay && 'max-sm:hidden')}

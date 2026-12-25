@@ -10,6 +10,7 @@ import { useGrow } from '@/lib/useGrow';
 import { useLocale } from '@/lib/useLocale';
 import type { NextSteps } from '@/lib/useNextSteps';
 import { useHealthStore } from '@/store/useHealthStore';
+import { askForPhotos, putPhotosAway, takePhotos } from '@/store/usePhotos';
 import type { MealType } from '@/types/health';
 import type { DraftHandle } from '@/components/log/DraftPanel';
 import { WeighForm } from '@/components/log/WeighForm';
@@ -25,9 +26,10 @@ const loadDraft = () => import('@/components/log/DraftPanel');
 const DraftPanel = lazy(() => loadDraft().then((m) => ({ default: m.DraftPanel })));
 const loadSetup = () => import('./Setup');
 const Setup = lazy(() => loadSetup().then((m) => ({ default: m.Setup })));
+const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })));
 
 export type Panel = { kind: 'meal'; key: string } | { kind: 'ideas'; meal: MealType } | { kind: 'steps' } | { kind: 'sleep' } | null;
-export type Mode = 'idle' | 'write' | 'weigh' | 'setup' | NonNullable<Panel>['kind'];
+export type Mode = 'idle' | 'write' | 'weigh' | 'setup' | 'photo' | NonNullable<Panel>['kind'];
 
 /** What is being set by hand, shown on the corner it belongs to before it is saved */
 export interface Setting {
@@ -88,7 +90,6 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
   const draft = useRef<DraftHandle>(null);
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
@@ -120,6 +121,7 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
   };
   const close = () => {
     setPanel(null);
+    putPhotosAway();
     setQuickWeighOpen(false);
     onSetting({});
   };
@@ -179,6 +181,11 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
                 enterKeyHint="done"
                 onFocus={() => !writing && openQuickLog()}
                 onChange={(e) => setText(e.target.value)}
+                onPaste={(e) => {
+                  if (!takePhotos(e.clipboardData.files, text)) return;
+                  e.preventDefault();
+                  setText('');
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.stopPropagation();
@@ -197,7 +204,7 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
                   <X className="h-5 w-5" />
                 </button>
               ) : (
-                <button type="button" onClick={() => setActiveTab('ai')} aria-label={tr(locale, '拍照识别', 'Photo log')} title={tr(locale, '拍照识别', 'Photo log')} className="composer-side">
+                <button type="button" onClick={askForPhotos} aria-label={tr(locale, '拍照识别', 'Photo log')} title={tr(locale, '拍照识别', 'Photo log')} className="composer-side">
                   <Camera className="h-5 w-5" strokeWidth={1.8} />
                 </button>
               )}
@@ -254,6 +261,11 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
             <PanelHead title={tr(locale, '记体重', 'Weigh-in')} onClose={close} />
             <WeighForm onDraft={(kg) => onSetting(kg === null ? {} : { weigh: kg })} onSaved={close} />
           </>
+        )}
+        {mode === 'photo' && (
+          <Suspense fallback={<div className="h-56" aria-busy="true" />}>
+            <PhotoPanel data={data} stage={stage} onGhost={onGhost} onClose={close} />
+          </Suspense>
         )}
         {mode === 'steps' && <StepsPanel data={data} onDraft={(v) => onSetting(v === null ? {} : { steps: v })} onClose={close} />}
         {mode === 'sleep' && <SleepPanel data={data} onDraft={(v) => onSetting(v === null ? {} : { sleep: v })} onClose={close} />}

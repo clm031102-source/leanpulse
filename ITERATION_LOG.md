@@ -304,6 +304,7 @@
 - Weight, steps, exercise, sleep, water and food are logged around the egg, in place. No window opens on the first page any more.
 - Usual foods wait under the egg. One tap logs one, and it drops into the yolk. Someone new sees what many people have at that hour until the app knows better.
 - A sentence shows what would be left while it is being typed. A question is handed to the assistant.
+- Photos are read here too, with the person's own AI key: picked, dropped or pasted, held up to a lamp like an egg while the model looks, checked, and dropped into the yolk. The talk with the assistant keeps them. Reading goes on when the page is left. Without a key they wait in the assistant and nothing is sent.
 - Every number that is set by hand uses the same measuring tape: slide it, flick it, type it or use the arrow keys.
 - The first screen holds the egg, the sentence and the line to write in at any height, from a 640 px phone to a desktop.
 - Further down: the day as one line for each thing, the weight as a road that can be dragged from the first day to the goal, and the wall of days.

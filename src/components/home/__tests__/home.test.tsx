@@ -2,7 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { createDemoHealthState } from '@/data/demoSeed';
+import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
+import { usePhotos } from '@/store/usePhotos';
+
+vi.mock('@/lib/aiScreenshotImport', async (load) => ({
+  ...(await load<typeof import('@/lib/aiScreenshotImport')>()),
+  compressImageToDataUrl: async () => 'data:image/jpeg;base64,AA',
+}));
 
 const TODAY = '2026-12-24';
 const s = useHealthStore.getState;
@@ -281,5 +288,100 @@ describe('what the sun is for', () => {
     cleanup();
     render(<App />);
     expect(hint()).toBeNull();
+  });
+});
+
+describe('a photo, read on the first page', () => {
+  const KEY = 'leanpulse-ai-vision-config-v1';
+  const dish = () => new File(['x'], 'dish.jpg', { type: 'image/jpeg' });
+  const files = () => ({ types: ['Files'], files: [dish()], items: [{ kind: 'file', type: 'image/jpeg', getAsFile: dish }] });
+  const picker = () => document.querySelector<HTMLInputElement>('[data-photos=album]')!;
+  const pick = () => fireEvent.change(picker(), { target: { files: [dish()] } });
+  const noodles = { name: '牛肉面', mealType: 'dinner', grams: 500, servingLabel: '1碗', calories: 540, protein: 25, carbs: 80, fat: 12 };
+  const answers = (content: string, status = 200) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status })));
+  const found = (foods: object[]) => `一碗牛肉面。\n\`\`\`leanpulse-actions\n${JSON.stringify({ foods })}\n\`\`\``;
+  const asked = () => JSON.parse(String((vi.mocked(fetch).mock.calls.at(-1)![1] as RequestInit).body)).messages.at(-1).content;
+
+  beforeEach(() => {
+    localStorage.setItem(KEY, JSON.stringify({ providerId: 'custom', baseUrl: 'https://ai.test/v1', model: 'm', apiKey: 'sk-test' }));
+    answers(found([noodles]));
+  });
+  afterEach(() => {
+    localStorage.removeItem(KEY);
+    vi.unstubAllGlobals();
+    act(() => {
+      usePhotos.setState({ waiting: null, turn: null });
+      useCoachChat.setState({ messages: [], sending: false });
+    });
+  });
+
+  it('is picked, read, checked and logged without leaving the page', async () => {
+    const opened = vi.spyOn(picker(), 'click').mockImplementation(() => {});
+    tap('拍照识别');
+    expect(opened).toHaveBeenCalledTimes(1);
+    const before = kcalToday();
+    const left = Number(figure());
+    let answer = () => {};
+    const reply = await fetch('');
+    vi.mocked(fetch).mockImplementation(() => new Promise((done) => { answer = () => done(reply); }));
+    pick();
+    expect(await screen.findByText('正在看这张照片', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByAltText('图1')).toBeInTheDocument();
+    expect(Number(figure())).toBe(left);
+    act(answer);
+    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
+    expect(Number(figure())).toBe(left - 540);
+    expect(document.querySelector('[data-label]')!.textContent).toBe('吃完还能吃');
+    expect(kcalToday()).toBe(before);
+    fireEvent.click(within(document.querySelector('.console')!).getByRole('button', { name: '记上' }));
+    expect(kcalToday()).toBe(before + 540);
+    expect(s()).toMatchObject({ activeTab: 'dashboard' });
+    expect(document.querySelector('.home')).toHaveAttribute('data-mode', 'idle');
+    noWindow();
+    act(() => s().toast!.undo!());
+    expect(kcalToday()).toBe(before);
+  });
+
+  it('can be dropped anywhere on the day, or pasted into the line with the words already there', async () => {
+    const plate = document.querySelector('.home-first')!;
+    fireEvent.dragEnter(plate, { dataTransfer: files() });
+    expect(screen.getByText('放下来，我来认')).toBeInTheDocument();
+    fireEvent.drop(plate, { dataTransfer: files() });
+    expect(screen.queryByText('放下来，我来认')).toBeNull();
+    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
+    tap('收起');
+    const line = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(line);
+    fireEvent.change(line, { target: { value: '只吃了一半' } });
+    fireEvent.paste(line, { clipboardData: files() });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(asked().at(-1).text).toContain('只吃了一半');
+  });
+
+  it('says what went wrong, and looks again', async () => {
+    answers('', 500);
+    pick();
+    expect(await screen.findByText('这次没看成')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('500');
+    answers(found([noodles, { ...noodles, name: '卤蛋', calories: 80 }]));
+    tap('再看一次');
+    expect(await screen.findByText('看出来 2 样')).toBeInTheDocument();
+    expect(asked().filter((p: { type: string }) => p.type === 'image_url')).toHaveLength(1);
+  });
+
+  it('is still there after a look at another page', async () => {
+    pick();
+    act(() => s().setActiveTab('trends'));
+    await waitFor(() => expect(useCoachChat.getState().messages).toHaveLength(2));
+    act(() => s().setActiveTab('dashboard'));
+    expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
+  });
+
+  it('goes to the assistant when there is no key yet', () => {
+    localStorage.removeItem(KEY);
+    tap('拍照识别');
+    expect(s().activeTab).toBe('ai');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

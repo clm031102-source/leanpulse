@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/Primitives';
 import { minutesOfDay } from '@/lib/clock';
 import { guessMealType } from '@/lib/dayClock';
 import { useHealthStore } from '@/store/useHealthStore';
+import { askForPhotos } from '@/store/usePhotos';
 import {
   buildAutoHintForCustomCommand,
   countModifiedBuiltins,
@@ -337,7 +338,7 @@ export function CommandPalette() {
       const target = cmd.target ?? 'dashboard';
       if (target === 'modal-food') setQuickFoodMeal(guessMealType(minutesOfDay(new Date())));
       else if (target === 'modal-weigh') setQuickWeighOpen(true);
-      else if (target === 'modal-ai-shot') setActiveTab('ai');
+      else if (target === 'modal-ai-shot') askForPhotos();
       else if (target === 'modal-updater') setIphoneGuideOpen(true);
       else setActiveTab(target);
     };

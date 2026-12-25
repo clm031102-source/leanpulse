@@ -8,9 +8,11 @@ import { useAbove } from '@/lib/useAbove';
 import { useDayData, type DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { useNextSteps } from '@/lib/useNextSteps';
+import { usePhotoDrop } from '@/lib/usePhotoDrop';
 import { useStreak, useStreakUp } from '@/lib/useStreak';
 import { useSwipe } from '@/lib/useSwipe';
 import { useHealthStore } from '@/store/useHealthStore';
+import { putPhotosAway, usePhotos } from '@/store/usePhotos';
 import type { MealType } from '@/types/health';
 import { Console, type Mode, type Panel, type Setting } from '@/components/home/Console';
 import { DayList } from '@/components/home/DayList';
@@ -63,6 +65,8 @@ export function TodayView() {
   const settingUp = useHealthStore((s) => s.onboardingOpen);
   const writing = useHealthStore((s) => s.quickLog.open);
   const weighing = useHealthStore((s) => s.quickWeighOpen);
+  const photo = usePhotos((s) => s.choosing || s.waiting?.at === 'home' || s.turn !== null);
+  const dropping = usePhotoDrop(settingUp);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
@@ -70,7 +74,7 @@ export function TodayView() {
   const { dial, plan, macros, isToday, nowMinutes, date } = data;
 
   const gone = panel?.kind === 'meal' && !dial.meals.some((m) => m.key === panel.key);
-  const mode: Mode = settingUp ? 'setup' : writing ? 'write' : weighing ? 'weigh' : panel && !gone ? panel.kind : 'idle';
+  const mode: Mode = settingUp ? 'setup' : writing ? 'write' : weighing ? 'weigh' : photo ? 'photo' : panel && !gone ? panel.kind : 'idle';
 
   // Another day is another page
   const [shownDate, setShownDate] = useState(date);
@@ -115,6 +119,7 @@ export function TodayView() {
   const show = (p: Panel) => {
     closeQuickLog();
     setQuickWeighOpen(false);
+    putPhotosAway();
     setSetting({});
     setPanel(p);
   };
@@ -135,6 +140,9 @@ export function TodayView() {
 
   return (
     <div className="home" data-mode={mode}>
+      {dropping && (
+        <div className="drop-veil"><p className="font-display">{tr(locale, '放下来，我来认', 'Drop it, I will look')}</p></div>
+      )}
       <section ref={top} className="home-first">
         <div className="home-stage">
           <div className="home-egg">
