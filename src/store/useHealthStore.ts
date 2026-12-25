@@ -89,8 +89,6 @@ interface HealthStore extends HealthDataState {
   /** Universal log sheet; `minutes` pre-fills the time when opened from the dial */
   demoNoticeHidden: boolean;
   quickLog: { open: boolean; mealType?: MealType; minutes?: number; text?: string };
-  /** Text handed to the AI tab from elsewhere in the app */
-  aiDraft: string | null;
   cloudSyncEnabled: boolean;
   cloudSyncStatus: CloudSyncRuntimeStatus;
   cloudSyncRev: number;
@@ -124,8 +122,6 @@ interface HealthStore extends HealthDataState {
   cueTaken: () => void;
   openQuickLog: (preset?: { mealType?: MealType; minutes?: number; text?: string }) => void;
   closeQuickLog: () => void;
-  askAi: (text: string) => void;
-  setAiDraft: (text: string | null) => void;
   /** Follow midnight: a view left on 'today' moves to the new day */
   rollToToday: (previousToday: string, today: string) => void;
   showToast: (message: string, undo?: () => void) => void;
@@ -352,7 +348,6 @@ export const useHealthStore = create<HealthStore>()(
       cue: null,
       demoNoticeHidden: false,
       quickLog: { open: false },
-      aiDraft: null,
       cloudSyncEnabled: false,
       cloudSyncStatus: 'off',
       cloudSyncRev: 0,
@@ -411,8 +406,6 @@ export const useHealthStore = create<HealthStore>()(
       cueTaken: () => set({ cue: null }),
       openQuickLog: (preset) => set({ quickLog: { open: true, ...preset } }),
       closeQuickLog: () => set({ quickLog: { open: false } }),
-      askAi: (text) => set({ aiDraft: text, activeTab: 'ai', quickLog: { open: false } }),
-      setAiDraft: (aiDraft) => set({ aiDraft }),
       rollToToday: (previousToday, today) =>
         set((s) => ({
           ...sampleForToday(s, today),

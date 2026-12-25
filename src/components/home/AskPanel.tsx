@@ -9,7 +9,7 @@ import type { DayData } from '@/lib/useDayData';
 import { useLocale } from '@/lib/useLocale';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
-import { pickPhotos, usePhotos } from '@/store/usePhotos';
+import { pickPhotos, useAsk } from '@/store/useAsk';
 import { ActionConfirmCard, MealReceipt } from '@/components/ai/ReplyCards';
 import { RichChatText } from '@/components/ai/RichChatText';
 import { useHealthContext } from '@/components/ai/useHealthContext';
@@ -43,27 +43,30 @@ async function look(id: string, files: File[], text: string, context: HealthCont
   }
   await free();
   // Put away in the meantime: nothing is sent
-  if (usePhotos.getState().turn?.id !== id) return;
-  if (images.length === 0) {
-    usePhotos.setState({ turn: { id, count: files.length, error: say('这种图片打不开，换成 JPG 或 PNG 再试。', 'This kind of image cannot be opened. Try a JPG or PNG.') } });
+  if (useAsk.getState().turn?.id !== id) return;
+  if (files.length > 0 && images.length === 0) {
+    useAsk.setState({ turn: { id, count: files.length, error: say('这种图片打不开，换成 JPG 或 PNG 再试。', 'This kind of image cannot be opened. Try a JPG or PNG.') } });
     return;
   }
-  await answerCoachMessage({ id, role: 'user', text, images, timestamp: Date.now() }, loadAiConfig(), context);
+  await answerCoachMessage({ id, role: 'user', text, images: images.length ? images : undefined, timestamp: Date.now() }, loadAiConfig(), context);
   const { activeTab, showToast } = useHealthStore.getState();
-  if (activeTab !== 'dashboard' && activeTab !== 'ai' && usePhotos.getState().turn?.id === id) {
-    showToast(say('照片看好了，回今天核对一下', 'The photo is read. Check it on Today'));
+  if (activeTab !== 'dashboard' && activeTab !== 'ai' && useAsk.getState().turn?.id === id) {
+    showToast(files.length ? say('照片看好了，回今天核对一下', 'The photo is read. Check it on Today') : say('助手答好了，回今天看', 'The assistant has answered. See Today'));
   }
 }
 
-/** Photos are held up to the light where the egg is, checked there, and what was on them drops into the yolk */
-export function PhotoPanel({ data, stage, onGhost, onClose }: {
+/**
+ * The assistant, where the egg is. Photos are held up to the light, what is on them is checked, and
+ * it drops into the yolk. A question is answered on the spot.
+ */
+export function AskPanel({ data, stage, onGhost, onClose }: {
   data: DayData;
   stage: React.RefObject<StageHandle | null>;
   onGhost: (ghost: { kcal: number; protein: number } | null) => void;
   onClose: () => void;
 }) {
   const locale = useLocale();
-  const { choosing, waiting, turn } = usePhotos();
+  const { choosing, waiting, turn } = useAsk();
   const messages = useCoachChat((s) => s.messages);
   const setMessages = useCoachChat((s) => s.setMessages);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
@@ -78,7 +81,7 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
     if (files.length < waiting.files.length) {
       useHealthStore.getState().showToast(say('一次最多 9 张，已取前 9 张', 'Up to 9 at a time. Took the first 9'));
     }
-    usePhotos.setState({ waiting: null, turn: { id, count: files.length } });
+    useAsk.setState({ waiting: null, turn: { id, count: files.length } });
     void look(id, files, waiting.text, context);
   }, [waiting, context]);
 
@@ -86,7 +89,7 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
     if (!asked) return pickPhotos('album');
     const id = newId();
     setMessages((all) => all.filter((m) => m !== asked && m !== reply));
-    usePhotos.setState({ turn: { id, count: asked.images?.length ?? 1 } });
+    useAsk.setState({ turn: { id, count: asked.images?.length ?? 0 } });
     void answerCoachMessage({ ...asked, id, timestamp: Date.now() }, loadAiConfig(), context);
   };
   const talk = () => {
@@ -110,22 +113,24 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
     );
   }
 
-  const count = turn?.count ?? waiting?.files.length ?? 1;
+  const count = turn?.count ?? waiting?.files.length ?? 0;
+  const question = count === 0 ? (asked?.text ?? waiting?.text ?? '') : '';
   const wrong = turn?.error ?? (reply?.isError ? reply.text : undefined);
   const things = reply?.actions && !reply.committed ? howMany(reply.actions) : 0;
   const reading = !reply && !wrong;
   const title = wrong !== undefined
     ? tr(locale, '这次没看成', 'That did not work')
     : reading
-      ? count > 1 ? tr(locale, `正在看这 ${count} 张照片`, `Looking at ${count} photos`) : tr(locale, '正在看这张照片', 'Looking at your photo')
+      ? count > 1 ? tr(locale, `正在看这 ${count} 张照片`, `Looking at ${count} photos`) : count === 1 ? tr(locale, '正在看这张照片', 'Looking at your photo') : tr(locale, '让我想想', 'Let me think')
       : things > 0
         ? tr(locale, `看出来 ${things} 样`, `Found ${things}`)
-        : reply?.mealIds || reply?.committed ? tr(locale, '已经记上了', 'Logged') : tr(locale, '没有要记的', 'Nothing to log');
+        : reply?.mealIds || reply?.committed ? tr(locale, '已经记上了', 'Logged') : count > 0 ? tr(locale, '没有要记的', 'Nothing to log') : tr(locale, '助手说', 'The assistant says');
 
   return (
     <>
       <PanelHead title={title} onClose={onClose} />
-      <div className="prints" data-reading={reading || undefined}>
+      {question && <p className="mt-2 text-sm leading-relaxed text-ink-2">{question}</p>}
+      {count > 0 && <div className="prints" data-reading={reading || undefined}>
         {Array.from({ length: Math.min(count, MOST) }, (_, i) => {
           const image = asked?.images?.[i];
           return (
@@ -134,11 +139,12 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
             </span>
           );
         })}
-      </div>
+      </div>}
 
       {reading && (
-        <p role="status" className="mt-3 text-sm leading-relaxed text-ink-2">
-          {tr(locale, '通常要几秒。先去做别的也行，看好了会留在这里等你。', 'A few seconds, usually. You can do something else, it will wait here.')}
+        <p role="status" className="mt-4 flex items-center gap-4 text-sm leading-relaxed text-ink-2">
+          {count === 0 && <span className="thinking shrink-0" aria-hidden="true"><i /><i /><i /></span>}
+          {tr(locale, '通常要几秒，先去做别的也行。', 'A few seconds, usually. Go on with something else if you like.')}
         </p>
       )}
       {wrong !== undefined && (
@@ -173,7 +179,7 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
               }}
             />
           )}
-          {things === 0 && !reply.mealIds && <div className="mt-3 text-sm"><RichChatText content={reply.text} /></div>}
+          {things === 0 && !reply.mealIds && <div className="row-in mt-4 text-sm"><RichChatText content={reply.text} /></div>}
           <div className="mt-4 flex flex-wrap items-start justify-between gap-x-5 gap-y-2 text-sm text-ink-2">
             {(things > 0 || reply.mealIds) && (
               <details className="min-w-0 open:basis-full">
@@ -182,7 +188,7 @@ export function PhotoPanel({ data, stage, onGhost, onClose }: {
               </details>
             )}
             <button type="button" onClick={talk} className="cursor-pointer underline decoration-line-2 underline-offset-4 hover:text-ink">
-              {tr(locale, '不太对，跟助手说', 'Not right? Tell the assistant')}
+              {count > 0 ? tr(locale, '不太对，跟助手说', 'Not right? Tell the assistant') : tr(locale, '接着聊', 'Go on talking')}
             </button>
           </div>
         </>

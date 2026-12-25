@@ -10,7 +10,7 @@ import { useGrow } from '@/lib/useGrow';
 import { useLocale } from '@/lib/useLocale';
 import type { NextSteps } from '@/lib/useNextSteps';
 import { useHealthStore } from '@/store/useHealthStore';
-import { askForPhotos, putPhotosAway, takePhotos } from '@/store/usePhotos';
+import { askForPhotos, putAway, takePhotos } from '@/store/useAsk';
 import type { MealType } from '@/types/health';
 import type { DraftHandle } from '@/components/log/DraftPanel';
 import { WeighForm } from '@/components/log/WeighForm';
@@ -26,10 +26,10 @@ const loadDraft = () => import('@/components/log/DraftPanel');
 const DraftPanel = lazy(() => loadDraft().then((m) => ({ default: m.DraftPanel })));
 const loadSetup = () => import('./Setup');
 const Setup = lazy(() => loadSetup().then((m) => ({ default: m.Setup })));
-const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })));
+const AskPanel = lazy(() => import('./AskPanel').then((m) => ({ default: m.AskPanel })));
 
 export type Panel = { kind: 'meal'; key: string } | { kind: 'ideas'; meal: MealType } | { kind: 'steps' } | { kind: 'sleep' } | null;
-export type Mode = 'idle' | 'write' | 'weigh' | 'setup' | 'photo' | NonNullable<Panel>['kind'];
+export type Mode = 'idle' | 'write' | 'weigh' | 'setup' | 'ask' | NonNullable<Panel>['kind'];
 
 /** What is being set by hand, shown on the corner it belongs to before it is saved */
 export interface Setting {
@@ -121,7 +121,7 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
   };
   const close = () => {
     setPanel(null);
-    putPhotosAway();
+    putAway();
     setQuickWeighOpen(false);
     onSetting({});
   };
@@ -262,9 +262,9 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
             <WeighForm onDraft={(kg) => onSetting(kg === null ? {} : { weigh: kg })} onSaved={close} />
           </>
         )}
-        {mode === 'photo' && (
+        {mode === 'ask' && (
           <Suspense fallback={<div className="h-56" aria-busy="true" />}>
-            <PhotoPanel data={data} stage={stage} onGhost={onGhost} onClose={close} />
+            <AskPanel data={data} stage={stage} onGhost={onGhost} onClose={close} />
           </Suspense>
         )}
         {mode === 'steps' && <StepsPanel data={data} onDraft={(v) => onSetting(v === null ? {} : { steps: v })} onClose={close} />}

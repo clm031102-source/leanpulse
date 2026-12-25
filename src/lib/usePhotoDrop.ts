@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { takePhotos } from '@/store/usePhotos';
+import { takePhotos } from '@/store/useAsk';
 
 const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 

@@ -31,7 +31,7 @@ import { tr } from '@/lib/i18n';
 import { formatTime } from '@/lib/date';
 import { useHealthStore } from '@/store/useHealthStore';
 import { answerCoachMessage, useCoachChat } from '@/store/useCoachChat';
-import { putPhotosAway, usePhotos } from '@/store/usePhotos';
+import { putAway, useAsk } from '@/store/useAsk';
 import { Headline } from '@/components/home/bits';
 import { Button, Card } from '@/components/ui/Primitives';
 import { ActionConfirmCard, MealReceipt } from '@/components/ai/ReplyCards';
@@ -77,15 +77,6 @@ export function AiAssistantView() {
     box?.scrollTo?.({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
-  // A question handed over from the log sheet
-  const aiDraft = useHealthStore((s) => s.aiDraft);
-  const setAiDraft = useHealthStore((s) => s.setAiDraft);
-  useEffect(() => {
-    if (!aiDraft) return;
-    setInputText(aiDraft);
-    setAiDraft(null);
-  }, [aiDraft, setAiDraft]);
-
   const healthContext = useHealthContext();
 
   const attachFiles = async (fileList: FileList | File[]) => {
@@ -117,13 +108,13 @@ export function AiAssistantView() {
     );
   };
 
-  // Photos from the first page, picked before there was a key to read them with
-  const kept = usePhotos((s) => (s.waiting?.at === 'ai' ? s.waiting : null));
+  // Photos or a question from elsewhere in the app, before there was a key to answer them with
+  const kept = useAsk((s) => (s.waiting?.at === 'ai' ? s.waiting : null));
   const attach = useRef(attachFiles);
   useEffect(() => { attach.current = attachFiles; });
   useEffect(() => {
     if (!kept) return;
-    putPhotosAway();
+    putAway();
     setShowConfig(true);
     if (kept.text) setInputText(kept.text);
     void attach.current(kept.files);
@@ -235,7 +226,7 @@ export function AiAssistantView() {
         </p>
         <div className="flex shrink-0 gap-1">
           {messages.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => { putPhotosAway(); setMessages([]); }}>
+            <Button size="sm" variant="ghost" onClick={() => { putAway(); setMessages([]); }}>
               {tr(locale, '清空对话', 'Clear')}
             </Button>
           )}

@@ -12,7 +12,7 @@ import { usePhotoDrop } from '@/lib/usePhotoDrop';
 import { useStreak, useStreakUp } from '@/lib/useStreak';
 import { useSwipe } from '@/lib/useSwipe';
 import { useHealthStore } from '@/store/useHealthStore';
-import { putPhotosAway, usePhotos } from '@/store/usePhotos';
+import { putAway, useAsk } from '@/store/useAsk';
 import type { MealType } from '@/types/health';
 import { Console, type Mode, type Panel, type Setting } from '@/components/home/Console';
 import { DayList } from '@/components/home/DayList';
@@ -65,7 +65,7 @@ export function TodayView() {
   const settingUp = useHealthStore((s) => s.onboardingOpen);
   const writing = useHealthStore((s) => s.quickLog.open);
   const weighing = useHealthStore((s) => s.quickWeighOpen);
-  const photo = usePhotos((s) => s.choosing || s.waiting?.at === 'home' || s.turn !== null);
+  const asking = useAsk((s) => s.choosing || s.waiting?.at === 'home' || s.turn !== null);
   const dropping = usePhotoDrop(settingUp);
   const openQuickLog = useHealthStore((s) => s.openQuickLog);
   const closeQuickLog = useHealthStore((s) => s.closeQuickLog);
@@ -74,7 +74,7 @@ export function TodayView() {
   const { dial, plan, macros, isToday, nowMinutes, date } = data;
 
   const gone = panel?.kind === 'meal' && !dial.meals.some((m) => m.key === panel.key);
-  const mode: Mode = settingUp ? 'setup' : writing ? 'write' : weighing ? 'weigh' : photo ? 'photo' : panel && !gone ? panel.kind : 'idle';
+  const mode: Mode = settingUp ? 'setup' : writing ? 'write' : weighing ? 'weigh' : asking ? 'ask' : panel && !gone ? panel.kind : 'idle';
 
   // Another day is another page
   const [shownDate, setShownDate] = useState(date);
@@ -119,7 +119,7 @@ export function TodayView() {
   const show = (p: Panel) => {
     closeQuickLog();
     setQuickWeighOpen(false);
-    putPhotosAway();
+    putAway();
     setSetting({});
     setPanel(p);
   };

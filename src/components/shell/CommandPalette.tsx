@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/Primitives';
 import { minutesOfDay } from '@/lib/clock';
 import { guessMealType } from '@/lib/dayClock';
 import { useHealthStore } from '@/store/useHealthStore';
-import { askForPhotos } from '@/store/usePhotos';
+import { askForPhotos } from '@/store/useAsk';
 import {
   buildAutoHintForCustomCommand,
   countModifiedBuiltins,

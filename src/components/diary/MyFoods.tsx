@@ -7,7 +7,7 @@ import { PackageForm } from '@/components/food/PackageForm';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { tr } from '@/lib/i18n';
 import { useHealthStore } from '@/store/useHealthStore';
-import { askForPhotos } from '@/store/usePhotos';
+import { askForPhotos } from '@/store/useAsk';
 import type { MealType } from '@/types/health';
 
 export function MyFoods({ date, meal }: { date: string; meal: MealType }) {

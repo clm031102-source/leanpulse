@@ -4,7 +4,7 @@ import App from '@/App';
 import { createDemoHealthState } from '@/data/demoSeed';
 import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
-import { usePhotos } from '@/store/usePhotos';
+import { useAsk } from '@/store/useAsk';
 
 vi.mock('@/lib/aiScreenshotImport', async (load) => ({
   ...(await load<typeof import('@/lib/aiScreenshotImport')>()),
@@ -80,7 +80,8 @@ describe('everything a day needs, on the first page and in place', () => {
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: '今晚火锅怎么点' } });
     fireEvent.click(await screen.findByRole('button', { name: /交给 AI 助手/ }, { timeout: 5000 }));
-    expect(s()).toMatchObject({ activeTab: 'ai', aiDraft: '今晚火锅怎么点' });
+    expect(s().activeTab).toBe('ai');
+    await waitFor(() => expect(screen.getByLabelText('报餐或提问')).toHaveValue('今晚火锅怎么点'), { timeout: 5000 });
   });
 
   it('adds a glass with a tap on the glass', () => {
@@ -291,7 +292,7 @@ describe('what the sun is for', () => {
   });
 });
 
-describe('a photo, read on the first page', () => {
+describe('the assistant, on the first page', () => {
   const KEY = 'leanpulse-ai-vision-config-v1';
   const dish = () => new File(['x'], 'dish.jpg', { type: 'image/jpeg' });
   const files = () => ({ types: ['Files'], files: [dish()], items: [{ kind: 'file', type: 'image/jpeg', getAsFile: dish }] });
@@ -311,12 +312,47 @@ describe('a photo, read on the first page', () => {
     localStorage.removeItem(KEY);
     vi.unstubAllGlobals();
     act(() => {
-      usePhotos.setState({ waiting: null, turn: null });
+      useAsk.setState({ waiting: null, turn: null });
       useCoachChat.setState({ messages: [], sending: false });
     });
   });
 
-  it('is picked, read, checked and logged without leaving the page', async () => {
+  it('answers a question where it was asked', async () => {
+    answers('先点一盘牛肉，再点两份蔬菜。');
+    const line = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(line);
+    fireEvent.change(line, { target: { value: '今晚火锅怎么点' } });
+    await screen.findByRole('button', { name: /交给 AI 助手/ }, { timeout: 5000 });
+    // A question is not a dish that is missing from the list
+    expect(screen.queryByText('食物库里没有，填一次以后就认识了')).toBeNull();
+    expect(screen.queryByRole('button', { name: '记下来' })).toBeNull();
+    fireEvent.keyDown(line, { key: 'Enter' });
+    expect(await screen.findByText('先点一盘牛肉，再点两份蔬菜。')).toBeInTheDocument();
+    expect(screen.getByText('今晚火锅怎么点')).toBeInTheDocument();
+    expect(asked()).toBe('今晚火锅怎么点');
+    expect(s().activeTab).toBe('dashboard');
+    tap('接着聊');
+    expect(s().activeTab).toBe('ai');
+    expect(document.querySelector('.home')).toBeNull();
+  });
+
+  it('works out a dish that is not in the list, right in its row', async () => {
+    answers(found([{ ...noodles, name: '咕噜咕噜饼', calories: 320, protein: 9 }]));
+    const left = Number(figure());
+    const line = screen.getByRole('textbox', { name: '用一句话记录' });
+    fireEvent.focus(line);
+    fireEvent.change(line, { target: { value: '咕噜咕噜饼' } });
+    fireEvent.click(await screen.findByRole('button', { name: '问 AI' }, { timeout: 5000 }));
+    await waitFor(() => expect(screen.getByLabelText('咕噜咕噜饼 的热量')).toHaveValue(320));
+    expect(screen.getByLabelText('咕噜咕噜饼 的蛋白质')).toHaveValue(9);
+    expect(screen.getByText('AI 估的，不对就改')).toBeInTheDocument();
+    expect(screen.queryByText('是不是')).toBeNull();
+    expect(Number(figure())).toBe(left - 320);
+    fireEvent.keyDown(line, { key: 'Enter' });
+    expect(s().foodLogs[0]).toMatchObject({ name: '咕噜咕噜饼', calories: 320, protein: 9, carbs: 80, fat: 12 });
+  });
+
+  it('is shown a photo, and what it finds is checked and logged without leaving the page', async () => {
     const opened = vi.spyOn(picker(), 'click').mockImplementation(() => {});
     tap('拍照识别');
     expect(opened).toHaveBeenCalledTimes(1);
@@ -343,7 +379,7 @@ describe('a photo, read on the first page', () => {
     expect(kcalToday()).toBe(before);
   });
 
-  it('can be dropped anywhere on the day, or pasted into the line with the words already there', async () => {
+  it('takes photos dropped anywhere on the day, or pasted into the line with the words already there', async () => {
     const plate = document.querySelector('.home-first')!;
     fireEvent.dragEnter(plate, { dataTransfer: files() });
     expect(screen.getByText('放下来，我来认')).toBeInTheDocument();
@@ -370,7 +406,7 @@ describe('a photo, read on the first page', () => {
     expect(asked().filter((p: { type: string }) => p.type === 'image_url')).toHaveLength(1);
   });
 
-  it('is still there after a look at another page', async () => {
+  it('keeps what it found until one is back from another page', async () => {
     pick();
     act(() => s().setActiveTab('trends'));
     await waitFor(() => expect(useCoachChat.getState().messages).toHaveLength(2));
@@ -378,7 +414,7 @@ describe('a photo, read on the first page', () => {
     expect(await screen.findByText('看出来 1 样')).toBeInTheDocument();
   });
 
-  it('goes to the assistant when there is no key yet', () => {
+  it('asks for a key on its own page when there is none yet', () => {
     localStorage.removeItem(KEY);
     tap('拍照识别');
     expect(s().activeTab).toBe('ai');

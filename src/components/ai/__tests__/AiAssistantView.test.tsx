@@ -4,7 +4,7 @@ import { AiAssistantView } from '@/components/ai/AiAssistantView';
 import { parseAiExtractionJson } from '@/lib/aiScreenshotImport';
 import { useCoachChat } from '@/store/useCoachChat';
 import { useHealthStore } from '@/store/useHealthStore';
-import { takePhotos, usePhotos } from '@/store/usePhotos';
+import { takePhotos, useAsk } from '@/store/useAsk';
 
 vi.mock('@/lib/aiScreenshotImport', async (load) => ({
   ...(await load<typeof import('@/lib/aiScreenshotImport')>()),
@@ -61,7 +61,7 @@ describe('AI meal receipts and confirmation', () => {
     expect(await screen.findByAltText('图2')).toBeInTheDocument();
     expect(screen.getByLabelText('报餐或提问')).toHaveValue('吃了一半');
     expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument();
-    expect(usePhotos.getState().waiting).toBeNull();
+    expect(useAsk.getState().waiting).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(useCoachChat.getState().messages).toEqual([]);
   });

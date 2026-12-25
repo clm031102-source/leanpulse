@@ -2,19 +2,19 @@ import { create } from 'zustand';
 import { hasAiKey } from '@/lib/aiKey';
 import { useHealthStore } from './useHealthStore';
 
-/** Photos of plates, packets, scales and watches, from wherever they are picked to where they are read */
-interface Photos {
+/** What is put to the assistant from anywhere in the app: photos of plates, packets, scales and watches, or a question */
+interface Asking {
   /** Android offers either the camera or the album, so which one is asked first */
   choosing: boolean;
-  /** Picked and not looked at yet: read on the first page, or kept in the assistant until there is a key */
+  /** Not sent yet. Answered on the first page, or kept in the assistant until there is a key */
   waiting: { files: File[]; text: string; at: 'home' | 'ai' } | null;
-  /** The message they went with, for as long as the first page shows what came of it */
+  /** The message it became, for as long as the first page shows what came of it */
   turn: { id: string; count: number; error?: string } | null;
 }
 
-const NOTHING: Photos = { choosing: false, waiting: null, turn: null };
-export const usePhotos = create<Photos>(() => NOTHING);
-export const putPhotosAway = () => usePhotos.setState(NOTHING);
+const NOTHING: Asking = { choosing: false, waiting: null, turn: null };
+export const useAsk = create<Asking>(() => NOTHING);
+export const putAway = () => useAsk.setState(NOTHING);
 
 const goTo = (tab: 'dashboard' | 'ai') => {
   const s = useHealthStore.getState();
@@ -23,12 +23,19 @@ const goTo = (tab: 'dashboard' | 'ai') => {
   s.setActiveTab(tab);
 };
 
+function put(files: File[], text: string) {
+  const at = hasAiKey() ? 'home' : 'ai';
+  useAsk.setState({ ...NOTHING, waiting: { files, text: text.trim(), at } });
+  goTo(at === 'home' ? 'dashboard' : 'ai');
+}
+
+export const ask = (question: string) => put([], question);
+
+/** Says whether there were any among the files */
 export function takePhotos(files: ArrayLike<File>, text = ''): boolean {
   const images = Array.from(files).filter((f) => f.type.startsWith('image/'));
   if (images.length === 0) return false;
-  const at = hasAiKey() ? 'home' : 'ai';
-  usePhotos.setState({ ...NOTHING, waiting: { files: images, text: text.trim(), at } });
-  goTo(at === 'home' ? 'dashboard' : 'ai');
+  put(images, text);
   return true;
 }
 
@@ -39,5 +46,5 @@ export function askForPhotos() {
   if (!hasAiKey()) return goTo('ai');
   if (!/android/i.test(navigator.userAgent)) return pickPhotos('album');
   goTo('dashboard');
-  usePhotos.setState({ ...NOTHING, choosing: true });
+  useAsk.setState({ ...NOTHING, choosing: true });
 }

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { AppTab } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
-import { askForPhotos } from '@/store/usePhotos';
+import { askForPhotos } from '@/store/useAsk';
 import { sampleDay } from '@/data/demoSeed';
 import { dayWord, getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
 import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';

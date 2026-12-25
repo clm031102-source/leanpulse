@@ -1,3 +1,4 @@
+import { hasAiKey } from '@/lib/aiKey';
 import { deviceIsOnBeijingTime } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { NEWS_VERSION, SAYINGS } from '@/lib/news';
@@ -44,6 +45,23 @@ export function WhatsNewModal() {
         '拖动太阳，回看这一天是怎么过来的。左右划蛋，换一天。点蛋黄，翻到成分表。',
         'Drag the sun to see how the day went. Swipe the egg to change the day. Tap the yolk for the nutrition label.',
       ),
+    },
+    {
+      title: tr(locale, '拍照和提问也在首页', 'Photos and questions, right here'),
+      text: tr(
+        locale,
+        '照片就在蛋的旁边看，核对完掉进蛋黄。问一句“今晚火锅怎么点”，也在这里回答。用的是你自己的 AI Key。',
+        'Photos are read next to the egg, checked, and dropped into the yolk. Ask “what to order for hot pot tonight” and the answer comes here too. Both use your own AI key.',
+      ),
+      ...(hasAiKey() ? {} : {
+        action: {
+          label: tr(locale, '去填 Key', 'Add a key'),
+          run: () => {
+            close();
+            setActiveTab('ai');
+          },
+        },
+      }),
     },
     {
       title: tr(locale, '体重有了一条路', 'Your weight has a road'),

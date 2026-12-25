@@ -1,4 +1,4 @@
-import { takePhotos } from '@/store/usePhotos';
+import { takePhotos } from '@/store/useAsk';
 
 /** The boxes that open the album and the camera, once for all pages */
 export function PhotoPicker() {

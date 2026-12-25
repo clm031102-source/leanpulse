@@ -303,7 +303,8 @@
 **The first page is the whole day**
 - Weight, steps, exercise, sleep, water and food are logged around the egg, in place. No window opens on the first page any more.
 - Usual foods wait under the egg. One tap logs one, and it drops into the yolk. Someone new sees what many people have at that hour until the app knows better.
-- A sentence shows what would be left while it is being typed. A question is handed to the assistant.
+- A sentence shows what would be left while it is being typed.
+- A question typed here is answered here, and brings up no boxes for a dish. “Ask AI” next to a dish that is not in the list fills in its row, and the egg rises with it. Both use the person's own AI key.
 - Photos are read here too, with the person's own AI key: picked, dropped or pasted, held up to a lamp like an egg while the model looks, checked, and dropped into the yolk. The talk with the assistant keeps them. Reading goes on when the page is left. Without a key they wait in the assistant and nothing is sent.
 - Every number that is set by hand uses the same measuring tape: slide it, flick it, type it or use the arrow keys.
 - The first screen holds the egg, the sentence and the line to write in at any height, from a 640 px phone to a desktop.
@@ -343,4 +344,4 @@
 - Same storage key and format as 3.0 and 3.1. Data from 2.1, 3.0 and 3.1 opens unchanged, and 3.0 can read what 3.2 wrote.
 - Two small things are remembered on the device only: whether the sun has been dragged, and which news has been seen.
 
-**Tests**: 1,215.
+**Tests**: 1,225.

@@ -8,13 +8,15 @@ import { tr } from '@/lib/i18n';
 import { estimateExerciseBurn, scaleFoodMacros } from '@/lib/nutrition';
 import { itemMinutes, macrosFor, parseQuickLog, portionOf, type QuickFood, type QuickItem, type QuickUnknown } from '@/lib/quickLog';
 import { useDayData } from '@/lib/useDayData';
+import { hasAiKey } from '@/lib/aiKey';
 import { cn } from '@/lib/cn';
 import { asksSomething } from '@/lib/question';
 import { lastSets, liftById, liftLabel, liftUnit, setsText } from '@/lib/lifts';
 import { formatWeight } from '@/lib/units';
 import type { FoodItem, MealType } from '@/types/health';
 import { useHealthStore, type NewFoodLog, type QuickLogBatch } from '@/store/useHealthStore';
-import { askForPhotos } from '@/store/usePhotos';
+import { ask, askForPhotos } from '@/store/useAsk';
+import { useHealthContext } from '@/components/ai/useHealthContext';
 import { Button, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
 import { TimeField } from '@/components/ui/TimeField';
@@ -63,7 +65,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
 }) {
   const locale = useLocale();
   const commit = useHealthStore((s) => s.commitQuickLog);
-  const askAi = useHealthStore((s) => s.askAi);
+  const showToast = useHealthStore((s) => s.showToast);
   const setQuickFoodMeal = useHealthStore((s) => s.setQuickFoodMeal);
   const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
   const foodLogs = useHealthStore((s) => s.foodLogs);
@@ -79,7 +81,8 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
   const [timeTapped, setTimeTapped] = useState(false);
   const [removed, setRemoved] = useState<Set<number>>(new Set());
   const [grams, setGrams] = useState<Record<number, number>>({});
-  const [manual, setManual] = useState<Record<number, { kcal?: string; protein?: string }>>({});
+  const [manual, setManual] = useState<Record<number, { kcal?: string; protein?: string; carbs?: number; fat?: number; byAi?: boolean }>>({});
+  const [estimating, setEstimating] = useState<number | null>(null);
   const [swapped, setSwapped] = useState<Record<number, FoodItem | null>>({});
   const [openRow, setOpenRow] = useState<number | null>(null);
 
@@ -119,6 +122,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
     setManual({});
     setSwapped({});
     setOpenRow(null);
+    setEstimating(null);
   }
 
   // "中午…" in the sentence moves the buttons, and a button tapped after that moves the meal. With several
@@ -162,6 +166,22 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
     kcal: manual[i]?.kcal ?? String(item.kcal ?? ''),
     protein: manual[i]?.protein ?? String(item.stated?.protein ?? ''),
   });
+  /** The person's own AI fills in the two boxes, and the egg rises with them */
+  const said = useRef(text);
+  useEffect(() => { said.current = text; }, [text]);
+  const context = useHealthContext();
+  const estimate = async (dish: string, i: number) => {
+    if (!hasAiKey()) return ask(tr(locale, `帮我估一下「${dish}」的热量和蛋白质，并填好记录。`, `Estimate the calories and protein in "${dish}" and fill in the entry.`));
+    setEstimating(i);
+    try {
+      const { estimateFood } = await import('@/lib/estimateFood');
+      const { calories, protein, carbs, fat } = await estimateFood(dish, context);
+      if (said.current === text) setManual((m) => ({ ...m, [i]: { kcal: String(Math.round(calories)), protein: String(Math.round(protein)), carbs, fat, byAi: true } }));
+    } catch (e) {
+      if (e instanceof Error) showToast(e.message);
+    }
+    if (said.current === text) setEstimating(null);
+  };
   const kcalOf = ({ item, i }: (typeof shown)[number]) =>
     item.kind === 'food' ? item.macros.calories : item.kind === 'unknown' ? Number(boxes(item, i).kcal) || 0 : 0;
   // Yesterday's dinner takes nothing from what is left today
@@ -170,6 +190,12 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
   const left = data.plan.targetCalories - data.macros.calories - kcalHere;
   const ready = shown.filter(({ item, i }) => item.kind !== 'unknown' || Number(boxes(item, i).kcal) > 0);
   const unresolved = shown.length - ready.length;
+  /** Nothing in it to put on record, only something to ask */
+  const onlyAsks = question && ready.length === 0;
+  const send = () => {
+    onDone();
+    ask(text);
+  };
 
   const eatenAt = (item: { minutes: number | null; date: string; mealType: MealType }): Partial<NewFoodLog> =>
     item.minutes !== null ? { eatenAt: toHhMm(item.minutes) } : {};
@@ -197,7 +223,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
             date: item.date, mealType: item.mealType, name: item.said, grams: Math.round(weight ?? 100 * many),
             servingLabel: tr(locale, '自己估的', 'own estimate'),
             calories: Math.round(Number(kcal)), protein: Math.round(Number(protein) || 0),
-            carbs: item.stated?.carbs ?? 0, fat: item.stated?.fat ?? 0, fiber: 0, ...eatenAt(item),
+            carbs: Math.round(manual[i]?.carbs ?? item.stated?.carbs ?? 0), fat: Math.round(manual[i]?.fat ?? item.stated?.fat ?? 0), fiber: 0, ...eatenAt(item),
           });
           break;
         }
@@ -289,7 +315,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
   const perUnit = (food: FoodItem) => (isOwnEstimate(food) && food.defaultServingName === '1份' ? food.defaultServingGrams : 1);
 
   const list = useRef<HTMLUListElement>(null);
-  useImperativeHandle(ref, () => ({ save: () => { if (ready.length > 0) save(); } }));
+  useImperativeHandle(ref, () => ({ save: () => { if (ready.length > 0) save(); else if (onlyAsks) send(); } }));
   const proteinHere = shown.reduce((s, { item, i }) => s + (item.date !== data.date ? 0 : item.kind === 'food' ? item.macros.protein : item.kind === 'unknown' ? Number(boxes(item, i).protein) || 0 : 0), 0);
   const ghost = useRef(onGhost);
   useEffect(() => { ghost.current = onGhost; }, [onGhost]);
@@ -300,7 +326,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
 
   return (
     <>
-      {!severalMeals && !(quiet && !text.trim() && preset.minutes === undefined && preset.mealType === undefined) && (
+      {!severalMeals && !onlyAsks && !(quiet && !text.trim() && preset.minutes === undefined && preset.mealType === undefined) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Segmented
             label={tr(locale, '记到哪一餐', 'Which meal')}
@@ -333,10 +359,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
       {question && (
         <button
           type="button"
-          onClick={() => {
-            onDone();
-            askAi(text.trim());
-          }}
+          onClick={send}
           className="row-in press mt-4 flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-ink/8 px-4 py-3 text-left hover:bg-ink/14"
         >
           <Sparkle className="h-5 w-5 shrink-0 text-yolk-t" />
@@ -344,7 +367,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
           <span className="text-sm font-semibold text-ink">{tr(locale, '去问', 'Ask')}</span>
         </button>
       )}
-      {shown.length > 0 ? (
+      {onlyAsks ? null : shown.length > 0 ? (
         <>
           <ul ref={list} className="mt-4 divide-y divide-line border-y border-line-2">
             {shown.map(({ item, i }) => (
@@ -384,7 +407,9 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
                       <div className="text-xs text-brine-t">
                         {item.kcal !== undefined
                           ? tr(locale, '按你说的热量', 'Your own figure')
-                          : tr(locale, '食物库里没有，填一次以后就认识了', 'Not in the list. Enter it once and it will be')}
+                          : manual[i]?.byAi
+                            ? tr(locale, 'AI 估的，不对就改', 'Estimated by AI. Change it if it is off')
+                            : tr(locale, '食物库里没有，填一次以后就认识了', 'Not in the list. Enter it once and it will be')}
                       </div>
                     </div>
                   ) : (
@@ -418,14 +443,14 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
                         {key === 'kcal' ? tr(locale, '千卡', 'kcal') : tr(locale, '克蛋白质', 'g protein')}
                       </label>
                     ))}
-                    {item.kcal === undefined && (
-                      <Button size="sm" variant="subtle" onClick={() => askAi(tr(locale, `帮我估一下「${item.raw}」的热量和蛋白质，并填好记录。`, `Estimate the calories and protein in "${item.raw}" and fill in the entry.`))}>
-                        {tr(locale, '问 AI', 'Ask AI')}
+                    {item.kcal === undefined && !manual[i]?.byAi && (
+                      <Button size="sm" variant="subtle" disabled={estimating !== null} onClick={() => void estimate(item.raw, i)}>
+                        {estimating === i ? <span className="thinking is-small" role="status" aria-label={tr(locale, '正在估', 'Working it out')}><i /><i /><i /></span> : tr(locale, '问 AI', 'Ask AI')}
                       </Button>
                     )}
                   </div>
                 )}
-                {((item.kind === 'unknown' && item.kcal === undefined) || (item.kind === 'food' && openRow === i)) && (
+                {((item.kind === 'unknown' && item.kcal === undefined && !manual[i]?.byAi) || (item.kind === 'food' && openRow === i)) && (
                   <NearFoods
                     said={item.said}
                     catalog={catalog}
@@ -473,7 +498,7 @@ export function DraftPanel({ ref, text, onText, preset, quiet = false, onDone, o
         </>
       ) : (
         <>
-          {text.trim().length > 1 && items.length === 0 && !question && (
+          {text.trim().length > 1 && items.length === 0 && (
             <p className="mt-4 text-sm text-ink-2">{tr(locale, '这句话里还没看到要记的', 'Nothing to log in this yet')}</p>
           )}
           {usual.length > 0 && !text.trim() && (
