@@ -347,4 +347,4 @@
 - Same storage key and format as 3.0 and 3.1. Data from 2.1, 3.0 and 3.1 opens unchanged, and 3.0 can read what 3.2 wrote.
 - Two small things are remembered on the device only: whether the sun has been dragged, and which news has been seen.
 
-**Tests**: 1,232.
+**Tests**: 1,234.
