@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { addDaysIso, deviceIsOnBeijingTime, toLocalIsoDate } from '@/lib/date';
 import { lowestHealthyKg } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
+import { useLayer } from '@/lib/layers';
 import { calm } from '@/lib/motion';
 import { ACTIVITY_MULTIPLIERS, calculateBmr, calculateDailyTargetPlan } from '@/lib/nutrition';
 import { roughly } from '@/lib/roughDate';
@@ -130,6 +131,7 @@ export function Setup({ onMaking, onLean }: { onMaking: (m: EggInTheMaking | nul
   };
   const next = () => go(at + 1);
   const leave = () => setOpen(false);
+  useLayer(true, () => (at > 0 ? go(at - 1) : leave()), true);
 
   // ------------------------------------------------------------ the egg
   const kcal = step === 'body' ? null : step === 'now' ? calculateBmr(profile, nowKg).bmr : plan.targetCalories;

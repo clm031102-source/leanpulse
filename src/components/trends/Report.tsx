@@ -8,6 +8,7 @@ import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import { goalDirection, goalReached } from '@/lib/goal';
 import { tr } from '@/lib/i18n';
+import { useLayer } from '@/lib/layers';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
 import { calculateBmi, calculateDailyTargetPlan, recentChange, type AdaptiveTdeeReport } from '@/lib/nutrition';
 import type { Pace } from '@/lib/pace';
@@ -58,6 +59,7 @@ export function Report({
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(1));
   const kcal = tr(locale, '千卡', 'kcal');
 
+  useLayer(true, onClose);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus({ preventScroll: true });

@@ -42,6 +42,7 @@ import {
   type CustomPaletteCommandDraft,
 } from '@/lib/commandShortcuts';
 import { isEnglishLocale, tr } from '@/lib/i18n';
+import { useLayer } from '@/lib/layers';
 import type { ExerciseCategory, MealType } from '@/types/health';
 
 interface BuiltinCommandDef {
@@ -522,6 +523,8 @@ export function CommandPalette() {
       fat: Math.round(food.fatPer100g * factor * 10) / 10,
     }));
   };
+
+  useLayer(open, () => (editor.type !== 'none' ? setEditor({ type: 'none' }) : setOpen(false)));
 
   // Keyboard navigation (Escape, ArrowUp, ArrowDown, Enter) — note Ctrl+K is handled globally in ShortcutsHandler
   useEffect(() => {

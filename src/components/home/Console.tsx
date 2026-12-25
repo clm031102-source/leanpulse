@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { Camera, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { tr } from '@/lib/i18n';
+import { useLayer } from '@/lib/layers';
 import { calm } from '@/lib/motion';
 import { mealToLog } from '@/lib/oneTap';
 import type { DayData } from '@/lib/useDayData';
@@ -122,6 +123,8 @@ export function Console({ data, next, stage, mode, panel, setPanel, onGhost, onS
     setQuickWeighOpen(false);
     onSetting({});
   };
+
+  useLayer(mode !== 'idle' && mode !== 'setup', writing ? stop : close, true);
 
   // Nothing of their own yet: one thing to do, and it is not reading advice
   const first = useHealthStore((s) => !s.preferences.showDemoBanner && s.foodLogs.length === 0) && data.isToday;

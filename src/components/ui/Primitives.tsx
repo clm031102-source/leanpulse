@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { tr } from '@/lib/i18n';
+import { useLayer } from '@/lib/layers';
 import { leave } from '@/lib/leave';
 import { calm, curve } from '@/lib/motion';
 import { useLocale } from '@/lib/useLocale';
@@ -208,6 +209,7 @@ export function Modal({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+  useLayer(open, onClose);
 
   useEffect(() => {
     if (!open) return;

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { useBackButton } from '@/lib/layers';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { AppTab } from '@/types/health';
 import { useFollowMidnight } from '@/lib/useNow';
@@ -78,6 +79,10 @@ export function App() {
   const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
   const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
   const newsOpen = useHealthStore((s) => s.newsOpen);
+
+  // A phone's back button closes what is open, then goes to the first page, then leaves
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  useBackButton(activeTab === 'dashboard' ? null : () => setActiveTab('dashboard'));
 
   // Before the next frame, so the change can be photographed and unfolded
   useLayoutEffect(() => {
