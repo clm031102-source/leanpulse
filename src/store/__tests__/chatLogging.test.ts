@@ -91,7 +91,7 @@ describe('chat meal logging', () => {
     vi.setSystemTime(sent);
     const pending = send('我吃了一碗烩面', { images: [{ id: 'img', label: '图1', dataUrl: 'mock' }] });
     vi.setSystemTime(sent + 5000);
-    state().setActiveTab('diary');
+    state().setActiveTab('trends');
     state().setSelectedDate('2026-12-22');
     await send('我吃了一碗烩面');
     await pending;

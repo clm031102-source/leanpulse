@@ -160,6 +160,7 @@ export function Chart({
           )}
           {band && (
             <path
+              className="chart-fade"
               d={`${path(band.hi)}${[...band.lo].map((v, i) => ({ v, i })).reverse().filter((p) => p.v !== null).map((p) => `L${x(p.i).toFixed(1)} ${y(p.v as number).toFixed(1)}`).join('')}Z`}
               fill={band.color}
               fillOpacity={0.1}
@@ -175,9 +176,11 @@ export function Chart({
               return (
                 <path
                   key={`${s.id}-${i}`}
+                  className="chart-bar"
                   d={`M${bx} ${top + h}V${top + r}q0 ${-r} ${r} ${-r}h${barW - 2 - 2 * r}q${r} 0 ${r} ${r}V${top + h}Z`}
                   fill={s.colors?.[i] ?? s.color}
                   opacity={hover === null || hover === i ? 1 : 0.45}
+                  style={{ '--i': Math.min(i, 30) } as React.CSSProperties}
                 />
               );
             }),
@@ -194,6 +197,8 @@ export function Chart({
             s.kind === 'line' || s.kind === 'step' ? (
               <path
                 key={s.id}
+                className={s.kind === 'line' && !s.dash ? 'chart-line' : 'chart-fade'}
+                pathLength={s.kind === 'line' && !s.dash ? 1 : undefined}
                 d={path(s.values, s.kind === 'step')}
                 fill="none"
                 stroke={s.color}
@@ -205,7 +210,7 @@ export function Chart({
             ) : s.kind === 'dots' ? (
               s.values.map((v, i) =>
                 v === null ? null : (
-                  <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5.5 : n > 60 ? 2.6 : 3.6} fill={s.colors?.[i] ?? s.color} />
+                  <circle key={i} className="chart-fade" cx={x(i)} cy={y(v)} r={hover === i ? 5.5 : n > 60 ? 2.6 : 3.6} fill={s.colors?.[i] ?? s.color} />
                 ),
               )
             ) : null,
@@ -259,83 +264,5 @@ export function Chart({
         </table>
       </div>
     </figure>
-  );
-}
-
-/** Two numbers per point */
-export function ScatterChart({
-  points, label, height = 230, xFormat, yFormat, xRange, zeroLabel,
-}: {
-  points: { x: number; y: number; name: string; color: string }[];
-  label: string;
-  height?: number;
-  xFormat: (v: number) => string;
-  yFormat: (v: number) => string;
-  xRange: [number, number];
-  zeroLabel?: string;
-}) {
-  const [ref, W] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
-  const ys = points.map((p) => p.y);
-  const yt = niceTicks(Math.min(...ys, 0), Math.max(...ys, 0));
-  const lo = yt[0];
-  const hi = yt[yt.length - 1];
-  const L = 50;
-  const T = 10;
-  const B = 26;
-  const x = (v: number) => L + ((v - xRange[0]) / (xRange[1] - xRange[0])) * (W - L - 12);
-  const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (height - T - B);
-  const xs = Array.from({ length: Math.floor(xRange[1] - xRange[0]) + 1 }, (_, i) => xRange[0] + i);
-  const h = hover !== null ? points[hover] : null;
-  return (
-    <div ref={ref} className="relative">
-      <svg
-        viewBox={`0 0 ${W} ${height}`}
-        width="100%"
-        height={height}
-        role="img"
-        aria-label={label}
-        className="block touch-pan-y"
-        onPointerLeave={() => setHover(null)}
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const px = ((e.clientX - box.left) / box.width) * W;
-          const py = e.clientY - box.top;
-          let best = -1;
-          let dist = 26 ** 2;
-          points.forEach((p, i) => {
-            const d = (x(p.x) - px) ** 2 + (y(p.y) - py) ** 2;
-            if (d < dist) {
-              dist = d;
-              best = i;
-            }
-          });
-          setHover(best < 0 ? null : best);
-        }}
-      >
-        {yt.map((t) => (
-          <g key={t}>
-            <line x1={L} x2={W - 12} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--line-2)' : 'var(--line)'} />
-            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--ink-3)">{yFormat(t)}</text>
-          </g>
-        ))}
-        {zeroLabel && <text x={W - 12} y={y(0) - 6} textAnchor="end" fontSize={12} fill="var(--ink-3)">{zeroLabel}</text>}
-        {xs.map((t) => (
-          <text key={t} x={x(t)} y={height - 6} textAnchor={x(t) > W - 24 ? 'end' : x(t) < 24 ? 'start' : 'middle'} fontSize={12} fill="var(--ink-3)">{xFormat(t)}</text>
-        ))}
-        {points.map((p, i) => (
-          <circle key={i} cx={x(p.x)} cy={y(p.y)} r={hover === i ? 7 : 5} fill={p.color} fillOpacity={0.85} stroke="var(--panel)" strokeWidth={1.5} />
-        ))}
-      </svg>
-      {h && (
-        <div
-          className={cn('pointer-events-none absolute z-10 w-max rounded-xl bg-ink px-3 py-2 text-xs text-canvas', x(h.x) > W * 0.6 && '-translate-x-full')}
-          style={{ left: `${((x(h.x) + (x(h.x) > W * 0.6 ? -12 : 12)) / W) * 100}%`, top: Math.max(0, y(h.y) - 48) }}
-        >
-          <div className="font-semibold">{h.name}</div>
-          {xFormat(h.x)}, {yFormat(h.y)}
-        </div>
-      )}
-    </div>
   );
 }

@@ -4,11 +4,11 @@ import {
   calculateBmr,
   calculateDailyTargetPlan,
   computeAdaptiveTdee,
-  computeDailyVitalityScore,
-  computeHabitStreakStats,
+  computeLogStreak,
   computeWeightTrendSeries,
   estimateExerciseBurn,
-  getFastingStage,
+  fastingStageText,
+  getProtocolHours,
   scaleFoodMacros,
 } from '@/lib/nutrition';
 import { createDemoHealthState, createDefaultProfile } from '@/data/demoSeed';
@@ -24,6 +24,18 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(res.bmr).toBe(1710);
     expect(res.algorithmUsed).toBe('mifflin');
     expect(res.mathSteps).toContain('1710');
+  });
+
+  it('never plans a deficit for someone under 18, and says so', () => {
+    const teen = { ...profile, age: 16, weeklyRateKg: -0.7 };
+    const plan = calculateDailyTargetPlan(teen, 60, today, 0);
+    expect(plan.growthGuard).toBe(true);
+    expect(plan.dailyDeficitOrSurplus).toBe(0);
+    expect(plan.targetCalories).toBeGreaterThanOrEqual(plan.activeTdee - 10);
+    // An adult with the same settings does get the deficit
+    const adult = calculateDailyTargetPlan({ ...teen, age: 18 }, 60, today, 0);
+    expect(adult.growthGuard).toBe(false);
+    expect(adult.dailyDeficitOrSurplus).toBeLessThan(-500);
   });
 
   it('falls back gracefully when Katch-McArdle lacks bodyFatPct', () => {
@@ -95,37 +107,26 @@ describe('LeanPulse scientific nutrition & adaptive TDEE engine', () => {
     expect(scaled.protein).toBe(Number((chicken.proteinPer100g * 2).toFixed(1)));
   });
 
-  it('computes Vitality Score, BMI, MET burn, Fasting Stage, and Habit Streaks', () => {
-    const vitality = computeDailyVitalityScore({
-      consumedCalories: 1950,
-      targetCalories: 2000,
-      consumedProtein: 135,
-      targetProtein: 130,
-      waterMl: 2200,
-      waterTargetMl: 2200,
-      steps: 9000,
-      stepTarget: 8500,
-      exerciseMinutes: 35,
-      completedHabits: 6,
-      totalActiveHabits: 6,
-    });
-    expect(vitality.total).toBe(100);
-    expect(vitality.grade).toBe('S');
-
+  it('computes BMI, MET burn and the fasting stage', () => {
     expect(calculateBmi(70, 175)).toEqual({ bmi: 22.9, labelZh: '正常范围' });
     expect(estimateExerciseBurn(5.0, 75, 45)).toBe(295);
-    expect(getFastingStage(13).labelZh).toBe('脂肪动员期');
+    expect(fastingStageText(2).zh).toContain('消化');
+    expect(fastingStageText(13).zh).toContain('脂肪');
+    expect(getProtocolHours('16:8', 0)).toBe(16);
+    expect(getProtocolHours('custom', 40)).toBe(24);
+  });
 
+  it('counts a streak from days with food logged, and rest passes from 3.0 still bridge a gap', () => {
+    const days = (list: string[]) => list.map((date) => ({ date }));
+    expect(computeLogStreak([], [], '2026-12-10')).toEqual({ current: 0, best: 0 });
+    // Today is still empty, so the streak is read up to yesterday
+    expect(computeLogStreak(days(['2026-12-07', '2026-12-08', '2026-12-09']), [], '2026-12-10').current).toBe(3);
+    expect(computeLogStreak(days(['2026-12-07', '2026-12-08', '2026-12-10']), [], '2026-12-10').current).toBe(1);
+    expect(computeLogStreak(days(['2026-12-07', '2026-12-08', '2026-12-10']), ['2026-12-09'], '2026-12-10')).toEqual({ current: 4, best: 4 });
+    // The best run can be in the past
+    expect(computeLogStreak(days(['2026-11-01', '2026-11-02', '2026-11-03', '2026-12-10']), [], '2026-12-10')).toEqual({ current: 1, best: 3 });
     const demo = createDemoHealthState(today);
-    const streak = computeHabitStreakStats(
-      demo.habits,
-      demo.habitCheckIns,
-      demo.foodLogs,
-      demo.waterLogs,
-      demo.streakFreezeDates,
-      today,
-    );
-    expect(streak.currentStreak).toBeGreaterThanOrEqual(14);
+    expect(computeLogStreak(demo.foodLogs, demo.streakFreezeDates, today).current).toBeGreaterThanOrEqual(14);
   });
 
   it('enforces safe minimum calorie floors for female (1200) and male (1400) extreme cuts', () => {

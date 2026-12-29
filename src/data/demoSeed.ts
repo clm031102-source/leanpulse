@@ -13,7 +13,7 @@ import { dateAtMinutes, toHhMm } from '@/lib/clock';
 import { addDaysIso, getWeekdayKey, toLocalIsoDate } from '@/lib/date';
 import { DEFAULT_MEAL_TEMPLATES } from '@/data/foodCatalog';
 
-export const DEFAULT_HABITS: HabitDefinition[] = [
+const DEFAULT_HABITS: HabitDefinition[] = [
   {
     id: 'h-protein',
     name: '优质蛋白达标',

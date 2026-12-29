@@ -1,107 +1,116 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { useHealthStore } from '@/store/useHealthStore';
+import { Suspense, useEffect, useRef } from 'react';
 import { useFollowMidnight } from '@/lib/useNow';
+import { diffDaysIso } from '@/lib/date';
+import { tr } from '@/lib/i18n';
+import { lazyPart, warmLazyParts } from '@/lib/lazyPart';
+import { useHealthStore, type Sheet } from '@/store/useHealthStore';
 import { AppShell } from '@/components/shell/AppShell';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
+import { ErrorBoundary } from '@/components/shell/ErrorBoundary';
+import { ShortcutsSheet } from '@/components/shell/ShortcutsSheet';
+import { useShortcuts } from '@/components/shell/useShortcuts';
 import { UndoToast } from '@/components/shell/UndoToast';
-import { ShortcutsHandler } from '@/components/modals/ShortcutsHandler';
 import { TodayView } from '@/components/today/TodayView';
 
-// Lazy-loaded route views
-const DiaryView = lazy(() =>
-  import('@/components/diary/DiaryView').then((m) => ({ default: m.DiaryView })),
-);
-const AiAssistantView = lazy(() =>
-  import('@/components/ai/AiAssistantView').then((m) => ({ default: m.AiAssistantView })),
-);
-const TrendsView = lazy(() =>
-  import('@/components/trends/TrendsView').then((m) => ({ default: m.TrendsView })),
-);
-const HabitsView = lazy(() =>
-  import('@/components/habits/HabitsView').then((m) => ({ default: m.HabitsView })),
-);
-const PlanView = lazy(() =>
-  import('@/components/plan/PlanView').then((m) => ({ default: m.PlanView })),
-);
+// Pages other than Today load when first opened
+const TrendsView = lazyPart(() => import('@/components/trends/TrendsView').then((m) => m.TrendsView));
+const StreakView = lazyPart(() => import('@/components/streak/StreakView').then((m) => m.StreakView));
+const AiAssistantView = lazyPart(() => import('@/components/ai/AiAssistantView').then((m) => m.AiAssistantView));
+const MeView = lazyPart(() => import('@/components/me/MeView').then((m) => m.MeView));
+// Sheets load when first asked for
+const LogSheet = lazyPart(() => import('@/components/log/LogSheet').then((m) => m.LogSheet));
+const FastingSheet = lazyPart(() => import('@/components/today/FastingSheet').then((m) => m.FastingSheet));
+const SetupSheet = lazyPart(() => import('@/components/me/SetupSheet').then((m) => m.SetupSheet));
+const AppsSheet = lazyPart(() => import('@/components/me/AppsSheet').then((m) => m.AppsSheet));
 
-// Lazy-loaded modals (mounted on demand for lean cold-boot bundle)
-const QuickWeighModal = lazy(() =>
-  import('@/components/modals/QuickWeighModal').then((m) => ({ default: m.QuickWeighModal })),
-);
-const QuickLogSheet = lazy(() =>
-  import('@/components/modals/QuickLogSheet').then((m) => ({ default: m.QuickLogSheet })),
-);
-const QuickFoodModal = lazy(() =>
-  import('@/components/modals/QuickFoodModal').then((m) => ({ default: m.QuickFoodModal })),
-);
-const OnboardingModal = lazy(() =>
-  import('@/components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
-);
-const IphoneAppGuideModal = lazy(() =>
-  import('@/components/modals/IphoneAppGuideModal').then((m) => ({
-    default: m.IphoneAppGuideModal,
-  })),
-);
-const CommandPalette = lazy(() =>
-  import('@/components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette })),
-);
-
-function ViewFallback() {
-  return <div className="h-64" aria-busy="true" />;
+/**
+ * One sheet at a time, chosen by the store. The last one stays rendered while it slides
+ * away, which is why its details are remembered after the store has let go of them.
+ */
+function SheetHost() {
+  const sheet = useHealthStore((s) => s.sheet);
+  const close = useHealthStore((s) => s.closeSheet);
+  const last = useRef<Sheet | null>(sheet);
+  // Counts openings, so a sheet that failed to load gets a fresh try the next time
+  const opening = useRef({ count: 0, open: false });
+  if (sheet) last.current = sheet;
+  if (sheet && !opening.current.open) opening.current.count++;
+  opening.current.open = sheet !== null;
+  const shown = last.current;
+  if (!shown) return null;
+  const open = sheet !== null;
+  return (
+    <ErrorBoundary
+      key={opening.current.count}
+      silent
+      // A sheet that cannot open must not take the page down with it
+      onError={() => {
+        const s = useHealthStore.getState();
+        s.closeSheet();
+        s.showToast(tr(s.preferences.locale, '这一页没能打开，检查一下网络再试', 'That could not be opened. Check your connection and try again'));
+      }}
+    >
+      <Suspense fallback={null}>
+        {shown.kind === 'log' && <LogSheet key={`${shown.mode}-${shown.mealType}-${shown.minutes}-${shown.text}`} open={open} preset={shown} onClose={close} />}
+        {shown.kind === 'fasting' && <FastingSheet open={open} onClose={close} />}
+        {shown.kind === 'setup' && <SetupSheet open={open} onClose={close} />}
+        {shown.kind === 'apps' && <AppsSheet open={open} onClose={close} />}
+        {shown.kind === 'shortcuts' && <ShortcutsSheet open={open} onClose={close} />}
+      </Suspense>
+    </ErrorBoundary>
+  );
 }
 
 export function App() {
-  // Refresh every route and open modal at midnight, even when browsing an older date.
+  // Every page and open sheet moves on at midnight, even when browsing an older date
   const today = useFollowMidnight();
   const activeTab = useHealthStore((s) => s.activeTab);
   const theme = useHealthStore((s) => s.preferences.theme);
-  const quickWeighOpen = useHealthStore((s) => s.quickWeighOpen);
-  const quickFoodMeal = useHealthStore((s) => s.quickFoodMeal);
-  const quickLogOpen = useHealthStore((s) => s.quickLog.open);
-  const onboardingOpen = useHealthStore((s) => s.onboardingOpen);
-  const commandPaletteOpen = useHealthStore((s) => s.commandPaletteOpen);
-  const iphoneGuideOpen = useHealthStore((s) => s.iphoneGuideOpen);
-  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
+  const selectedDate = useHealthStore((s) => s.selectedDate);
+  useShortcuts();
+
+  // Fetch the other pages once the first screen has settled
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 2500));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = idle(warmLazyParts, { timeout: 6000 });
+    return () => cancel(id);
+  }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#1f1120' : '#eff3e6');
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1f1120' : '#eff3e6');
   }, [theme]);
+
+  // Which way the day just changed, so the page can arrive from that side
+  const previous = useRef(selectedDate);
+  const dir = Math.sign(diffDaysIso(previous.current, selectedDate));
+  useEffect(() => {
+    previous.current = selectedDate;
+  }, [selectedDate]);
 
   return (
     <>
       <AppShell today={today}>
-        <Suspense fallback={<ViewFallback />}>
-          <div key={activeTab} className="fade-in">
-            {activeTab === 'dashboard' && <TodayView />}
-            {activeTab === 'diary' && <DiaryView />}
-            {activeTab === 'ai' && <AiAssistantView />}
-            {activeTab === 'trends' && <TrendsView />}
-            {activeTab === 'habits' && <HabitsView />}
-            {activeTab === 'plan' && <PlanView />}
-          </div>
-        </Suspense>
+        <ErrorBoundary key={activeTab} inline>
+          <Suspense fallback={<div className="h-64" aria-busy="true" />}>
+            <div key={activeTab} className="view-in">
+              {activeTab === 'today' && (
+                <div key={selectedDate} className="day-in" data-dir={dir || undefined}>
+                  <TodayView />
+                </div>
+              )}
+              {activeTab === 'trends' && <TrendsView />}
+              {activeTab === 'streak' && <StreakView />}
+              {activeTab === 'ai' && <AiAssistantView />}
+              {activeTab === 'me' && <MeView />}
+            </div>
+          </Suspense>
+        </ErrorBoundary>
       </AppShell>
-
-      <Suspense fallback={null}>
-        {quickWeighOpen && <QuickWeighModal />}
-        {quickLogOpen && <QuickLogSheet />}
-        {quickFoodMeal !== null && <QuickFoodModal />}
-        {onboardingOpen && <OnboardingModal />}
-        {iphoneGuideOpen && (
-          <IphoneAppGuideModal
-            open={iphoneGuideOpen}
-            onClose={() => setIphoneGuideOpen(false)}
-          />
-        )}
-        {commandPaletteOpen && <CommandPalette />}
-      </Suspense>
-
+      <SheetHost />
       <CloudSyncManager />
-      <ShortcutsHandler />
       <UndoToast />
     </>
   );

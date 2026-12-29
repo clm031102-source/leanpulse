@@ -1,45 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
+import { analyzeBodyComposition } from '@/lib/bodyComposition';
 import { createDemoHealthState, createFreshHealthState } from '@/data/demoSeed';
-import { toLocalIsoDate } from '@/lib/date';
+import { addDaysIso, toLocalIsoDate } from '@/lib/date';
+import type { WeightLogEntry } from '@/types/health';
 
-describe('analyzeBodyCompositionAndDeficit', () => {
-  it('computes 30d cumulative calorie deficit and lean/fat composition series on demo data', () => {
+describe('analyzeBodyComposition', () => {
+  it('splits the demo diary into fat and lean mass', () => {
     const demo = createDemoHealthState();
-    const res = analyzeBodyCompositionAndDeficit({
-      profile: demo.profile,
-      weightLogs: demo.weightLogs,
-      foodLogs: demo.foodLogs,
-      exerciseLogs: demo.exerciseLogs,
-      referenceDateIso: toLocalIsoDate(),
-      windowDays: 30,
-    });
-
-    expect(res.loggedFoodDays).toBeGreaterThanOrEqual(20);
-    expect(res.cumulativeDeficitKcal).toBeGreaterThan(3000);
-    expect(res.theoreticalFatLossKg).toBeGreaterThan(0.4);
+    const res = analyzeBodyComposition({ profile: demo.profile, weightLogs: demo.weightLogs, referenceDateIso: toLocalIsoDate() });
     expect(res.series.length).toBeGreaterThanOrEqual(10);
     expect(res.latestLeanKg).not.toBeNull();
     expect(res.latestFatKg).not.toBeNull();
-    expect(Number.isFinite(res.theoreticalFatLossKg)).toBe(true);
+    for (const p of res.series) expect(p.fatMassKg + p.leanMassKg).toBeCloseTo(p.trendKg, 1);
   });
 
-  it('returns safe empty-state values without NaN on a brand-new fresh profile', () => {
+  it('has nothing to say, and no NaN, without body-fat readings', () => {
     const fresh = createFreshHealthState({ bodyFatPct: null });
-    const res = analyzeBodyCompositionAndDeficit({
-      profile: fresh.profile,
-      weightLogs: fresh.weightLogs,
-      foodLogs: fresh.foodLogs,
-      exerciseLogs: fresh.exerciseLogs,
-      referenceDateIso: toLocalIsoDate(),
-      windowDays: 30,
-    });
-
-    expect(res.loggedFoodDays).toBe(0);
-    expect(res.cumulativeDeficitKcal).toBe(0);
-    expect(res.theoreticalFatLossKg).toBe(0);
+    const res = analyzeBodyComposition({ profile: fresh.profile, weightLogs: fresh.weightLogs, referenceDateIso: toLocalIsoDate() });
     expect(res.series).toHaveLength(0);
     expect(res.latestLeanKg).toBeNull();
-    expect(res.qualityTone).toBe('cyan');
+    expect(res.fatSharePct).toBeNull();
+    expect(res.verdict).toBe('none');
+  });
+
+  it('carries a reading forward and calls a fat-only loss what it is', () => {
+    const today = toLocalIsoDate();
+    const fresh = createFreshHealthState({ bodyFatPct: null });
+    const log = (daysAgo: number, weightKg: number, bodyFatPct?: number): WeightLogEntry => ({
+      id: `w${daysAgo}`, date: addDaysIso(today, -daysAgo), weightKg, bodyFatPct, createdAt: Date.now() - daysAgo * 864e5,
+    });
+    const weightLogs = [log(20, 80, 30), log(15, 79.4), log(10, 78.9), log(5, 78.3), log(0, 77.8, 28.4)];
+    const res = analyzeBodyComposition({ profile: fresh.profile, weightLogs, referenceDateIso: today });
+    expect(res.series).toHaveLength(5);
+    expect(res.series[1].measured).toBe(false);
+    expect(res.series[1].bodyFatPct).toBe(30);
+    expect(res.fatDeltaKg).toBeLessThan(-0.3);
+    expect(res.verdict).toBe('fat');
+    expect(res.fatSharePct).toBeGreaterThan(60);
+  });
+
+  it('ignores readings outside the window', () => {
+    const today = toLocalIsoDate();
+    const fresh = createFreshHealthState({ bodyFatPct: null });
+    const weightLogs: WeightLogEntry[] = [
+      { id: 'old', date: addDaysIso(today, -60), weightKg: 82, bodyFatPct: 31, createdAt: 1 },
+      { id: 'new', date: today, weightKg: 80, createdAt: 2 },
+    ];
+    const res = analyzeBodyComposition({ profile: fresh.profile, weightLogs, referenceDateIso: today });
+    expect(res.series).toHaveLength(1);
+    expect(res.fatDeltaKg).toBeNull();
+    expect(res.verdict).toBe('none');
   });
 });

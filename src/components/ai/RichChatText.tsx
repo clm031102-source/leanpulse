@@ -41,7 +41,7 @@ function renderInlineTokens(text: string, depth = 0): React.ReactNode[] {
 export function RichChatText({ content }: { content: string }) {
   const lines = content.split('\n');
   return (
-    <div className="space-y-1.5 text-sm leading-relaxed">
+    <div className="space-y-1.5 text-[15px] leading-relaxed">
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;

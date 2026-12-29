@@ -1,0 +1,198 @@
+/*
+ * Motion answers something the person did: a sheet they opened, a meal they logged, a day
+ * they turned to. Nothing moves on its own to ask for attention.
+ *
+ * Enter and leave are transitions on [data-state], so a quick second tap reverses the
+ * first instead of restarting it. Keyframes are kept for one-shot events.
+ */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.007, 0.028 2.2%, 0.118 4.7%, 0.621 13.5%, 0.842 17.9%, 0.952, 1.027 24.3%, 1.063 27.1%, 1.079 30.1%,
+      1.078 33.4%, 1.03 43.3%, 1.008 49.4%, 0.995 56.3%, 0.993 62.8%, 0.999 80.6%, 1
+    );
+  }
+}
+
+/* --- Pages ------------------------------------------------------------------------- */
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes day-from-right {
+  from { opacity: 0; transform: translateX(18px); }
+}
+@keyframes day-from-left {
+  from { opacity: 0; transform: translateX(-18px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+.view-in { animation: view-in var(--dur-3) var(--ease-out) both; }
+.day-in[data-dir='1'] { animation: day-from-right var(--dur-3) var(--ease-out) both; }
+.day-in[data-dir='-1'] { animation: day-from-left var(--dur-3) var(--ease-out) both; }
+.fade-in { animation: fade-in var(--dur-2) ease-out both; }
+
+/* --- Sheets and dialogs ------------------------------------------------------------ */
+.lp-scrim {
+  background: var(--scrim);
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-in);
+}
+.lp-scrim[data-state='open'] {
+  opacity: 1;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.lp-sheet {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in);
+}
+[data-state='open'] > .lp-sheet {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--dur-3) var(--ease-out), opacity var(--dur-2) var(--ease-out);
+}
+@media (max-width: 639px) {
+  /* On a phone it is a real sheet: it comes all the way up from the edge */
+  .lp-sheet { opacity: 1; transform: translateY(100%); transition: transform 240ms var(--ease-in); }
+  [data-state='open'] > .lp-sheet { transition: transform 420ms var(--ease-out); }
+}
+@media (min-width: 640px) {
+  .lp-sheet { transform: translateY(10px) scale(0.97); }
+}
+
+.lp-toast {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition: transform var(--dur-2) var(--ease-in), opacity var(--dur-2) var(--ease-in);
+}
+.lp-toast[data-from='top'] {
+  transform: translateY(-14px) scale(0.96);
+}
+.lp-toast[data-state='open'] {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--dur-3) var(--ease-spring), opacity var(--dur-2) var(--ease-out);
+}
+
+/* --- Folding ----------------------------------------------------------------------- */
+.lp-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-3) var(--ease-move), opacity var(--dur-2) var(--ease-in);
+}
+.lp-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--dur-3) var(--ease-out), opacity var(--dur-3) var(--ease-out) 60ms;
+}
+.lp-collapse > div { min-height: 0; overflow: hidden; }
+.lp-collapse[data-open='true'][data-settled='true'] > div { overflow: visible; }
+
+.lp-chevron { transition: transform var(--dur-3) var(--ease-out); }
+[aria-expanded='true'] > .lp-chevron,
+.lp-chevron[data-open='true'] { transform: rotate(180deg); }
+
+/* --- Controls ---------------------------------------------------------------------- */
+.lp-press {
+  transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-2) ease, color var(--dur-2) ease,
+    filter var(--dur-2) ease, opacity var(--dur-2) ease;
+}
+.lp-press:active:not(:disabled) { transform: scale(0.96); }
+
+/* The moving pill behind the selected option */
+.lp-thumb {
+  transition: transform var(--dur-3) var(--ease-out), width var(--dur-3) var(--ease-out), opacity var(--dur-2) ease;
+}
+.lp-thumb[data-instant='true'] { transition: none; }
+
+.lp-bar-fill { transition: width var(--dur-4) var(--ease-out), background-color var(--dur-3) ease; }
+
+@keyframes tick-draw {
+  from { stroke-dashoffset: 20; }
+}
+.lp-tick { stroke-dasharray: 20; animation: tick-draw var(--dur-3) var(--ease-out) both; }
+
+@keyframes pop-in {
+  from { transform: scale(0.6); opacity: 0; }
+}
+.pop-in { animation: pop-in var(--dur-3) var(--ease-spring) both; }
+
+/* A row that was just added to a list */
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+.row-in { animation: row-in var(--dur-3) var(--ease-out) both; }
+
+@keyframes flash-yolk {
+  from { background-color: color-mix(in srgb, var(--yolk) 26%, transparent); }
+  to { background-color: transparent; }
+}
+.flash { animation: flash-yolk 900ms ease-out both; }
+
+/* --- The dial ---------------------------------------------------------------------- */
+/* Each meal grows out from the ring, in the order it was eaten */
+@keyframes ray-grow {
+  from { transform: scaleY(0); opacity: 0; }
+}
+.dial-ray {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ray-grow var(--dur-4) var(--ease-spring) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes dot-pop {
+  from { transform: scale(0); }
+}
+.dial-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-pop var(--dur-3) var(--ease-spring) both;
+  animation-delay: calc(120ms + var(--i, 0) * 40ms);
+}
+@keyframes arc-draw {
+  from { stroke-dashoffset: 1; }
+}
+.dial-arc { stroke-dasharray: 1; animation: arc-draw var(--dur-4) var(--ease-out) both; }
+.dial-level { transition: transform 760ms var(--ease-out), fill var(--dur-3) ease; }
+.dial-ring { transition: stroke-dasharray 760ms var(--ease-out); }
+.dial-dim { transition: opacity var(--dur-2) ease; }
+
+/* --- Charts ------------------------------------------------------------------------ */
+@keyframes line-draw {
+  from { stroke-dashoffset: 1; }
+}
+.chart-line { stroke-dasharray: 1; animation: line-draw 900ms var(--ease-out) both; }
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+}
+.chart-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: bar-grow var(--dur-4) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+.chart-fade { animation: fade-in var(--dur-4) ease-out 200ms both; }
+
+/* --- Theme change ------------------------------------------------------------------ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-move);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -70,7 +70,7 @@ export function getWeekdayKey(iso: string): WeekdayKey {
 }
 
 /** Monday of the week containing iso */
-export function getWeekStartIso(iso: string): string {
+function getWeekStartIso(iso: string): string {
   const day = parseIsoDate(iso).getUTCDay();
   const offsetToMon = day === 0 ? -6 : 1 - day;
   return addDaysIso(iso, offsetToMon);

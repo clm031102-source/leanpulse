@@ -28,13 +28,13 @@ export interface UpdateCheckResult {
   error?: string;
 }
 
-export const GITHUB_REPO = 'clm031102-source/leanpulse';
-export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const GITHUB_REPO = 'clm031102-source/leanpulse';
+const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 export const LIVE_PWA_URL = 'https://clm031102-source.github.io/leanpulse/';
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '3.0.0';
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '3.5.0';
 
 export function detectRuntimePlatform(): RuntimePlatform {
   if (typeof window === 'undefined') return 'web';
@@ -55,22 +55,7 @@ export function detectRuntimePlatform(): RuntimePlatform {
   return 'web';
 }
 
-export function getPlatformLabelZh(platform: RuntimePlatform): string {
-  switch (platform) {
-    case 'windows-exe':
-      return 'Windows 桌面端 (.exe)';
-    case 'android-apk':
-      return 'Android 原生端 (.apk)';
-    case 'ios-ipa':
-      return 'iPhone 原生端 (.ipa)';
-    case 'ios-pwa':
-      return 'iPhone 桌面 App';
-    default:
-      return 'Web / 离线 PWA 版';
-  }
-}
-
-export function normalizeSemver(raw: string): [number, number, number] {
+function normalizeSemver(raw: string): [number, number, number] {
   const clean = raw.trim().replace(/^v/i, '').split('-')[0];
   const parts = clean.split('.').map((p) => Number.parseInt(p, 10));
   return [

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudSyncManager } from '@/components/shell/CloudSyncManager';
-import { CloudSyncCard } from '@/components/plan/CloudSyncCard';
+import { SyncSettings } from '@/components/me/SyncSettings';
 import {
   CLOUD_SYNC_CONFIG_KEY, loadCloudSyncConfig, mergeHealthStates, saveCloudSyncConfig, syncCloudVault,
   type CloudSyncOutcome,
@@ -86,7 +86,7 @@ describe('cloud sync with in-flight meal edits', () => {
     sync.mockResolvedValueOnce(outcome(5));
     const complete = deferredSync();
     const merge = deferredSync();
-    render(<><CloudSyncManager /><CloudSyncCard /></>);
+    render(<><CloudSyncManager /><SyncSettings /></>);
     await act(async () => {});
     act(logMeal);
     const beforeUndo = snapshot();
@@ -115,7 +115,7 @@ describe('cloud sync with in-flight meal edits', () => {
 
   it('ignores pending results after disconnecting', async () => {
     const complete = deferredSync();
-    render(<><CloudSyncManager /><CloudSyncCard /></>);
+    render(<><CloudSyncManager /><SyncSettings /></>);
     fireEvent.click(screen.getByRole('button', { name: '停止同步，忘掉口令' }));
     act(logMeal);
     await act(async () => complete({ ...outcome(6, 'pulled'), nextState: sync.mock.calls[0][0].localState }));
@@ -128,7 +128,7 @@ describe('cloud sync with in-flight meal edits', () => {
   it('ignores old responses even after reconnecting with the same passphrase', async () => {
     const oldRequest = deferredSync();
     const freshRequest = deferredSync();
-    render(<><CloudSyncManager /><CloudSyncCard /></>);
+    render(<><CloudSyncManager /><SyncSettings /></>);
     fireEvent.click(screen.getByRole('button', { name: '停止同步，忘掉口令' }));
     fireEvent.change(screen.getByLabelText('同步口令'), { target: { value: 'test' } });
     fireEvent.click(screen.getByRole('button', { name: '开启同步' }));
@@ -142,7 +142,7 @@ describe('cloud sync with in-flight meal edits', () => {
 
   it('keeps the latest revision and active vault when toggling remember with unsaved edits', async () => {
     const pull = deferredSync();
-    render(<><CloudSyncManager /><CloudSyncCard /></>);
+    render(<><CloudSyncManager /><SyncSettings /></>);
     fireEvent.change(screen.getByLabelText('同步口令'), { target: { value: 'new-password' } });
     await act(async () => pull({ ...outcome(9), updatedAt: '2026-12-22T16:03:00Z' }));
     expect(screen.getByText(/00:03（北京时间）/)).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('cloud sync with in-flight meal edits', () => {
   it.each([true, false])('rejects a failed settings write with remember = %s', async (rememberPassphrase) => {
     saveCloudSyncConfig({ ...loadCloudSyncConfig(), rememberPassphrase });
     sync.mockResolvedValueOnce(outcome(5));
-    render(<><CloudSyncManager /><CloudSyncCard /></>);
+    render(<><CloudSyncManager /><SyncSettings /></>);
     await act(async () => {});
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {

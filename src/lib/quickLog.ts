@@ -1,6 +1,6 @@
 import { EXERCISE_PRESETS } from '@/data/exercisePresets';
 import { addDaysIso } from '@/lib/date';
-import { guessMealType, MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
+import { guessMealType } from '@/lib/dayClock';
 import { scaleFoodMacros } from '@/lib/nutrition';
 import { SYNONYM_MAP } from '@/lib/smartMealParser';
 import { fromDisplayWeight, type WeightUnit } from '@/lib/units';
@@ -183,7 +183,7 @@ function buildAliases(catalog: FoodItem[]): Alias[] {
   return out;
 }
 
-export function matchFood(rawName: string, catalog: FoodItem[]): { food: FoodItem; exact: boolean } | null {
+function matchFood(rawName: string, catalog: FoodItem[]): { food: FoodItem; exact: boolean } | null {
   const name = rawName.replace(FILLER, '').trim().toLowerCase();
   if (!name) return null;
   const bare = name.replace(PREP, '') || name;
@@ -491,9 +491,4 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickItem[] 
     }
   }
   return items;
-}
-
-/** Where an item with no stated time should sit on the dial */
-export function itemMinutes(item: { mealType: MealType; minutes: number | null }): number {
-  return item.minutes ?? MEAL_DEFAULT_MINUTES[item.mealType];
 }

@@ -61,6 +61,7 @@ export async function answerCoachMessage(
   useCoachChat.setState({ sending: true });
   setMessages([...messages, msg]);
   const state = useHealthStore.getState();
+  const say = (zh: string, en: string) => (state.preferences.locale === 'en' ? en : zh);
   const reply: AiChatMessage = {
     id: 'reply-' + msg.id, role: 'assistant', timestamp: msg.timestamp,
     text: '',
@@ -80,13 +81,11 @@ export async function answerCoachMessage(
         name: line.food.name, foodId: line.food.id, date: intent.date, eatenAt,
         mealType: meal, grams: line.grams, servingLabel: line.servingLabel, ...line.macros,
       })));
-      reply.text = state.preferences.locale === 'en'
-        ? 'Estimated from your food library. Unspecified portions use one serving.'
-        : '按食物库估算，没说份量的按常用一份计算。';
+      reply.text = say('按食物库估算，没说份量的按常用一份计算。', 'Estimated from your food list. Where no amount was given, one usual serving is used.');
     } else {
       const { displayText, actions } = await sendAiCoachChatTurn({
         config, history: messages, newUserText: msg.text, newImages: msg.images ?? [],
-        healthContext, defaultMeal: meal, sentAt: msg.timestamp,
+        healthContext, defaultMeal: meal, sentAt: msg.timestamp, locale: state.preferences.locale,
       });
       // Clearing a conversation should also discard any response still in flight.
       if (!useCoachChat.getState().messages.includes(msg)) return;
@@ -97,7 +96,7 @@ export async function answerCoachMessage(
           current.profile.name === state.profile.name &&
           current.preferences.showDemoBanner === state.preferences.showDemoBanner;
         if (!sameProfile) {
-          reply.text = '档案已切换，本次识别结果没有写入。';
+          reply.text = say('记录本已经换了一份，这次识别的结果没有写进去。', 'The diary was replaced in the meantime, so this result was not saved.');
           return;
         }
         const { foods, pending } = splitReportedMeal(actions, intent, msg.timestamp);
@@ -105,14 +104,17 @@ export async function answerCoachMessage(
         reply.actions = pending;
       }
       if (intent.kind === 'log' && !reply.mealIds && !reply.actions) {
-        reply.text += '\n\n本次未获得可入账的食物明细，请补充食物名和份量。';
+        reply.text += say('\n\n这次没有认出可以记的食物，补一下食物名和份量就行。', '\n\nNo food could be read from that. Add the name and the amount.');
       }
     }
   } catch (error) {
     reply.isError = true;
     reply.text = !config.apiKey.trim()
-      ? '这条消息需要 AI 识别，尚未入账。请填写 API Key，或输入食物库里的常见食物和份量。'
-      : error instanceof Error ? error.message : '请求失败，未入账。请稍后重试。';
+      ? say(
+          '这条要靠 AI 来认，还没有记上。填上 API Key，或者直接说食物库里有的食物和份量。',
+          'This one needs the AI and has not been logged. Add an API key, or name a food from the food list with its amount.',
+        )
+      : error instanceof Error && error.message ? error.message : say('没成功，没有记上。稍后再试。', 'That did not work and nothing was logged. Try again later.');
   } finally {
     reply.timestamp = Date.now();
     if (useCoachChat.getState().messages.includes(msg)) setMessages((prev) => [...prev, reply]);

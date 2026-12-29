@@ -4,18 +4,18 @@ import { tr } from '@/lib/i18n';
 import { computeAdaptiveTdee } from '@/lib/nutrition';
 import { diagnoseFatLossPlateau } from '@/lib/plateauEngine';
 import { useWeightSeries, weightAsOf } from '@/lib/useDayData';
-import { useHealthStore } from '@/store/useHealthStore';
-import { Button, Segmented } from '@/components/ui/Primitives';
 import { useLocale } from '@/lib/useLocale';
+import { useHealthStore } from '@/store/useHealthStore';
+import { Button, Segmented } from '@/components/ui';
 import { BodyTrend } from './BodyTrend';
 import { FoodTrend } from './FoodTrend';
 import { WeightTrend } from './WeightTrend';
-import { WhatIf } from './WhatIf';
 
 const Report = lazy(() => import('./Report').then((m) => ({ default: m.Report })));
 
-type Section = 'weight' | 'food' | 'body' | 'whatif';
+type Section = 'weight' | 'food' | 'body';
 
+/** Where things are heading, read up to the day shown in the header */
 export function TrendsView() {
   const locale = useLocale();
   const date = useHealthStore((s) => s.selectedDate);
@@ -28,51 +28,38 @@ export function TrendsView() {
   const [reportOpen, setReportOpen] = useState(false);
   const closeReport = useCallback(() => setReportOpen(false), []);
   const series = useWeightSeries();
+  const today = toLocalIsoDate();
   const weightKg = weightAsOf(series, date, profile.startWeightKg);
 
-  const adaptive = useMemo(
-    () => computeAdaptiveTdee(profile, foodLogs, weightLogs, date),
-    [profile, foodLogs, weightLogs, date],
-  );
+  const adaptive = useMemo(() => computeAdaptiveTdee(profile, foodLogs, weightLogs, date, today), [profile, foodLogs, weightLogs, date, today]);
   const plateau = useMemo(
     () => diagnoseFatLossPlateau({ profile, weightLogs, foodLogs, sleepLogs, referenceDateIso: date }),
     [profile, weightLogs, foodLogs, sleepLogs, date],
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="-mx-1 max-w-full overflow-x-auto px-1 no-scrollbar">
-          <Segmented<Section>
-            label={tr(locale, '看哪一类趋势', 'Trend sections')}
-            value={section}
-            onChange={setSection}
-            options={[
-              { id: 'weight', label: tr(locale, '体重', 'Weight') },
-              { id: 'food', label: tr(locale, '饮食', 'Food') },
-              { id: 'body', label: tr(locale, '身体', 'Body') },
-              { id: 'whatif', label: tr(locale, '如果……', 'What if') },
-            ]}
-          />
-        </div>
+        <Segmented<Section>
+          size="md"
+          label={tr(locale, '看哪一类趋势', 'Trend sections')}
+          value={section}
+          onChange={setSection}
+          options={[
+            { id: 'weight', label: tr(locale, '体重', 'Weight') },
+            { id: 'food', label: tr(locale, '饮食', 'Food') },
+            { id: 'body', label: tr(locale, '身体', 'Body') },
+          ]}
+        />
         <Button size="sm" variant="ghost" className="max-sm:-ml-3.5 sm:-mr-3.5" onClick={() => setReportOpen(true)}>
-          {tr(locale, '30 天报告，可打印', '30-day report')}
+          {tr(locale, '30 天报告，可打印', '30-day report to print')}
         </Button>
       </div>
 
-      <div key={section} className="fade-in">
-        {section === 'weight' && <WeightTrend adaptive={adaptive} plateau={plateau} profile={profile} date={date} unit={unit} />}
-        {section === 'food' && <FoodTrend date={date} today={toLocalIsoDate()} />}
+      <div key={section} className="view-in">
+        {section === 'weight' && <WeightTrend adaptive={adaptive} plateau={plateau} profile={profile} date={date} unit={unit} weightKg={weightKg} />}
+        {section === 'food' && <FoodTrend date={date} today={today} />}
         {section === 'body' && <BodyTrend date={date} unit={unit} weightKg={weightKg} />}
-        {section === 'whatif' && (
-          <WhatIf
-            weightKg={weightKg}
-            targetKg={profile.targetWeightKg}
-            weeklyRateKg={adaptive.weeklyRateKg ?? profile.weeklyRateKg}
-            date={date}
-            unit={unit}
-          />
-        )}
       </div>
 
       <Suspense fallback={null}>

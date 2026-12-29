@@ -1,41 +1,154 @@
-import { plateauText } from '@/lib/labels';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { addDaysIso, diffDaysIso, formatMonthDay } from '@/lib/date';
+import { addDaysIso, diffDaysIso, formatMonthDay, parseIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
-import type { AdaptiveTdeeReport, DailyWeightPoint } from '@/lib/nutrition';
-import { trendDeltaOverDays } from '@/lib/nutrition';
+import { plateauText } from '@/lib/labels';
+import { buildWeightMilestonePlan } from '@/lib/milestones';
+import { useMounted } from '@/lib/motion';
+import { trendDeltaOverDays, type AdaptiveTdeeReport, type DailyWeightPoint } from '@/lib/nutrition';
 import type { PlateauDiagnosis } from '@/lib/plateauEngine';
-import { formatWeight, formatWeightDelta, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
-import type { UserProfile, WeightLogEntry } from '@/types/health';
-import { useHealthStore } from '@/store/useHealthStore';
-import { Chart } from '@/components/charts/Chart';
-import { Button, Card, PanelTitle, Segmented } from '@/components/ui/Primitives';
+import { formatWeight, formatWeightDelta, formatWeightNumber, toDisplayWeight, weightUnitLabel, type WeightUnit } from '@/lib/units';
 import { useLocale } from '@/lib/useLocale';
+import { weightTypeStyle } from '@/lib/weightType';
+import { useHealthStore } from '@/store/useHealthStore';
+import type { UserProfile } from '@/types/health';
+import { Chart } from '@/components/charts/Chart';
+import { Button, Card, Fold, IconButton, Num, PanelTitle, Segmented } from '@/components/ui';
 
-const MOODS: NonNullable<WeightLogEntry['mood']>[] = ['great', 'calm', 'tired', 'bloated'];
 const MOOD_TEXT = {
   great: { zh: '轻松', en: 'Light' },
-  calm: { zh: '一般', en: 'Normal' },
+  calm: { zh: '', en: '' },
   tired: { zh: '没睡够', en: 'Tired' },
   bloated: { zh: '有点肿', en: 'Bloated' },
 } as const;
 
+/**
+ * The trend weight, set in a type weight that gets lighter as the goal gets nearer, and the
+ * road from where it started to where it is going.
+ */
+function WeightHero({
+  profile, weightKg, upTo, date, unit, adaptive,
+}: {
+  profile: UserProfile;
+  weightKg: number;
+  upTo: DailyWeightPoint[];
+  date: string;
+  unit: WeightUnit;
+  adaptive: AdaptiveTdeeReport;
+}) {
+  const locale = useLocale();
+  const ready = useMounted();
+  const openLog = useHealthStore((s) => s.openLog);
+  const plan = useMemo(
+    () =>
+      buildWeightMilestonePlan({
+        startWeightKg: profile.startWeightKg, currentWeightKg: weightKg, targetWeightKg: profile.targetWeightKg,
+        weeklyRateKg: adaptive.weeklyRateKg ?? profile.weeklyRateKg,
+      }),
+    [profile, weightKg, adaptive.weeklyRateKg],
+  );
+  const last = upTo[upTo.length - 1];
+  const week = trendDeltaOverDays(upTo, date, 7);
+  const progress = plan.applicable ? plan.overallPct / 100 : 0.5;
+  const num = (kg: number) => formatWeightNumber(kg, unit, 1);
+  const goalDate = adaptive.projectedGoalDate;
+  const goalText = goalDate
+    ? tr(
+        locale,
+        `${Number(goalDate.slice(0, 4))} 年 ${Number(goalDate.slice(5, 7))} 月${Number(goalDate.slice(8)) <= 10 ? '上旬' : Number(goalDate.slice(8)) <= 20 ? '中旬' : '下旬'}`,
+        parseIsoDate(goalDate).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }),
+      )
+    : null;
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        <div className="flex items-end gap-3">
+          <Num
+            value={toDisplayWeight(weightKg, unit)}
+            format={(v) => v.toFixed(1)}
+            className="block text-[96px] leading-[0.8] text-ink sm:text-[128px]"
+            style={weightTypeStyle(progress)}
+          />
+          <span className="pb-1 text-lg text-ink-2">{weightUnitLabel(unit)}</span>
+        </div>
+        <div className="max-w-[44ch] flex-1 basis-72">
+          <p className="text-sm leading-relaxed text-ink-2">
+            {last
+              ? tr(
+                  locale,
+                  `这是去掉水分波动后的趋势体重，最近一次称是 ${num(last.scaleKg)}。`,
+                  `Trend weight with daily water swings removed. Your last reading was ${num(last.scaleKg)}.`,
+                )
+              : tr(locale, '称一次体重，这里就会开始画趋势。', 'Weigh in once and the trend starts here.')}{' '}
+            {upTo.length >= 4 &&
+              (Math.abs(week) < 0.05
+                ? tr(locale, '近 7 天基本没变。', 'Flat over the last 7 days.')
+                : tr(
+                    locale,
+                    `近 7 天${week < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(week), unit, 1)}。`,
+                    `${week < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(week), unit, 1)} in 7 days.`,
+                  ))}
+          </p>
+          <Button className="mt-4" onClick={() => openLog({ mode: 'weight' })}>{tr(locale, '记体重', 'Weigh in')}</Button>
+        </div>
+      </div>
+
+      {plan.applicable && (
+        <div className="mt-9">
+          <div className="flex items-end justify-between gap-4 text-ink">
+            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(0)}>{num(profile.startWeightKg)}</span>
+            <p className="pb-0.5 text-center text-sm text-ink-2">
+              {plan.goalReached
+                ? tr(locale, '目标到了。接下来试试保持住。', 'You reached your goal. Next: hold it.')
+                : tr(
+                    locale,
+                    `下一站 ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}，还有 ${formatWeight(plan.kgToNextMilestone, unit, 1)}${goalText ? `。照这个速度，${goalText}到目标` : ''}`,
+                    `Next stop ${num(plan.nextMilestoneKg ?? profile.targetWeightKg)}, ${formatWeight(plan.kgToNextMilestone, unit, 1)} away${goalText ? `. Goal around ${goalText}` : ''}`,
+                  )}
+            </p>
+            <span className="text-3xl leading-none sm:text-4xl" style={weightTypeStyle(1)}>{num(profile.targetWeightKg)}</span>
+          </div>
+          <div className="relative mt-4 h-5">
+            <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-ink/14" />
+            <div
+              className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-ink transition-[width] duration-[900ms] ease-[var(--ease-out)]"
+              style={{ width: `${ready ? progress * 100 : 0}%` }}
+            />
+            {plan.nodes.slice(0, -1).map((n) => (
+              <span
+                key={n.index}
+                title={formatWeight(n.weightKg, unit, 1)}
+                className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-canvas ${n.reached ? 'bg-ink' : 'bg-ink-3'}`}
+                style={{ left: `${((profile.startWeightKg - n.weightKg) / Math.max(0.1, plan.totalToLoseKg)) * 100}%` }}
+              />
+            ))}
+            <span
+              className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-canvas bg-yolk transition-[left] duration-[900ms] ease-[var(--ease-out)]"
+              style={{ left: `${ready ? Math.min(99, Math.max(1, progress * 100)) : 1}%` }}
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function WeightTrend({
-  adaptive, plateau, profile, date, unit,
+  adaptive, plateau, profile, date, unit, weightKg,
 }: {
   adaptive: AdaptiveTdeeReport;
   plateau: PlateauDiagnosis;
   profile: UserProfile;
   date: string;
   unit: WeightUnit;
+  weightKg: number;
 }) {
   const locale = useLocale();
   const [range, setRange] = useState<14 | 30 | 90 | 999>(30);
   const [rows, setRows] = useState(7);
-  const setQuickWeighOpen = useHealthStore((s) => s.setQuickWeighOpen);
+  const openLog = useHealthStore((s) => s.openLog);
   const deleteWeightLog = useHealthStore((s) => s.deleteWeightLog);
-  const updateWeightMood = useHealthStore((s) => s.updateWeightMood);
   const applyCalibration = useHealthStore((s) => s.applyAdaptiveCalibration);
 
   const upTo = useMemo(() => adaptive.weightSeries.filter((p) => p.date <= date), [adaptive.weightSeries, date]);
@@ -55,37 +168,22 @@ export function WeightTrend({
       const nextPoint = inRange.find((q) => q.date >= d) ?? prev;
       const gap = diffDaysIso(prev.date, nextPoint.date);
       const t = gap > 0 ? diffDaysIso(prev.date, d) / gap : 0;
-      return {
-        date: d,
-        scale: p ? p.scaleKg : null,
-        trend: prev.trendKg + (nextPoint.trendKg - prev.trendKg) * t,
-        sd: prev.trendSdKg,
-      };
+      return { date: d, scale: p ? p.scaleKg : null, trend: prev.trendKg + (nextPoint.trendKg - prev.trendKg) * t, sd: prev.trendSdKg };
     });
   }, [upTo, range, date]);
 
   const show = (kg: number) => Number(toDisplayWeight(kg, unit).toFixed(2));
-  const month = trendDeltaOverDays(upTo, date, 30);
   const u = weightUnitLabel(unit);
   const checkIn = adaptive.weeklyCheckIn;
-
   const advice = plateauText(plateau, locale);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-9">
+      <WeightHero profile={profile} weightKg={weightKg} upTo={upTo} date={date} unit={unit} adaptive={adaptive} />
+
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="font-display text-[28px] leading-tight text-ink">
-            {upTo.length < 4
-              ? tr(locale, '再称几次，趋势就出来了', 'A few more weigh-ins to see a trend')
-              : Math.abs(month) < 0.15
-                ? tr(locale, '近 30 天体重没怎么动', 'Flat over the last 30 days')
-                : tr(
-                    locale,
-                    `近 30 天${month < 0 ? '轻了' : '重了'} ${formatWeight(Math.abs(month), unit, 1)}`,
-                    `${month < 0 ? 'Down' : 'Up'} ${formatWeight(Math.abs(month), unit, 1)} in 30 days`,
-                  )}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PanelTitle zh="体重曲线" en="Weight over time" />
           <Segmented
             label={tr(locale, '时间范围', 'Range')}
             value={range}
@@ -102,10 +200,11 @@ export function WeightTrend({
           {shown.length < 2 ? (
             <div className="flex flex-col items-start gap-3 py-8 text-sm text-ink-2">
               {tr(locale, '这段时间称重不到两次。早上空腹称一下，线就画出来了。', 'Fewer than two readings here. Weigh in before breakfast to start the line.')}
-              <Button onClick={() => setQuickWeighOpen(true)}>{tr(locale, '记体重', 'Log weight')}</Button>
+              <Button onClick={() => openLog({ mode: 'weight' })}>{tr(locale, '记体重', 'Weigh in')}</Button>
             </div>
           ) : (
             <Chart
+              key={range}
               label={tr(locale, '体重读数和趋势', 'Weight readings and trend')}
               height={300}
               names={shown.map((p) => p.date)}
@@ -131,54 +230,8 @@ export function WeightTrend({
         </p>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <PanelTitle zh="每天实际消耗" en="What you actually burn" />
-          {checkIn ? (
-            <>
-              <p className="mt-3 flex items-baseline gap-2">
-                <strong className="text-5xl font-bold leading-none text-ink">{checkIn.observedTdee.toLocaleString()}</strong>
-                <span className="text-sm text-ink-2">{tr(locale, '千卡', 'kcal')}</span>
-              </p>
-              <p className="mt-3 text-sm leading-relaxed text-ink-2">
-                {tr(
-                  locale,
-                  `用近 21 天吃的量和体重变化倒推的，比公式估的 ${adaptive.formulaTdee.toLocaleString()} 更准。`,
-                  `Worked back from 21 days of food and weight. The formula alone would say ${adaptive.formulaTdee.toLocaleString()}.`,
-                )}
-                {locale === 'en' && ' '}
-                {checkIn.eligible
-                  ? tr(
-                      locale,
-                      `要${profile.weeklyRateKg < 0 ? '每周减' : '每周增'} ${Math.abs(profile.weeklyRateKg)} kg，每天的目标可以从 ${checkIn.currentCalories.toLocaleString()} 调到 ${checkIn.proposedCalories.toLocaleString()}。`,
-                      `To keep to ${profile.weeklyRateKg} kg a week, the daily target could move from ${checkIn.currentCalories.toLocaleString()} to ${checkIn.proposedCalories.toLocaleString()}.`,
-                    )
-                  : tr(locale, '现在的目标正合适，不用改。', 'Your current target already fits.')}
-              </p>
-              {checkIn.eligible && (
-                <Button className="mt-4" onClick={() => applyCalibration(checkIn.proposedCalibratedTdee, checkIn.currentCalories, checkIn.proposedCalories)}>
-                  {tr(locale, `改成 ${checkIn.proposedCalories.toLocaleString()} 千卡`, `Use ${checkIn.proposedCalories.toLocaleString()} kcal`)}
-                </Button>
-              )}
-            </>
-          ) : (
-            <div className="mt-3 space-y-2 text-sm text-ink-2">
-              <p>{tr(locale, '记录够了，这里会算出你每天真正消耗多少，不再靠公式猜。还需要：', 'With enough records this shows your real daily burn instead of a formula. Still needed:')}</p>
-              {[
-                [tr(locale, '完整记录饮食的天数', 'Days with food logged'), adaptive.loggedFoodDays, adaptive.requiredFoodDays],
-                [tr(locale, '称重次数', 'Weigh-ins'), adaptive.weighInDays, adaptive.requiredWeighInDays],
-                [tr(locale, '首尾相隔天数', 'Days between first and last'), adaptive.spanDays, adaptive.requiredSpanDays],
-              ].map(([name, has, need]) => (
-                <div key={String(name)} className="flex justify-between border-b border-line py-1.5">
-                  <span>{name}</span>
-                  <span className={Number(has) >= Number(need) ? 'text-leaf-t' : 'text-ink'}>{has} / {need}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card className="lg:col-span-5">
+      <div className="grid gap-x-14 gap-y-9 lg:grid-cols-12">
+        <section className="lg:col-span-6">
           <PanelTitle zh="现在的状态" en="Where you are" />
           <p className="mt-3 text-base font-semibold leading-snug text-ink">{advice.headline}</p>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{advice.explanation}</p>
@@ -190,31 +243,75 @@ export function WeightTrend({
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
+
+        <section className="lg:col-span-6">
+          <PanelTitle zh="每天实际消耗" en="What you actually burn" />
+          {checkIn ? (
+            <>
+              <p className="mt-3 flex items-baseline gap-2">
+                <Num value={checkIn.observedTdee} className="text-5xl font-bold leading-none text-ink" />
+                <span className="text-sm text-ink-2">{tr(locale, '千卡', 'kcal')}</span>
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-ink-2">
+                {tr(
+                  locale,
+                  `用近 21 天吃的量和体重变化倒推的，比公式估的 ${adaptive.formulaTdee.toLocaleString()} 更准。`,
+                  `Worked back from 21 days of food and weight. The formula alone would say ${adaptive.formulaTdee.toLocaleString()}. `,
+                )}
+                {checkIn.eligible
+                  ? tr(
+                      locale,
+                      `要${profile.weeklyRateKg < 0 ? '每周减' : '每周增'} ${formatWeight(Math.abs(profile.weeklyRateKg), unit, 2)}，每天的目标可以从 ${checkIn.currentCalories.toLocaleString()} 调到 ${checkIn.proposedCalories.toLocaleString()}。`,
+                      `To ${profile.weeklyRateKg < 0 ? 'lose' : 'gain'} ${formatWeight(Math.abs(profile.weeklyRateKg), unit, 2)} a week, the daily target could move from ${checkIn.currentCalories.toLocaleString()} to ${checkIn.proposedCalories.toLocaleString()}.`,
+                    )
+                  : tr(locale, '现在的目标正合适，不用改。', 'Your current target already fits.')}
+              </p>
+              {checkIn.eligible && (
+                <Button className="mt-4" onClick={() => applyCalibration(checkIn.proposedCalibratedTdee, checkIn.currentCalories, checkIn.proposedCalories)}>
+                  {tr(locale, `改成 ${checkIn.proposedCalories.toLocaleString()} 千卡`, `Use ${checkIn.proposedCalories.toLocaleString()} kcal`)}
+                </Button>
+              )}
+            </>
+          ) : (
+            <div className="mt-3 text-sm text-ink-2">
+              <p className="leading-relaxed">{tr(locale, '记录够了，这里会算出你每天真正消耗多少，不再靠公式猜。还需要：', 'With enough records this shows your real daily burn instead of a formula. Still needed:')}</p>
+              <dl className="mt-2">
+                {[
+                  [tr(locale, '完整记录饮食的天数', 'Days with food logged'), adaptive.loggedFoodDays, adaptive.requiredFoodDays],
+                  [tr(locale, '称重次数', 'Weigh-ins'), adaptive.weighInDays, adaptive.requiredWeighInDays],
+                  [tr(locale, '首尾相隔天数', 'Days between first and last'), adaptive.spanDays, adaptive.requiredSpanDays],
+                ].map(([name, has, need]) => (
+                  <div key={String(name)} className="flex justify-between border-b border-line py-1.5 last:border-0">
+                    <dt>{name}</dt>
+                    <dd className={`tabular-nums ${Number(has) >= Number(need) ? 'text-leaf-t' : 'text-ink'}`}>{has} / {need}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </section>
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between">
-          <PanelTitle zh="每次称重" en="Weigh-ins" />
-          <Button size="sm" variant="subtle" onClick={() => setQuickWeighOpen(true)}>{tr(locale, '记体重', 'Log weight')}</Button>
-        </div>
-        {upTo.length === 0 ? (
-          <p className="py-6 text-sm text-ink-2">{tr(locale, '还没有称重记录。', 'No weigh-ins yet.')}</p>
-        ) : (
+      {upTo.length > 0 && (
+        <Fold
+          className="border-t border-line-2 pt-5"
+          summaryClassName="text-base font-semibold text-ink"
+          summary={tr(locale, `每次称重，共 ${upTo.length} 次`, `Every weigh-in, ${upTo.length} in all`)}
+        >
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="w-full min-w-[480px] text-left text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-line-2 text-xs text-ink-3">
-                  {[
-                    tr(locale, '日期', 'Date'), tr(locale, '称出来', 'Scale'), tr(locale, '趋势', 'Trend'),
-                    tr(locale, '差多少', 'Gap'), tr(locale, '体脂', 'Fat'), tr(locale, '当天感觉', 'Felt'), '',
-                  ].map((h, i) => <th key={i} className="py-2 pr-3 font-medium">{h}</th>)}
+                  {[tr(locale, '日期', 'Date'), tr(locale, '称出来', 'Scale'), tr(locale, '趋势', 'Trend'), tr(locale, '差多少', 'Gap'), tr(locale, '体脂', 'Fat'), ''].map((h, i) => (
+                    <th key={i} className="py-2 pr-3 font-medium">{h}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {[...upTo].reverse().slice(0, rows).map((r) => {
                   const gap = r.scaleKg - r.trendKg;
-                  const mood = r.mood ?? 'calm';
+                  const mood = MOOD_TEXT[r.mood ?? 'calm'];
                   return (
                     <tr key={r.entryId} className="border-b border-line last:border-0">
                       <td className="py-2.5 pr-3 text-ink-2">{r.date}</td>
@@ -223,27 +320,17 @@ export function WeightTrend({
                       <td className={`py-2.5 pr-3 ${Math.abs(gap) > 0.4 ? 'text-water-t' : 'text-ink-3'}`}>
                         {formatWeightDelta(gap, unit, 1)}
                         {Math.abs(gap) > 0.4 && tr(locale, '，多半是水分', ', likely water')}
+                        {mood.zh && <span className="ml-2 text-ink-3">{tr(locale, mood.zh, mood.en)}</span>}
                       </td>
                       <td className="py-2.5 pr-3 text-ink-2">{r.bodyFatPct ? `${r.bodyFatPct.toFixed(1)}%` : ''}</td>
-                      <td className="py-2.5 pr-3">
-                        <button
-                          type="button"
-                          onClick={() => updateWeightMood(r.entryId, MOODS[(MOODS.indexOf(mood) + 1) % MOODS.length])}
-                          title={tr(locale, '点一下换一个', 'Click to change')}
-                          className="cursor-pointer rounded-full bg-ink/8 px-3 py-1 text-xs text-ink-2 hover:bg-ink/14 hover:text-ink"
-                        >
-                          {tr(locale, MOOD_TEXT[mood].zh, MOOD_TEXT[mood].en)}
-                        </button>
-                      </td>
                       <td className="py-2.5 text-right">
-                        <button
-                          type="button"
+                        <IconButton
+                          label={tr(locale, `删除 ${r.date} 的体重`, `Delete weight on ${r.date}`)}
                           onClick={() => deleteWeightLog(r.entryId)}
-                          aria-label={tr(locale, `删除 ${r.date} 的体重`, `Delete weight on ${r.date}`)}
-                          className="cursor-pointer rounded-full p-2 text-ink-3 hover:bg-chili/14 hover:text-chili-t"
+                          className="text-ink-3 hover:bg-chili/14 hover:text-chili-t"
                         >
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </IconButton>
                       </td>
                     </tr>
                   );
@@ -256,8 +343,8 @@ export function WeightTrend({
               </Button>
             )}
           </div>
-        )}
-      </Card>
+        </Fold>
+      )}
     </div>
   );
 }

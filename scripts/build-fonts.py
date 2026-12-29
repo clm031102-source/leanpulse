@@ -21,6 +21,8 @@ NM = os.environ.get('FONT_MODULES', os.path.join(ROOT, 'node_modules'))
 OUT = os.path.join(ROOT, 'src/assets/fonts')
 
 ALWAYS = '轻律今天昨明周一二三四五六日月年第站'
+# Files whose text ends up in a display-font sentence (the next-step headline and the like)
+SENTENCE_FILES = ('lib/nextStep.ts', 'lib/useNextSteps.ts', 'today/NextStep.tsx', 'trends/FoodTrend.tsx', 'today/FastingSheet.tsx')
 
 def rename(font, family):
     # The originals reserve their names, so a cut-down copy must not carry them
@@ -39,13 +41,11 @@ def title_chars():
         # Modal titles and headings
         for m in re.finditer(r"\btitle=\{?(?:tr\([^,]+,\s*)?['\"`]([^'\"`]+)['\"`]", src):
             chars |= set(m.group(1))
-        for m in re.finditer(r'<h[12]\b[^>]*font-display.*?</h[12]>', src, re.S):
+        # Anything set in the display font: headings, and the few sentences that use it
+        for m in re.finditer(r'<(h[1-3]|p|span)\b[^>]*font-display.*?</\1>', src, re.S):
             chars |= set(m.group(0))
-        # Things to say when ordering
-        for m in re.finditer(r"\bsay: \['([^']+)'", src):
-            chars |= set(m.group(1))
-        # The next-step sentence is assembled from these files
-        if path.endswith(('lib/nextStep.ts', 'today/NextStepPanel.tsx', 'lib/posterExporter.ts', 'trends/WhatIf.tsx', 'trends/WeightTrend.tsx', 'trends/FoodTrend.tsx', 'habits/HabitsView.tsx', 'diary/FastingPanel.tsx')):
+        # Sentences in the display font that are assembled from these files
+        if path.replace(os.sep, '/').endswith(SENTENCE_FILES):
             chars |= set(src)
     return {c for c in chars if '\u3000' <= c <= '\u9fff' or '\uff00' <= c <= '\uffef'}
 

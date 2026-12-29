@@ -3,7 +3,7 @@ import { formatDisplayDate, parseIsoDate } from '@/lib/date';
 
 export type AppLocale = AppPreferences['locale'];
 
-export function isEnglishLocale(locale: AppLocale | string | undefined): boolean {
+function isEnglishLocale(locale: AppLocale | string | undefined): boolean {
   return locale === 'en' || locale === 'en-US';
 }
 
@@ -15,12 +15,11 @@ export const NAV_COPY: Record<
   AppTab,
   { zh: string; zhShort: string; en: string; enShort: string }
 > = {
-  dashboard: { zh: '今天', zhShort: '今天', en: 'Today', enShort: 'Today' },
-  diary: { zh: '饮食和运动', zhShort: '饮食', en: 'Food & movement', enShort: 'Diary' },
-  ai: { zh: 'AI 助手', zhShort: 'AI', en: 'AI coach', enShort: 'AI' },
+  today: { zh: '今天', zhShort: '今天', en: 'Today', enShort: 'Today' },
   trends: { zh: '趋势', zhShort: '趋势', en: 'Trends', enShort: 'Trends' },
-  habits: { zh: '坚持', zhShort: '坚持', en: 'Consistency', enShort: 'Habits' },
-  plan: { zh: '方案和数据', zhShort: '方案', en: 'Plan & data', enShort: 'Plan' },
+  streak: { zh: '坚持', zhShort: '坚持', en: 'Streak', enShort: 'Streak' },
+  ai: { zh: 'AI 助手', zhShort: 'AI', en: 'AI coach', enShort: 'AI' },
+  me: { zh: '我的', zhShort: '我的', en: 'Me', enShort: 'Me' },
 };
 
 export function getNavLabel(tab: AppTab, locale: AppLocale, compact = false): string {

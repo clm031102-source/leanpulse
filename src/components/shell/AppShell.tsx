@@ -1,101 +1,35 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Cloud,
-  CookingPot,
-  Download,
-  LineChart,
-  Moon,
-  Plus,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  Sparkle,
-  Sun,
-  SunMedium,
-  Sprout,
-  UserRound,
-} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from 'react';
+import { Camera, Cloud, CloudOff, Download, LineChart, Plus, RefreshCw, Sparkle, Sprout, SunMedium, UserRound } from 'lucide-react';
 import type { AppTab } from '@/types/health';
-import { useHealthStore } from '@/store/useHealthStore';
-import { getNavLabel, isEnglishLocale, tr } from '@/lib/i18n';
-import { diffDaysIso, formatShortDateZh, parseIsoDate } from '@/lib/date';
-import { computeHabitStreakStats } from '@/lib/nutrition';
 import { APP_VERSION, checkForAppUpdate } from '@/lib/appUpdater';
 import { cn } from '@/lib/cn';
-import { Button, Modal, Segmented } from '@/components/ui/Primitives';
+import { getNavLabel, tr } from '@/lib/i18n';
+import { useActiveRect } from '@/lib/motion';
+import { computeLogStreak } from '@/lib/nutrition';
+import { useLocale } from '@/lib/useLocale';
+import { useHealthStore } from '@/store/useHealthStore';
+import { Button, IconButton } from '@/components/ui';
+import { DayHeading } from './DayHeading';
+import { Notices } from './Notices';
 
-const NAV: { id: AppTab; icon: React.ElementType }[] = [
-  { id: 'dashboard', icon: SunMedium },
-  { id: 'diary', icon: CookingPot },
-  { id: 'ai', icon: Sparkle },
+const NAV: { id: AppTab; icon: ElementType }[] = [
+  { id: 'today', icon: SunMedium },
   { id: 'trends', icon: LineChart },
-  { id: 'habits', icon: Sprout },
-  { id: 'plan', icon: SlidersHorizontal },
+  { id: 'streak', icon: Sprout },
+  { id: 'ai', icon: Sparkle },
+  { id: 'me', icon: UserRound },
 ];
+/** The phone bar keeps four places and gives the middle to the log button */
+const PHONE_NAV: (AppTab | null)[] = ['today', 'trends', null, 'streak', 'me'];
+/** Pages that are about a particular day show which day in the header */
+const DAY_PAGES = new Set<AppTab>(['today', 'trends', 'ai']);
 
-const WEEK_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-
-function DayHeading({ today }: { today: string }) {
-  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
-  const selected = useHealthStore((s) => s.selectedDate);
-  const shift = useHealthStore((s) => s.shiftSelectedDate);
-  const setSelectedDate = useHealthStore((s) => s.setSelectedDate);
-  const diff = diffDaysIso(today, selected);
-  const d = parseIsoDate(selected);
-  const dateZh = formatShortDateZh(selected);
-  const word =
-    diff === 0
-      ? tr(locale, '今天', 'Today')
-      : diff === -1
-        ? tr(locale, '昨天', 'Yesterday')
-        : diff === 1
-          ? tr(locale, '明天', 'Tomorrow')
-          : tr(locale, dateZh, d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }));
-  const rest =
-    Math.abs(diff) <= 1
-      ? tr(locale, `${dateZh} ${WEEK_ZH[d.getUTCDay()]}`, d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }))
-      : tr(locale, WEEK_ZH[d.getUTCDay()], d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }));
-
-  return (
-    <div className="flex min-w-0 items-center gap-1">
-      <button
-        type="button"
-        onClick={() => shift(-1)}
-        aria-label={tr(locale, '前一天', 'Previous day')}
-        className="-ml-2 cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
-      >
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-      <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-        <span className="font-display text-[26px] leading-none text-ink">{word}</span>
-        <span className="truncate text-sm tabular-nums text-ink-2">{rest}</span>
-      </div>
-      <button
-        type="button"
-        onClick={() => shift(1)}
-        aria-label={tr(locale, '后一天', 'Next day')}
-        className="cursor-pointer rounded-full p-1.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
-      {diff !== 0 && (
-        <Button size="sm" variant="subtle" onClick={() => setSelectedDate(today)}>
-          {tr(locale, '回今天', 'Today')}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function useSyncLabel() {
-  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
+function useSyncStatus() {
+  const locale = useLocale();
   const enabled = useHealthStore((s) => s.cloudSyncEnabled);
   const status = useHealthStore((s) => s.cloudSyncStatus);
   const syncNow = useHealthStore((s) => s.triggerCloudSyncNow);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const openMe = useHealthStore((s) => s.openMe);
   const label = !enabled
     ? tr(locale, '多设备同步', 'Sync devices')
     : status === 'syncing'
@@ -105,45 +39,18 @@ function useSyncLabel() {
         : status === 'offline'
           ? tr(locale, '离线，联网后同步', 'Offline, will sync later')
           : tr(locale, '已同步', 'Synced');
-  return { label, enabled, status, run: () => (enabled ? syncNow() : setActiveTab('plan')) };
+  const icon = status === 'syncing' ? RefreshCw : status === 'offline' ? CloudOff : Cloud;
+  return { label, icon, status, run: () => (enabled ? syncNow() : openMe('sync')) };
 }
 
-export function AppShell({ children, today }: { children: React.ReactNode; today: string }) {
-  const activeTab = useHealthStore((s) => s.activeTab);
-  const setActiveTab = useHealthStore((s) => s.setActiveTab);
-  const theme = useHealthStore((s) => s.preferences.theme);
-  const locale = useHealthStore((s) => s.preferences.locale ?? 'zh');
-  const weightUnit = useHealthStore((s) => s.preferences.weightUnit ?? 'kg');
-  const setWeightUnit = useHealthStore((s) => s.setWeightUnit);
-  const setLocale = useHealthStore((s) => s.setLocale);
-  const toggleTheme = useHealthStore((s) => s.toggleTheme);
-  const isDemo = useHealthStore((s) => s.preferences.showDemoBanner);
-  const noticeHidden = useHealthStore((s) => s.demoNoticeHidden);
-  const dismissDemoBanner = useHealthStore((s) => s.dismissDemoBanner);
-  const setOnboardingOpen = useHealthStore((s) => s.setOnboardingOpen);
-  const setCommandPaletteOpen = useHealthStore((s) => s.setCommandPaletteOpen);
-  const setIphoneGuideOpen = useHealthStore((s) => s.setIphoneGuideOpen);
-  const openQuickLog = useHealthStore((s) => s.openQuickLog);
-  const profileName = useHealthStore((s) => s.profile.name);
-  const habits = useHealthStore((s) => s.habits);
-  const habitCheckIns = useHealthStore((s) => s.habitCheckIns);
-  const foodLogs = useHealthStore((s) => s.foodLogs);
-  const waterLogs = useHealthStore((s) => s.waterLogs);
-  const streakFreezeDates = useHealthStore((s) => s.streakFreezeDates);
-  const isEn = isEnglishLocale(locale);
-  const sync = useSyncLabel();
-  const [newVersion, setNewVersion] = useState<string | null>(null);
-  const [meOpen, setMeOpen] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.lang = isEn ? 'en' : 'zh-CN';
-  }, [isEn]);
-
+/** Asks GitHub once, a few seconds after opening, whether a newer version is out */
+function useNewVersion(): string | null {
+  const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
       void checkForAppUpdate(APP_VERSION).then((res) => {
-        if (active && res.ok && res.hasUpdate) setNewVersion(res.latestVersion);
+        if (active && res.ok && res.hasUpdate) setVersion(res.latestVersion);
       });
     }, 4000);
     return () => {
@@ -151,29 +58,52 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
       clearTimeout(timer);
     };
   }, []);
+  return version;
+}
 
-  const streak = React.useMemo(
-    () => computeHabitStreakStats(habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today).currentStreak,
-    [habits, habitCheckIns, foodLogs, waterLogs, streakFreezeDates, today],
-  );
+export function AppShell({ children, today }: { children: ReactNode; today: string }) {
+  const locale = useLocale();
+  const activeTab = useHealthStore((s) => s.activeTab);
+  const setActiveTab = useHealthStore((s) => s.setActiveTab);
+  const openLog = useHealthStore((s) => s.openLog);
+  const openSheet = useHealthStore((s) => s.openSheet);
+  const foodLogs = useHealthStore((s) => s.foodLogs);
+  const restDates = useHealthStore((s) => s.streakFreezeDates);
+  const sync = useSyncStatus();
+  const newVersion = useNewVersion();
+  const rail = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const railMark = useActiveRect(rail, '[aria-current="page"]', activeTab);
+  const barMark = useActiveRect(bar, '[aria-current="page"]', activeTab);
 
+  useEffect(() => {
+    document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
+  }, [locale]);
+
+  const streak = useMemo(() => computeLogStreak(foodLogs, restDates, today).current, [foodLogs, restDates, today]);
   const go = (tab: AppTab) => {
     setActiveTab(tab);
-    setMeOpen(false);
     window.scrollTo({ top: 0 });
   };
-  const SyncIcon = sync.status === 'syncing' ? RefreshCw : Cloud;
+  const SyncIcon = sync.icon;
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Desktop rail */}
-      <aside className="hidden w-[212px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
-        <button type="button" onClick={() => go('dashboard')} className="cursor-pointer px-3 text-left" aria-label="LeanPulse 轻律">
+      <aside className="hidden w-[208px] shrink-0 flex-col px-4 pb-5 pt-6 md:sticky md:top-0 md:flex md:h-screen">
+        <button type="button" onClick={() => go('today')} className="cursor-pointer px-3 text-left" aria-label="LeanPulse 轻律">
           <span className="font-display block text-[40px] leading-none text-ink">轻律</span>
           <span className="mt-1.5 block text-xs text-ink-3">LeanPulse</span>
         </button>
 
-        <nav className="mt-9 space-y-0.5" aria-label={tr(locale, '主导航', 'Main')}>
+        <nav ref={rail} className="relative mt-9 space-y-0.5" aria-label={tr(locale, '主导航', 'Main')}>
+          {railMark && (
+            <span
+              aria-hidden="true"
+              data-instant={!railMark.slide}
+              className="lp-thumb absolute left-0 top-0 w-full rounded-full bg-panel"
+              style={{ height: railMark.h, transform: `translateY(${railMark.y}px)` }}
+            />
+          )}
           {NAV.map(({ id, icon: Icon }) => {
             const on = activeTab === id;
             return (
@@ -183,29 +113,28 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
                 onClick={() => go(id)}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2.5 text-[15px] transition-colors',
-                  on ? 'bg-panel font-semibold text-ink' : 'text-ink-2 hover:bg-ink/6 hover:text-ink',
+                  'relative flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2.5 text-[15px] transition-colors duration-200',
+                  on ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink',
                 )}
               >
-                <Icon className={cn('h-[19px] w-[19px]', on && 'text-yolk-t')} strokeWidth={on ? 2.2 : 1.8} />
+                <Icon className={cn('h-[19px] w-[19px] transition-colors duration-200', on && 'text-yolk-t')} strokeWidth={on ? 2.2 : 1.8} />
                 {getNavLabel(id, locale)}
+                {id === 'me' && newVersion && <span className="ml-auto h-2 w-2 rounded-full bg-brine" />}
               </button>
             );
           })}
         </nav>
 
-        <div className="mt-6 px-3 text-sm text-ink-2">
-          {streak > 0
-            ? tr(locale, `连续 ${streak} 天了`, `${streak} days in a row`)
-            : tr(locale, '今天是第一天', 'Day one')}
-        </div>
+        <p className="mt-6 px-3 text-sm text-ink-2">
+          {streak > 0 ? tr(locale, `连续记了 ${streak} 天`, `${streak} days in a row`) : tr(locale, '今天是第一天', 'Day one')}
+        </p>
 
-        <div className="mt-auto space-y-1">
+        <div className="mt-auto space-y-0.5">
           <button
             type="button"
             onClick={sync.run}
             className={cn(
-              'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 hover:bg-ink/6 hover:text-ink',
+              'flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-ink/6 hover:text-ink',
               sync.status === 'error' && 'text-brine-t',
             )}
           >
@@ -214,212 +143,108 @@ export function AppShell({ children, today }: { children: React.ReactNode; today
           </button>
           <button
             type="button"
-            onClick={() => setIphoneGuideOpen(true)}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 hover:bg-ink/6 hover:text-ink"
+            onClick={() => openSheet({ kind: 'apps' })}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-ink/6 hover:text-ink"
           >
             <Download className="h-4 w-4" />
             {newVersion ? (
               <span className="font-medium text-yolk-t">{tr(locale, `更新到 ${newVersion}`, `Update to ${newVersion}`)}</span>
             ) : (
-              tr(locale, '手机和电脑版', 'Apps')
+              <span className="flex w-full items-baseline justify-between">
+                {tr(locale, '手机和电脑版', 'Apps')}
+                <span className="text-xs tabular-nums text-ink-3">{APP_VERSION}</span>
+              </span>
             )}
           </button>
-          <div className="flex items-center justify-between px-1 pt-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? tr(locale, '换成浅色', 'Light theme') : tr(locale, '换成深色', 'Dark theme')}
-              className="cursor-pointer rounded-full p-2 text-ink-2 hover:bg-ink/8 hover:text-ink"
-            >
-              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale(isEn ? 'zh' : 'en')}
-              className="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-ink/8 hover:text-ink"
-            >
-              {isEn ? '中文' : 'English'}
-            </button>
-            <span className="px-2 text-xs tabular-nums text-ink-3">{APP_VERSION}</span>
-          </div>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
-        <header className="safe-top sticky top-0 z-30 bg-canvas px-4 pb-3 md:px-8 md:pt-6">
-          <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
-            <DayHeading today={today} />
+        <header className="safe-top sticky top-0 z-30 bg-canvas pb-3 md:pt-6">
+          <div className="mx-auto flex min-h-11 max-w-[1120px] items-center justify-between gap-3 px-4 md:px-8">
+            {DAY_PAGES.has(activeTab) ? (
+              <DayHeading today={today} />
+            ) : (
+              <h1 key={activeTab} className="fade-in font-display text-[26px] leading-none text-ink">{getNavLabel(activeTab, locale)}</h1>
+            )}
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => openQuickLog()}
-                className="hidden h-11 w-[min(34vw,360px)] cursor-text items-center gap-3 rounded-full bg-panel pl-5 pr-2 text-left text-sm text-ink-3 transition hover:text-ink-2 lg:flex"
+                onClick={() => openLog()}
+                className="lp-press hidden h-11 w-[min(34vw,360px)] cursor-text items-center gap-3 rounded-full bg-panel pl-5 pr-2 text-left text-sm text-ink-3 hover:text-ink-2 lg:flex"
               >
                 <span className="flex-1 truncate">{tr(locale, '吃了什么？两个鸡蛋一杯豆浆', 'What did you have? 2 eggs and toast')}</span>
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-yolk text-on-yolk">
                   <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />
                 </span>
               </button>
-              <Button className="hidden md:inline-flex lg:hidden" onClick={() => openQuickLog()}>
+              <Button className="hidden md:inline-flex lg:hidden" onClick={() => openLog()}>
                 <Plus className="h-4 w-4" /> {tr(locale, '记一笔', 'Log')}
               </Button>
-              <button
-                type="button"
+              <IconButton
+                label={tr(locale, '拍照识别', 'Log from a photo')}
                 onClick={() => go('ai')}
-                aria-label={tr(locale, '拍照识别', 'Photo log')}
-                title={tr(locale, '拍照识别', 'Photo log')}
-                className="cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink"
+                aria-current={activeTab === 'ai' ? 'page' : undefined}
+                className={cn('p-2.5 md:hidden', activeTab === 'ai' && 'bg-panel text-yolk-t')}
               >
-                <Camera className="h-5 w-5" strokeWidth={1.8} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setCommandPaletteOpen(true)}
-                aria-label={tr(locale, '搜索和快捷指令', 'Search and commands')}
-                title="Ctrl K"
-                className="hidden cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink md:block"
-              >
-                <Search className="h-5 w-5" strokeWidth={1.8} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMeOpen(true)}
-                aria-label={tr(locale, '我的', 'Me')}
-                className="relative cursor-pointer rounded-full p-2.5 text-ink-2 hover:bg-ink/8 hover:text-ink md:hidden"
-              >
-                <UserRound className="h-5 w-5" strokeWidth={1.8} />
-                {newVersion && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brine" />}
-              </button>
+                <Camera className="h-5 w-5" strokeWidth={activeTab === 'ai' ? 2.2 : 1.8} />
+              </IconButton>
             </div>
           </div>
         </header>
 
-        {isDemo && !noticeHidden && (
-          <div className="mx-auto w-full max-w-[1180px] px-4 md:px-8">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[20px] bg-panel px-5 py-3 text-sm text-ink-2">
-              <p className="min-w-0 flex-1 basis-64">
-                {tr(
-                  locale,
-                  '这是一份 84 天的示范记录，停在傍晚，方便你看全貌。随便点，不会影响真实数据。',
-                  'This is an 84-day sample, paused in the late afternoon. Try anything, nothing real is touched.',
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => setOnboardingOpen(true)} className="h-8 cursor-pointer rounded-full bg-yolk px-4 text-xs font-semibold text-on-yolk">
-                  {tr(locale, '开始我的记录', 'Start mine')}
-                </button>
-                <button type="button" onClick={() => go('plan')} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
-                  {tr(locale, '用口令找回', 'Restore')}
-                </button>
-                <button type="button" onClick={dismissDemoBanner} className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium hover:bg-ink/8 hover:text-ink">
-                  {tr(locale, '知道了', 'Got it')}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <div className="mx-auto w-full max-w-[1120px] px-4 empty:hidden md:px-8">
+          <Notices />
+        </div>
 
-        <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
+        <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
       </div>
 
       {/* Phone bar: the log button sits under the thumb */}
-      <nav
-        aria-label={tr(locale, '主导航', 'Main')}
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden"
-      >
-        <div className="mx-auto grid max-w-md grid-cols-5 items-center">
-          {[NAV[0], NAV[1], null, NAV[3], NAV[4]].map((item) =>
-            item ? (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item.id)}
-                aria-current={activeTab === item.id ? 'page' : undefined}
-                className={cn(
-                  'flex cursor-pointer flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px]',
-                  activeTab === item.id ? 'font-semibold text-ink' : 'text-ink-3',
-                )}
-              >
-                <item.icon className={cn('h-[22px] w-[22px]', activeTab === item.id && 'text-yolk-t')} strokeWidth={activeTab === item.id ? 2.2 : 1.8} />
-                {getNavLabel(item.id, locale, true)}
-              </button>
-            ) : (
-              <button
-                key="log"
-                type="button"
-                onClick={() => openQuickLog()}
-                aria-label={tr(locale, '记一笔', 'Log')}
-                className="mx-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-yolk text-on-yolk transition active:scale-95"
-              >
-                <Plus className="h-7 w-7" strokeWidth={2.4} />
-              </button>
-            ),
+      <nav aria-label={tr(locale, '主导航', 'Main')} className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas px-3 pt-1.5 md:hidden">
+        <div ref={bar} className="relative mx-auto grid max-w-md grid-cols-5 items-center">
+          {barMark && (
+            <span
+              aria-hidden="true"
+              data-instant={!barMark.slide}
+              className="lp-thumb absolute -top-1.5 left-0 flex justify-center"
+              style={{ width: barMark.w, transform: `translateX(${barMark.x}px)` }}
+            >
+              <span className="h-[3px] w-7 rounded-full bg-yolk" />
+            </span>
           )}
+          {PHONE_NAV.map((id) => {
+            if (!id) {
+              return (
+                <button
+                  key="log"
+                  type="button"
+                  onClick={() => openLog()}
+                  aria-label={tr(locale, '记一笔', 'Log')}
+                  className="lp-press mx-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-yolk text-on-yolk"
+                >
+                  <Plus className="h-7 w-7" strokeWidth={2.4} />
+                </button>
+              );
+            }
+            const Icon = NAV.find((n) => n.id === id)!.icon;
+            const on = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => go(id)}
+                aria-current={on ? 'page' : undefined}
+                className={cn('lp-press relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] transition-colors', on ? 'font-semibold text-ink' : 'text-ink-3')}
+              >
+                <Icon className={cn('h-[22px] w-[22px] transition-colors', on && 'text-yolk-t')} strokeWidth={on ? 2.2 : 1.8} />
+                {getNavLabel(id, locale, true)}
+                {id === 'me' && newVersion && <span className="absolute right-[26%] top-1 h-2 w-2 rounded-full bg-brine" />}
+              </button>
+            );
+          })}
         </div>
       </nav>
-
-      <Modal open={meOpen} onClose={() => setMeOpen(false)} title={profileName || tr(locale, '我的', 'Me')} subtitle={tr(locale, `连续 ${streak} 天`, `${streak} days in a row`)}>
-        <div className="space-y-1">
-          {[
-            { icon: SlidersHorizontal, label: getNavLabel('plan', locale), run: () => go('plan') },
-            { icon: Sparkle, label: getNavLabel('ai', locale), run: () => go('ai') },
-            { icon: SyncIcon, label: sync.label, run: () => { sync.run(); setMeOpen(false); } },
-            { icon: Search, label: tr(locale, '搜索和快捷指令', 'Search and commands'), run: () => { setMeOpen(false); setCommandPaletteOpen(true); } },
-            {
-              icon: Download,
-              label: newVersion ? tr(locale, `更新到 ${newVersion}`, `Update to ${newVersion}`) : tr(locale, '安装手机版，检查更新', 'Install and updates'),
-              run: () => { setMeOpen(false); setIphoneGuideOpen(true); },
-            },
-          ].map(({ icon: Icon, label, run }) => (
-            <button key={label} type="button" onClick={run} className="flex w-full cursor-pointer items-center gap-4 rounded-2xl px-3 py-3.5 text-left text-base text-ink hover:bg-ink/6">
-              <Icon className="h-5 w-5 text-ink-2" strokeWidth={1.8} />
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 space-y-3 border-t border-line-2 pt-4">
-          {[
-            {
-              label: tr(locale, '外观', 'Theme'),
-              node: (
-                <Segmented
-                  label={tr(locale, '外观', 'Theme')}
-                  value={theme}
-                  onChange={(t) => t !== theme && toggleTheme()}
-                  options={[{ id: 'light', label: tr(locale, '葱白', 'Light') }, { id: 'dark', label: tr(locale, '茄紫', 'Dark') }]}
-                />
-              ),
-            },
-            {
-              label: tr(locale, '体重单位', 'Weight unit'),
-              node: (
-                <Segmented
-                  label={tr(locale, '体重单位', 'Weight unit')}
-                  value={weightUnit}
-                  onChange={setWeightUnit}
-                  options={[{ id: 'kg', label: 'kg' }, { id: 'jin', label: tr(locale, '斤', 'jin') }, { id: 'lbs', label: 'lbs' }]}
-                />
-              ),
-            },
-            {
-              label: tr(locale, '语言', 'Language'),
-              node: (
-                <Segmented
-                  label={tr(locale, '语言', 'Language')}
-                  value={isEn ? 'en' : 'zh'}
-                  onChange={setLocale}
-                  options={[{ id: 'zh', label: '中文' }, { id: 'en', label: 'English' }]}
-                />
-              ),
-            },
-          ].map((r) => (
-            <div key={r.label} className="flex items-center justify-between px-3 text-sm text-ink-2">
-              {r.label}
-              {r.node}
-            </div>
-          ))}
-        </div>
-      </Modal>
     </div>
   );
 }

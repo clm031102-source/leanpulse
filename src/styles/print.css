@@ -1,0 +1,39 @@
+@page {
+  margin: 12mm;
+}
+
+/* With the report open, only the sheet goes to paper */
+@media print {
+  html:has(.report-page),
+  body:has(.report-page) {
+    overflow: visible !important;
+    background: #fff !important;
+    color-scheme: light;
+  }
+  body:has(.report-page) #root,
+  .report-tools {
+    display: none;
+  }
+  .report-page {
+    position: static;
+    overflow: visible;
+    background: none;
+  }
+  /* Three columns so the whole month fits on one sheet of A4 */
+  .report-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    column-gap: 1.75rem !important;
+  }
+  .report-facts > :last-child {
+    grid-column: 1 / -1;
+  }
+  .report-page .paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    zoom: 0.9;
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

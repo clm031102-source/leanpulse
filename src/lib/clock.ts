@@ -1,7 +1,7 @@
 import { BEIJING_OFFSET_MS, parseIsoDate, toLocalIsoDate } from './date.ts';
 
 /** The sample profile is always shown at late afternoon, so its day never looks empty. */
-export const DEMO_CLOCK_MINUTES = 17 * 60 + 20;
+const DEMO_CLOCK_MINUTES = 17 * 60 + 20;
 
 export function minutesOfDay(d: Date): number {
   const shifted = new Date(d.getTime() + BEIJING_OFFSET_MS);

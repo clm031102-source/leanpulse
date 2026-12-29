@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { motionOk, useMounted, useTween } from '@/lib/motion';
 import { toHhMm } from '@/lib/clock';
 import type { DayDialModel, DialMeal } from '@/lib/dayClock';
 import { MEAL_LABEL } from '@/lib/mealLabels';
@@ -44,11 +45,14 @@ function MealBar({
   minutes,
   active,
   dimmed,
+  index,
 }: {
   meal: DialMeal;
   minutes: number;
   active: boolean;
   dimmed: boolean;
+  /** Order in the day, so the rays grow one after another */
+  index: number;
 }) {
   const len = mealBarLength(meal.calories, BAR_MAX);
   const energy = [
@@ -62,8 +66,9 @@ function MealBar({
     <g
       transform={`rotate(${minuteToAngle(minutes)} ${C} ${C})`}
       opacity={dimmed ? 0.35 : meal.estimated ? 0.72 : 1}
-      style={{ transition: 'opacity 150ms' }}
+      className="dial-dim"
     >
+      <g className="dial-ray" style={{ '--i': index } as CSSProperties}>
       {total <= 0 ? (
         <rect x={C - BAR_W / 2} y={y - len} width={BAR_W} height={len} rx={3} fill="var(--ink-3)" />
       ) : (
@@ -75,6 +80,7 @@ function MealBar({
           ) : null;
         })
       )}
+      </g>
       {active && (
         <rect
           x={C - BAR_W / 2 - 5}
@@ -107,20 +113,34 @@ export function DayDial({
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ key: string; minutes: number; moved: boolean } | null>(null);
-  const [wobble, setWobble] = useState(0);
+  const eggRef = useRef<SVGGElement>(null);
   const lastKcal = useRef(eatenKcal);
+  const ready = useMounted();
 
   // The yolk answers when something is added or removed, not on load
   useEffect(() => {
     if (lastKcal.current === eatenKcal) return;
     lastKcal.current = eatenKcal;
-    setWobble((w) => w + 1);
+    if (!motionOk()) return;
+    eggRef.current?.animate?.(
+      [
+        { transform: 'scale(1, 1)' },
+        { transform: 'scale(1.07, 0.93)', offset: 0.22 },
+        { transform: 'scale(0.95, 1.05)', offset: 0.44 },
+        { transform: 'scale(1.03, 0.975)', offset: 0.66 },
+        { transform: 'scale(1, 1)' },
+      ],
+      { duration: 620, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' },
+    );
   }, [eatenKcal]);
 
   const left = Math.round(targetKcal - eatenKcal);
   const over = left < 0;
-  const fill = targetKcal > 0 ? Math.min(1, eatenKcal / targetKcal) : 0;
+  // Both start empty and fill once the dial is on screen
+  const fill = ready && targetKcal > 0 ? Math.min(1, eatenKcal / targetKcal) : 0;
+  const protein = ready ? proteinRatio : 0;
   const level = C + R_YOLK - R_YOLK * 2 * fill;
+  const shownLeft = useTween(Math.abs(left));
   const readTo = nowMinutes ?? 1440;
 
   const minuteFromEvent = (e: { clientX: number; clientY: number }): number => {
@@ -168,8 +188,10 @@ export function DayDial({
       <path d={arcPath(C, R_RING, 0, readTo)} fill="none" stroke="var(--line-2)" strokeWidth={1.6} />
       {model.fasts.map((f) => (
         <path
-          key={`${f.from}-${f.to}`}
+          key={`${f.from}-${f.open}`}
           d={arcPath(C, R_RING, f.from, f.to)}
+          pathLength={1}
+          className="dial-arc"
           fill="none"
           stroke="var(--ink-3)"
           strokeOpacity={0.55}
@@ -201,6 +223,8 @@ export function DayDial({
         <path
           key={e.id}
           d={arcPath(C, R_MOVE, e.startMinutes, e.startMinutes + Math.max(12, e.durationMin))}
+          pathLength={1}
+          className="dial-arc"
           fill="none"
           stroke="var(--leaf)"
           strokeWidth={7}
@@ -209,10 +233,10 @@ export function DayDial({
           <title>{`${toHhMm(e.startMinutes)} ${e.name} ${e.durationMin} min`}</title>
         </path>
       ))}
-      {model.water.map((w) => {
+      {model.water.map((w, i) => {
         const p = polar(C, R_WATER, w.minutes);
         return (
-          <circle key={w.id} cx={p.x} cy={p.y} r={Math.min(8, 2.4 + Math.sqrt(w.ml) / 5)} fill="var(--water)">
+          <circle key={w.id} cx={p.x} cy={p.y} r={Math.min(8, 2.4 + Math.sqrt(w.ml) / 5)} fill="var(--water)" className="dial-dot" style={{ '--i': i } as CSSProperties}>
             <title>{`${toHhMm(w.minutes)} ${w.ml} ml`}</title>
           </circle>
         );
@@ -233,11 +257,12 @@ export function DayDial({
       )}
 
       {/* Egg: white carries protein, yolk carries energy */}
-      <g key={wobble} className={wobble ? 'yolk-wobble' : undefined} style={{ transformOrigin: `${C}px ${C}px` }}>
+      <g ref={eggRef} style={{ transformOrigin: `${C}px ${C}px` }}>
         <path d={WHITE} fill="var(--egg-white)" />
         <circle cx={C} cy={C} r={R_PROTEIN} fill="none" stroke="var(--on-yolk)" strokeOpacity={0.09} strokeWidth={9} />
         {proteinRatio > 0.005 && (
           <circle
+            className="dial-ring"
             cx={C}
             cy={C}
             r={R_PROTEIN}
@@ -246,9 +271,8 @@ export function DayDial({
             strokeWidth={9}
             strokeLinecap="round"
             pathLength={100}
-            strokeDasharray={`${Math.min(100, proteinRatio * 100)} 100`}
+            strokeDasharray={`${Math.min(100, protein * 100)} 100`}
             transform={`rotate(-90 ${C} ${C})`}
-            style={{ transition: 'stroke-dasharray 600ms ease-out' }}
           />
         )}
         <circle cx={C} cy={C} r={R_YOLK} fill="var(--yolk-pale)" />
@@ -256,10 +280,8 @@ export function DayDial({
           <path
             d={`M${C - 130} 0q32.5 -11 65 0t65 0t65 0t65 0V260H${C - 130}Z`}
             fill={over ? 'var(--brine)' : 'var(--yolk)'}
-            style={{
-              transform: `translateY(${fill >= 1 ? C - R_YOLK - 12 : level}px)`,
-              transition: 'transform 700ms cubic-bezier(0.3,0.9,0.3,1), fill 300ms',
-            }}
+            className="dial-level"
+            style={{ transform: `translateY(${fill >= 1 ? C - R_YOLK - 12 : level}px)` }}
           />
         </g>
         <path
@@ -283,7 +305,7 @@ export function DayDial({
           fill="var(--on-yolk)"
           className="tabular-nums"
         >
-          {Math.abs(left).toLocaleString('en-US')}
+          {Math.round(shownLeft).toLocaleString('en-US')}
         </text>
         <text x={C} y={C + 54} textAnchor="middle" fontSize={17} fontWeight={500} fill="var(--on-yolk)">
           {tr(locale, '千卡', 'kcal')}
@@ -338,7 +360,7 @@ export function DayDial({
         </g>
       )}
 
-      {model.meals.map((meal) => {
+      {model.meals.map((meal, mealIndex) => {
         const m = drag?.key === meal.key ? drag.minutes : meal.minutes;
         const name = MEAL_LABEL[meal.mealType];
         return (
@@ -393,6 +415,7 @@ export function DayDial({
               minutes={m}
               active={activeKey === meal.key}
               dimmed={activeKey !== null && activeKey !== meal.key}
+              index={mealIndex}
             />
             {drag?.key === meal.key && drag.moved && (
               <text

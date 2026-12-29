@@ -5,7 +5,7 @@ import { buildMealIdeas } from '@/lib/mealIdeas';
 import type { DayData } from '@/lib/useDayData';
 import type { MealType } from '@/types/health';
 import { useHealthStore } from '@/store/useHealthStore';
-import { Button } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui';
 import { useLocale } from '@/lib/useLocale';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 import { foodLabel } from '@/lib/foodNames';

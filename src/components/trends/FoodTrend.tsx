@@ -6,7 +6,7 @@ import { sumMacros } from '@/lib/nutrition';
 import { useDayMarks } from '@/lib/useDayData';
 import { useHealthStore } from '@/store/useHealthStore';
 import { Chart } from '@/components/charts/Chart';
-import { Card, PanelTitle } from '@/components/ui/Primitives';
+import { Card, PanelTitle } from '@/components/ui';
 import { useLocale } from '@/lib/useLocale';
 import { MEAL_LABEL } from '@/lib/mealLabels';
 

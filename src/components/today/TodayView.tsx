@@ -2,62 +2,67 @@ import { useMemo, useState } from 'react';
 import { toHhMm } from '@/lib/clock';
 import { MEAL_DEFAULT_MINUTES } from '@/lib/dayClock';
 import { tr } from '@/lib/i18n';
-import { kcalForMeal } from '@/lib/nextStep';
-import { computeDailyVitalityScore } from '@/lib/nutrition';
-import { useDayData, type DayData } from '@/lib/useDayData';
-import type { MealType } from '@/types/health';
-import { useHealthStore } from '@/store/useHealthStore';
-import { useLocale } from '@/lib/useLocale';
-import { FirstLog } from './FirstLog';
-import { DayDial, type DialSuggestion } from './DayDial';
 import { MEAL_LABEL } from '@/lib/mealLabels';
-import { DayTimeline } from './DayTimeline';
-import { NextStepPanel } from './NextStepPanel';
+import { kcalForMeal } from '@/lib/nextStep';
+import { useDayData } from '@/lib/useDayData';
+import { useLocale } from '@/lib/useLocale';
 import { useNextSteps } from '@/lib/useNextSteps';
-import { NutritionLabel } from './NutritionLabel';
-import { HabitChecks, SideNotes } from './SideNotes';
+import { useHealthStore } from '@/store/useHealthStore';
+import type { MealType } from '@/types/health';
+import { DayDial, type DialSuggestion } from './DayDial';
+import { DayTimeline } from './DayTimeline';
+import { FirstLog } from './FirstLog';
+import { MacroStrip } from './MacroStrip';
+import { NextStep } from './NextStep';
+import { Trackers } from './Trackers';
 import { WeekStrip } from './WeekStrip';
-import { WeightJourney } from './WeightJourney';
 
+const LEGEND = [
+  { c: 'var(--protein)', zh: '蛋白质', en: 'Protein', shape: 'h-3 w-3 rounded-[3px]' },
+  { c: 'var(--carb)', zh: '碳水', en: 'Carbs', shape: 'h-3 w-3 rounded-[3px]' },
+  { c: 'var(--fat)', zh: '脂肪', en: 'Fat', shape: 'h-3 w-3 rounded-[3px]' },
+  { c: 'var(--water)', zh: '喝水', en: 'Water', shape: 'h-2.5 w-2.5 rounded-full' },
+  { c: 'var(--leaf)', zh: '运动', en: 'Exercise', shape: 'h-1.5 w-4 rounded-full' },
+];
+
+/**
+ * One day. The dial says how the day stands, the sentence beside it says what to do next,
+ * and everything recorded sits underneath in the order it happened.
+ */
 export function TodayView() {
   const locale = useLocale();
   const data = useDayData();
   const next = useNextSteps(data);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [ideasFor, setIdeasFor] = useState<MealType | null>(null);
-  const openQuickLog = useHealthStore((s) => s.openQuickLog);
+  const openLog = useHealthStore((s) => s.openLog);
   const setFoodTime = useHealthStore((s) => s.setFoodTime);
   const { dial, plan, macros, isToday, nowMinutes } = data;
 
   const logged = useMemo(() => new Set(data.foods.map((f) => f.mealType)), [data.foods]);
   const left = plan.targetCalories - macros.calories;
 
+  // The next meal, sketched on the dial where it would fall
   const suggestion = useMemo<DialSuggestion | null>(() => {
     if (!isToday || left < 100) return null;
     const upcoming = (['breakfast', 'lunch', 'dinner'] as const).find(
       (m) => !logged.has(m) && MEAL_DEFAULT_MINUTES[m] > nowMinutes - 60,
     );
     if (!upcoming) return null;
-    return {
-      mealType: upcoming,
-      minutes: Math.max(MEAL_DEFAULT_MINUTES[upcoming], nowMinutes),
-      kcal: kcalForMeal(left, upcoming, logged),
-    };
+    return { mealType: upcoming, minutes: Math.max(MEAL_DEFAULT_MINUTES[upcoming], nowMinutes), kcal: kcalForMeal(left, upcoming, logged) };
   }, [isToday, left, logged, nowMinutes]);
 
-  const budgetFor = (m: MealType) =>
-    m === 'snack' ? Math.min(Math.max(0, left), 250) : kcalForMeal(Math.max(0, left), m, logged);
-
+  const budgetFor = (m: MealType) => (m === 'snack' ? Math.min(Math.max(0, left), 250) : kcalForMeal(Math.max(0, left), m, logged));
   const active = dial.meals.find((m) => m.key === activeKey) ?? null;
 
   return (
-    <div className="space-y-10 lg:space-y-14">
+    <div className="space-y-9 lg:space-y-12">
       <FirstLog />
       <WeekStrip today={data.today} />
 
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-12 lg:items-center">
+      <div className="grid gap-x-14 gap-y-7 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-7">
-          <div className="mx-auto max-w-[620px]">
+          <div className="mx-auto max-w-[600px]">
             <DayDial
               model={dial}
               nowMinutes={isToday ? nowMinutes : null}
@@ -68,13 +73,13 @@ export function TodayView() {
               locale={locale}
               activeKey={activeKey}
               onActive={setActiveKey}
-              onAddAt={(minutes, mealType) => openQuickLog({ minutes, mealType })}
+              onAddAt={(minutes, mealType) => openLog({ minutes, mealType })}
               onMoveMeal={(meal, minutes) => setFoodTime(meal.items.map((i) => i.id), minutes)}
             />
           </div>
           <div className="mt-1 flex min-h-6 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-2">
             {active ? (
-              <span className="tabular-nums">
+              <span key={active.key} className="fade-in tabular-nums">
                 <strong className="font-semibold text-ink">
                   {toHhMm(active.minutes)} {tr(locale, MEAL_LABEL[active.mealType].zh, MEAL_LABEL[active.mealType].en)}
                 </strong>{' '}
@@ -85,18 +90,9 @@ export function TodayView() {
                 )}
               </span>
             ) : (
-              [
-                { c: 'var(--protein)', zh: '蛋白质', en: 'Protein' },
-                { c: 'var(--carb)', zh: '碳水', en: 'Carbs' },
-                { c: 'var(--fat)', zh: '脂肪', en: 'Fat' },
-                { c: 'var(--water)', zh: '喝水', en: 'Water', round: true },
-                { c: 'var(--leaf)', zh: '运动', en: 'Exercise', bar: true },
-              ].map((k) => (
+              LEGEND.map((k) => (
                 <span key={k.zh} className="inline-flex items-center gap-1.5">
-                  <span
-                    className={k.bar ? 'h-1.5 w-4 rounded-full' : k.round ? 'h-2.5 w-2.5 rounded-full' : 'h-3 w-3 rounded-[3px]'}
-                    style={{ background: k.c }}
-                  />
+                  <span className={k.shape} style={{ background: k.c }} />
                   {tr(locale, k.zh, k.en)}
                 </span>
               ))
@@ -105,19 +101,13 @@ export function TodayView() {
         </div>
 
         <div className="space-y-8 lg:col-span-5">
-          <NextStepPanel
-            data={data}
-            next={next}
-            ideasFor={ideasFor}
-            setIdeasFor={setIdeasFor}
-            mealBudget={ideasFor ? budgetFor(ideasFor) : 0}
-          />
-          <NutritionLabel data={data} />
+          <NextStep data={data} next={next} ideasFor={ideasFor} setIdeasFor={setIdeasFor} mealBudget={ideasFor ? budgetFor(ideasFor) : 0} />
+          <MacroStrip data={data} pool={next.pool} />
         </div>
       </div>
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
-        <div className="space-y-10 lg:col-span-7">
+      <div className="grid gap-x-14 gap-y-10 border-t border-line-2 pt-8 lg:grid-cols-12">
+        <div className="lg:col-span-7">
           <DayTimeline
             data={data}
             activeKey={activeKey}
@@ -127,85 +117,10 @@ export function TodayView() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
-          <HabitChecks date={data.date} />
         </div>
         <div className="lg:col-span-5">
-          <SideNotes data={data} next={next} />
-          <WeekNote pool={next.pool} />
-          <RhythmScore data={data} />
+          <Trackers data={data} next={next} />
         </div>
-      </div>
-
-      <div className="border-t border-line-2 pt-8">
-        <WeightJourney data={data} adaptive={next.adaptive} />
-      </div>
-    </div>
-  );
-}
-
-function WeekNote({ pool }: { pool: ReturnType<typeof useNextSteps>['pool'] }) {
-  const locale = useLocale();
-  return (
-    <div className="border-t border-line-2 py-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-ink-2">{tr(locale, '这周的余量', 'This week')}</span>
-        <span className="tabular-nums text-ink">
-          <strong className="text-[22px] font-bold leading-none">
-            {pool.bankedKcal > 0 ? '+' : ''}
-            {pool.bankedKcal.toLocaleString()}
-          </strong>
-          <span className="ml-1.5 text-xs text-ink-3">{tr(locale, '千卡', 'kcal')}</span>
-        </span>
-      </div>
-      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{tr(locale, pool.messageZh, pool.messageEn)}</p>
-    </div>
-  );
-}
-
-function RhythmScore({ data }: { data: DayData }) {
-  const locale = useLocale();
-  const steps = useHealthStore((s) => s.dailySteps[data.date] ?? 0);
-  const habits = useHealthStore((s) => s.habits);
-  const done = useHealthStore((s) => s.habitCheckIns[data.date]);
-  const activeHabits = habits.filter((h) => !h.archived);
-  const v = computeDailyVitalityScore({
-    consumedCalories: data.macros.calories,
-    targetCalories: data.plan.targetCalories,
-    consumedProtein: data.macros.protein,
-    targetProtein: data.plan.proteinG,
-    waterMl: data.waterMl,
-    waterTargetMl: data.profile.waterTargetMl,
-    steps,
-    stepTarget: data.profile.stepTarget,
-    exerciseMinutes: data.exercises.reduce((s, e) => s + e.durationMin, 0),
-    completedHabits: activeHabits.filter((h) => done?.includes(h.id)).length,
-    totalActiveHabits: activeHabits.length,
-  });
-  const parts = [
-    { zh: '热量', en: 'Energy', v: v.calorieScore, max: 30 },
-    { zh: '蛋白质', en: 'Protein', v: v.proteinScore, max: 25 },
-    { zh: '喝水', en: 'Water', v: v.hydrationScore, max: 15 },
-    { zh: '活动', en: 'Move', v: v.movementScore, max: 15 },
-    { zh: '习惯', en: 'Habits', v: v.habitScore, max: 15 },
-  ];
-  return (
-    <div className="border-t border-line-2 py-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-ink-2">{tr(locale, data.isToday ? '到现在的节律分' : '节律分', data.isToday ? 'Score so far' : 'Score')}</span>
-        <span className="text-ink">
-          <strong className="text-[22px] font-bold leading-none">{v.total}</strong>
-          <span className="ml-1.5 text-xs text-ink-3">/ 100</span>
-        </span>
-      </div>
-      <div className="mt-3 flex gap-1.5">
-        {parts.map((p) => (
-          <div key={p.zh} style={{ flex: p.max }} title={`${p.v} / ${p.max}`}>
-            <div className="h-2 overflow-hidden rounded-full bg-ink/10">
-              <div className="h-full rounded-full bg-ink-2" style={{ width: `${(p.v / p.max) * 100}%` }} />
-            </div>
-            <div className="mt-1.5 truncate text-xs text-ink-3">{tr(locale, p.zh, p.en)}</div>
-          </div>
-        ))}
       </div>
     </div>
   );

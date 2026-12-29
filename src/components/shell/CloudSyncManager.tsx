@@ -1,3 +1,4 @@
+import { isTimeout } from '@/lib/net';
 import { useEffect } from 'react';
 import type { HealthDataState } from '@/types/health';
 import {
@@ -169,7 +170,13 @@ export function CloudSyncManager() {
         }
       } catch (err) {
         if (!stillConnected()) return;
-        const msg = err instanceof Error ? err.message : '云端同步失败';
+        const en = useHealthStore.getState().preferences.locale === 'en';
+        // Browsers report these two in English whatever the app's language
+        const msg = isTimeout(err)
+          ? en ? 'The sync server did not answer in time. It will try again.' : '同步服务器一直没有回应，过一会儿会再试。'
+          : err instanceof TypeError
+            ? en ? 'Could not reach the sync server. Check the connection.' : '连不上同步服务器，检查一下网络。'
+            : err instanceof Error ? err.message : en ? 'Sync failed' : '云端同步失败';
         useHealthStore.getState().setCloudSyncMeta({
           cloudSyncEnabled: true,
           cloudSyncStatus: 'error',

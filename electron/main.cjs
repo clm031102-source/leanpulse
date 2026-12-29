@@ -7,7 +7,7 @@ const APP_ID = 'io.github.clm031102.leanpulse';
 const PREFERRED_PORT = 47921;
 const DIST_DIR = path.resolve(__dirname, '../dist');
 
-let pkgVersion = '1.3.0';
+let pkgVersion = '3.5.0';
 try {
   const pkg = JSON.parse(
     fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'),

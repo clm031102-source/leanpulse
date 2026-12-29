@@ -1,3 +1,4 @@
+import { isTimeout, timeoutSignal } from '@/lib/net';
 import type { MealType } from '@/types/health';
 import { formatBeijingTime, toLocalIsoDate } from '@/lib/date';
 import {
@@ -142,12 +143,17 @@ export function parseCoachReplyWithActions(
   };
 }
 
+type Say = (zh: string, en: string) => string;
+const sayIn = (locale: 'zh' | 'en' = 'zh'): Say => (zh, en) => (locale === 'en' ? en : zh);
+
 export async function testAiConnection(
   config: AiVisionConfig,
+  locale: 'zh' | 'en' = 'zh',
 ): Promise<{ ok: boolean; message: string; models?: string[] }> {
+  const say = sayIn(locale);
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
-    return { ok: false, message: '请先填写 API Key' };
+    return { ok: false, message: say('请先填写 API Key', 'Add an API key first') };
   }
   const base = config.baseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
 
@@ -157,6 +163,7 @@ export async function testAiConnection(
     const modelsRes = await fetch(`${base}/models`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: timeoutSignal(12_000),
     });
     if (modelsRes.ok) {
       const mJson = (await modelsRes.json()) as { data?: { id?: string }[] };
@@ -183,12 +190,13 @@ export async function testAiConnection(
         max_tokens: 16,
         messages: [{ role: 'user', content: '回复 OK' }],
       }),
+      signal: timeoutSignal(25_000),
     });
     if (res.ok) {
       return {
         ok: true,
         models: discoveredModels,
-        message: `连接成功！模型「${config.model}」响应正常，可直接发图对话。`,
+        message: say(`连上了，模型「${config.model}」有回应，可以发图了。`, `Connected. Model “${config.model}” answered, so you can send photos.`),
       };
     }
     let detail = '';
@@ -199,25 +207,24 @@ export async function testAiConnection(
       detail = res.statusText;
     }
     if (res.status === 401) {
-      return { ok: false, message: '密钥无效或已过期 (401)，请核对 API Key。' };
+      return { ok: false, message: say('Key 无效或已过期 (401)，请核对一下。', 'The key is invalid or expired (401). Check it and try again.') };
     }
     if (res.status === 402) {
-      return { ok: false, message: '账户余额不足 (402)，充值后即可使用。' };
+      return { ok: false, message: say('这个账号余额不足 (402)，充值后就能用。', 'This account is out of credit (402). Top it up to continue.') };
     }
-    const modelHint =
-      discoveredModels.length > 0
-        ? ` 当前 Key 可用模型：${discoveredModels.join(', ')}（可点下方标签一键切换）`
-        : '';
     return {
       ok: false,
       models: discoveredModels,
-      message: `模型「${config.model}」返回 ${res.status}：${detail}。${modelHint}`,
+      message: say(`模型「${config.model}」返回 ${res.status}：${detail}`, `Model “${config.model}” answered ${res.status}: ${detail}`),
     };
   } catch {
     return {
       ok: false,
       models: discoveredModels,
-      message: '网络无法连通或被跨域拦截，请检查网络或确认使用支持浏览器直连的接口。',
+      message: say(
+        '连不上这个接口：可能是网络不通，也可能是它不允许从浏览器直接访问。',
+        'Could not reach this endpoint. The network may be down, or it may not allow requests from a browser.',
+      ),
     };
   }
 }
@@ -238,11 +245,14 @@ export async function sendAiCoachChatTurn(params: {
   healthContext: HealthContextSnapshot;
   defaultMeal?: MealType;
   sentAt?: number;
+  /** Language for the messages shown when something goes wrong */
+  locale?: 'zh' | 'en';
 }): Promise<{ displayText: string; actions: AiScreenshotExtraction | null }> {
   const { config, history, newUserText, newImages, healthContext, defaultMeal = 'lunch', sentAt = Date.now() } = params;
+  const say = sayIn(params.locale);
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
-    throw new Error('请先点击右上角「配置 Key」填入你的 DeepSeek（或兼容视觉模型）API Key。');
+    throw new Error(say('先点「填 API Key」，把你的 Key 填进去。', 'Add your API key first.'));
   }
 
   const base = config.baseUrl.replace(/\/+$/, '');
@@ -302,10 +312,18 @@ export async function sendAiCoachChatTurn(params: {
           },
         ],
       }),
+      // Reading several photos can take a while, but not forever
+      signal: timeoutSignal(120_000),
     });
-  } catch {
+  } catch (error) {
+    if (isTimeout(error)) {
+      throw new Error(say('等了两分钟还没有回应，这次没有记上。可以少发几张图，或稍后再试。', 'No answer after two minutes, so nothing was logged. Try fewer photos, or try again later.'));
+    }
     throw new Error(
-      '请求失败，请检查网络连接或 API Base URL 是否正确（DeepSeek 官方 https://api.deepseek.com/v1 支持浏览器直连）。',
+      say(
+        '没连上，这次没有记上。检查一下网络，或看看接口地址对不对。',
+        'Could not connect, so nothing was logged. Check the network and the endpoint address.',
+      ),
     );
   }
 
@@ -318,26 +336,29 @@ export async function sendAiCoachChatTurn(params: {
       errDetail = response.statusText;
     }
     if (response.status === 401) {
-      throw new Error('API Key 无效或已过期 (401)，请检查后重试。');
+      throw new Error(say('API Key 无效或已过期 (401)，请检查后重试。', 'The API key is invalid or expired (401). Check it and try again.'));
     }
     if (response.status === 402) {
-      throw new Error('API 账户余额不足 (402)，充值后即可继续对话。');
+      throw new Error(say('这个 API 账号余额不足 (402)，充值后就能继续。', 'This API account is out of credit (402). Top it up to continue.'));
     }
     if (response.status === 400 || response.status === 404) {
       throw new Error(
-        `模型「${config.model}」报错 (${resStatusText(response.status, errDetail)})。多图识图请确认使用视觉模型（如 deepseek-flash、glm-4v-flash 或 Qwen2.5-VL）。`,
+        say(
+          `模型「${config.model}」报错 (${resStatusText(response.status, errDetail)})。发图要用能看图的模型，比如 deepseek-flash、glm-4v-flash 或 Qwen2.5-VL。`,
+          `Model “${config.model}” returned an error (${resStatusText(response.status, errDetail)}). Photos need a model that can read images.`,
+        ),
       );
     }
-    throw new Error(`AI 接口返回异常 (${response.status})：${errDetail}`);
+    throw new Error(say(`AI 接口返回了 ${response.status}：${errDetail}`, `The AI endpoint answered ${response.status}: ${errDetail}`));
   }
 
-  const data = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
+  const empty = say('模型这次什么都没回，没有记上。再发一次试试。', 'The model sent nothing back, so nothing was logged. Try once more.');
+  // A proxy or a wrong address can answer 200 with a web page instead of JSON
+  const data = (await response.json().catch(() => {
+    throw new Error(say('接口回的不是能读的内容，看看接口地址是不是填对了。', 'The endpoint did not answer in a readable form. Check that the address is right.'));
+  })) as { choices?: { message?: { content?: unknown } }[] } | null;
   const replyText = data?.choices?.[0]?.message?.content;
-  if (!replyText) {
-    throw new Error('模型返回内容为空，请重试。');
-  }
+  if (typeof replyText !== 'string' || !replyText.trim()) throw new Error(empty);
 
   return parseCoachReplyWithActions(replyText, defaultMeal);
 }

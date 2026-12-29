@@ -1,4 +1,6 @@
-const CACHE_NAME = 'leanpulse-pwa-v300-2';
+// Offline support for LeanPulse. The diary itself never passes through here: it lives in
+// localStorage and IndexedDB. This only keeps the app's own files available without a network.
+const CACHE_NAME = 'leanpulse-pwa-v350-1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,38 +30,45 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Only a real copy of our own file is worth keeping. An error page, or the sign-in page of
+// a hotel Wi-Fi, must never be stored in place of the app.
+const keepable = (res) => res && res.status === 200 && res.type === 'basic';
+const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');
+
+const store = (request, res) =>
+  caches
+    .open(CACHE_NAME)
+    .then((cache) => cache.put(request, res))
+    .catch(() => undefined);
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network first with cached index.html fallback
+  // Opening the app: the network first, so a new version shows up; the saved page when offline
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+          if (keepable(res) && isHtml(res)) store('./index.html', res.clone());
           return res;
         })
-        .catch(() => caches.match('./index.html')),
+        .catch(() => caches.match('./index.html').then((cached) => cached || Response.error())),
     );
     return;
   }
 
-  // Static assets: stale-while-revalidate
+  // The app's files: the saved copy at once, refreshed in the background
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
+      const fresh = fetch(event.request).then((res) => {
+        if (keepable(res)) store(event.request, res.clone());
+        return res;
+      });
+      if (!cached) return fresh;
+      fresh.catch(() => undefined);
+      return cached;
     }),
   );
 });

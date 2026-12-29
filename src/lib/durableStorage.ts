@@ -8,13 +8,6 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'snapshots';
 const MAIN_SNAPSHOT_KEY = 'leanpulse-health-os-v2';
 
-export interface VaultStatus {
-  storageMode: 'local-only';
-  persistedByOs: boolean | null;
-  indexedDbReady: boolean;
-  lastMirrorAt: string | null;
-}
-
 export interface EncryptedBackupEnvelope {
   format: 'leanpulse-encrypted-backup';
   version: 1;
@@ -133,41 +126,6 @@ export async function requestOsPersistentStorage(): Promise<boolean | null> {
   } catch {
     return null;
   }
-}
-
-export async function inspectVaultStatus(): Promise<VaultStatus> {
-  const persistedByOs = await requestOsPersistentStorage();
-  const mirrored = await readSnapshotFromIndexedDb();
-  return {
-    storageMode: 'local-only',
-    persistedByOs,
-    indexedDbReady: typeof indexedDB !== 'undefined',
-    lastMirrorAt: mirrored?.updatedAt ?? null,
-  };
-}
-
-/**
- * Restore localStorage from IndexedDB mirror if localStorage was accidentally cleared
- * (e.g. iOS Safari cache sweep), BEFORE Zustand hydrates.
- */
-export async function bootstrapLocalVaultRecovery(): Promise<boolean> {
-  void requestOsPersistentStorage();
-  try {
-    const current = window.localStorage.getItem(MAIN_SNAPSHOT_KEY);
-    if (current && current.length > 50) {
-      // Refresh mirror asynchronously so IndexedDB is always up to date
-      void mirrorSnapshotToIndexedDb(current);
-      return false;
-    }
-    const mirrored = await readSnapshotFromIndexedDb();
-    if (mirrored?.rawJson) {
-      window.localStorage.setItem(MAIN_SNAPSHOT_KEY, mirrored.rawJson);
-      return true;
-    }
-  } catch {
-    // ignore restricted storage contexts
-  }
-  return false;
 }
 
 /**

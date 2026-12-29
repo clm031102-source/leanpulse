@@ -1,3 +1,4 @@
+import { timeoutSignal } from '@/lib/net';
 import type { HealthDataState } from '@/types/health';
 import {
   decryptBackupJson,
@@ -12,9 +13,11 @@ export const DEFAULT_CLOUD_SYNC_URL =
   'https://leanpulse.equilibrium1208.com';
 
 export const CLOUD_SYNC_CONFIG_KEY = 'leanpulse-cloud-sync-config-v1';
-export const CLOUD_SYNC_SESSION_PASS_KEY = 'leanpulse-cloud-sync-session-pass-v1';
+const CLOUD_SYNC_SESSION_PASS_KEY = 'leanpulse-cloud-sync-session-pass-v1';
 
 const PBKDF2_ITERATIONS = 150_000;
+/** A phone on a weak signal needs time to upload a year of records, but not unlimited time */
+const SYNC_TIMEOUT_MS = 45_000;
 const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 export interface CloudSyncConfig {
@@ -68,7 +71,7 @@ export interface CloudSyncOutcome {
   message: string;
 }
 
-export function detectDefaultDeviceName(): string {
+function detectDefaultDeviceName(): string {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return 'LeanPulse CLI';
   }
@@ -502,7 +505,7 @@ export function mergeHealthStates(
   };
 }
 
-export function statesSemanticallyEqual(a: HealthDataState, b: HealthDataState): boolean {
+function statesSemanticallyEqual(a: HealthDataState, b: HealthDataState): boolean {
   const strip = (s: HealthDataState) => {
     const copy = { ...s };
     delete copy.updatedAt;
@@ -519,6 +522,7 @@ export async function checkCloudSyncHealth(
     const res = await fetchImpl(`${normalizeServerUrl(serverUrl)}/health`, {
       method: 'GET',
       cache: 'no-store',
+      signal: timeoutSignal(12_000),
     });
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
     const data = (await res.json()) as { ok?: boolean; service?: string };
@@ -528,7 +532,7 @@ export async function checkCloudSyncHealth(
   }
 }
 
-export async function pullCloudVault(
+async function pullCloudVault(
   config: Pick<CloudSyncConfig, 'serverUrl' | 'namespace' | 'passphrase'>,
   sinceRev?: number,
   fetchImpl: typeof fetch = fetch,
@@ -543,6 +547,7 @@ export async function pullCloudVault(
       Authorization: `Bearer ${authProof}`,
     },
     cache: 'no-store',
+    signal: timeoutSignal(SYNC_TIMEOUT_MS),
   });
 
   if (res.status === 404) {
@@ -596,7 +601,7 @@ export async function pullCloudVault(
   };
 }
 
-export async function pushCloudVault(
+async function pushCloudVault(
   config: Pick<CloudSyncConfig, 'serverUrl' | 'namespace' | 'passphrase' | 'deviceName'>,
   state: HealthDataState,
   baseRev: number,
@@ -619,6 +624,7 @@ export async function pushCloudVault(
       updatedBy: config.deviceName || detectDefaultDeviceName(),
       envelope,
     }),
+    signal: timeoutSignal(SYNC_TIMEOUT_MS),
   });
 
   if (res.status === 409) {
@@ -669,22 +675,6 @@ export async function pushCloudVault(
     updatedAt: okBody.updatedAt,
     updatedBy: okBody.updatedBy,
   };
-}
-
-export async function deleteCloudVault(
-  config: Pick<CloudSyncConfig, 'serverUrl' | 'namespace' | 'passphrase'>,
-  fetchImpl: typeof fetch = fetch,
-): Promise<boolean> {
-  const { vaultId, authProof } = await deriveVaultCredentials(config.passphrase, config.namespace);
-  const url = `${normalizeServerUrl(config.serverUrl)}/v1/vault/${vaultId}`;
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${authProof}` },
-  });
-  if (!res.ok) {
-    throw new Error(`清空云端密文库失败 (HTTP ${res.status})`);
-  }
-  return true;
 }
 
 /**

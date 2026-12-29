@@ -1,5 +1,3 @@
-import type { CommandPaletteConfig } from '@/lib/commandShortcuts';
-
 export type Gender = 'male' | 'female';
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'athlete';
@@ -29,7 +27,7 @@ export type ExerciseCategory = 'cardio' | 'strength' | 'hiit' | 'walking' | 'spo
 
 export type HabitCategory = 'nutrition' | 'hydration' | 'movement' | 'recovery' | 'mindfulness';
 
-export type AppTab = 'dashboard' | 'diary' | 'ai' | 'trends' | 'habits' | 'plan';
+export type AppTab = 'today' | 'trends' | 'streak' | 'ai' | 'me';
 
 export interface MacroValues {
   calories: number;
@@ -234,10 +232,12 @@ export interface HealthDataState {
   dailySteps: Record<string, number>;
   habits: HabitDefinition[];
   habitCheckIns: Record<string, string[]>;
+  /** Days covered by a rest pass in 3.0. They still count towards the streak. */
   streakFreezeDates: string[];
   fastingSessions: FastingSession[];
   checkInHistory: CheckInRecord[];
-  commandPaletteConfig?: CommandPaletteConfig;
+  /** Written by 3.0's command palette. No longer read, but carried along so older devices keep theirs. */
+  commandPaletteConfig?: Record<string, unknown>;
   /** Tombstones for deleted record IDs (id -> deletedAt ms) so cross-device sync propagates deletions cleanly */
   deletedIds?: Record<string, number>;
   /** Epoch ms of last local data mutation for cross-device merge resolution */

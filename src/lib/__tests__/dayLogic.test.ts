@@ -11,7 +11,6 @@ import {
 import { usualFoodsAt } from '@/lib/foodMemory';
 import { getNextSteps, kcalForMeal, type NextStepInput } from '@/lib/nextStep';
 import { calculateDailyTargetPlan, computeAdaptiveTdee, computeWeeklyCaloriePool } from '@/lib/nutrition';
-import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
 import { mergeHealthStates } from '@/lib/cloudSync';
 import { useHealthStore } from '@/store/useHealthStore';
 import type { FoodLogEntry, MealType } from '@/types/health';
@@ -60,18 +59,13 @@ describe('weekly flexible budget', () => {
 });
 
 describe('engines ignore the day still in progress', () => {
-  it('adaptive TDEE and the 30-day deficit do not move when today is half logged', () => {
+  it('adaptive TDEE does not move when today is half logged', () => {
     const demo = createDemoHealthState(TODAY);
     const noToday = demo.foodLogs.filter((f) => f.date !== TODAY);
     const half = [...noToday, food(TODAY, 'lunch', 1200)];
     const a = computeAdaptiveTdee(demo.profile, noToday, demo.weightLogs, TODAY, TODAY);
     const b = computeAdaptiveTdee(demo.profile, half, demo.weightLogs, TODAY, TODAY);
     expect(b.observedTdee).toBe(a.observedTdee);
-
-    const base = { profile: demo.profile, weightLogs: demo.weightLogs, exerciseLogs: [], referenceDateIso: TODAY, todayIso: TODAY };
-    expect(analyzeBodyCompositionAndDeficit({ ...base, foodLogs: half }).cumulativeDeficitKcal).toBe(
-      analyzeBodyCompositionAndDeficit({ ...base, foodLogs: noToday }).cumulativeDeficitKcal,
-    );
   });
 });
 
@@ -204,7 +198,7 @@ describe('store: logging, undo and sync', () => {
     get().toggleHabitCheckIn(TODAY, 'h-water');
     expect(get().updatedAt).toBeGreaterThan(1);
     useHealthStore.setState({ updatedAt: 1 });
-    get().setQuickWeighOpen(true);
+    get().openLog({ mode: 'weight' });
     expect(get().updatedAt).toBe(1);
   });
 

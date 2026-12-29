@@ -9,7 +9,7 @@ import type { AppTab } from '@/types/health';
 
 describe('i18n bilingual ZH/EN utilities', () => {
   it('provides non-empty ZH and EN labels for every navigation tab', () => {
-    const tabs: AppTab[] = ['dashboard', 'diary', 'ai', 'trends', 'habits', 'plan'];
+    const tabs: AppTab[] = ['today', 'trends', 'streak', 'ai', 'me'];
     for (const tab of tabs) {
       expect(NAV_COPY[tab]).toBeDefined();
       expect(getNavLabel(tab, 'zh', false).length).toBeGreaterThan(0);

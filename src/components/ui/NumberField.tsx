@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
- * Number input that lets you finish typing. The old fields clamped on every keystroke, so
- * clearing "29" to type "31" jumped to a default halfway through.
+ * Number input that lets you finish typing. What you type is passed on as soon as it is a
+ * usable number, so anything computed from it follows along and a button next to it never
+ * acts on a stale value. Out-of-range input is only pulled back into range when you leave.
  */
 export function NumberField({
   label, value, onCommit, min, max, step = 1, suffix, placeholder, optional = false, className,
@@ -39,7 +40,14 @@ export function NumberField({
           step={step}
           value={draft ?? shown}
           placeholder={placeholder}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            const text = e.target.value;
+            setDraft(text);
+            const n = Number(text);
+            if (text.trim() === '') {
+              if (optional) onCommit(null);
+            } else if (Number.isFinite(n) && n >= min && n <= max) onCommit(n);
+          }}
           onBlur={commit}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           className="no-spinner h-full w-full min-w-0 bg-transparent pl-3 text-base text-ink outline-none"

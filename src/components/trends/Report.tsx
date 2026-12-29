@@ -1,11 +1,11 @@
 import { plateauText } from '@/lib/labels';
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui';
 import { useLocale } from '@/lib/useLocale';
 import { Chart } from '@/components/charts/Chart';
 import { MiniDial } from '@/components/today/MiniDial';
-import { analyzeBodyCompositionAndDeficit } from '@/lib/bodyComposition';
+import { analyzeBodyComposition } from '@/lib/bodyComposition';
 import { addDaysIso, formatMonthDay, toLocalIsoDate } from '@/lib/date';
 import { tr } from '@/lib/i18n';
 import { analyzeMealRhythm } from '@/lib/mealRhythm';
@@ -45,8 +45,8 @@ export function Report({
   const plan = calculateDailyTargetPlan(profile, weightKg, date, 0);
   const rhythm = useMemo(() => analyzeMealRhythm(foodLogs, lastFull, 30), [foodLogs, lastFull]);
   const body = useMemo(
-    () => analyzeBodyCompositionAndDeficit({ profile, weightLogs, foodLogs, exerciseLogs, referenceDateIso: date, windowDays: 30, weightUnit: unit }),
-    [profile, weightLogs, foodLogs, exerciseLogs, date, unit],
+    () => analyzeBodyComposition({ profile, weightLogs, referenceDateIso: date }),
+    [profile, weightLogs, date],
   );
   const waists = measurements.filter((m) => m.waistCm && m.date <= date);
   const waist = waists.at(-1);

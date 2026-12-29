@@ -53,7 +53,7 @@ const MEAL_ZH: Record<MealType, string> = { breakfast: '早餐', lunch: '午餐'
 const MEAL_EN: Record<MealType, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 
 /** A protein amount as food you can picture */
-export function proteinAsFood(g: number): { zh: string; en: string } {
+function proteinAsFood(g: number): { zh: string; en: string } {
   if (g <= 9) return { zh: '一个鸡蛋', en: 'one egg' };
   if (g <= 17) return { zh: '一杯希腊酸奶', en: 'a cup of Greek yogurt' };
   if (g <= 28) return { zh: '一勺蛋白粉，或 10 只虾', en: 'a scoop of whey, or 10 shrimp' };

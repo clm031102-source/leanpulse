@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-let appVersion = '1.3.0';
+let appVersion = '3.5.0';
 try {
   // Read version injected via additionalArguments if present
   const arg = process.argv.find((a) => a.startsWith('--lp-version='));

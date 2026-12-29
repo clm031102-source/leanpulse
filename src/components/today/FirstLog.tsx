@@ -1,4 +1,4 @@
-import { Button, Card, PanelTitle } from '@/components/ui/Primitives';
+import { Button, Card, PanelTitle } from '@/components/ui';
 import { useLocale } from '@/lib/useLocale';
 import { tr } from '@/lib/i18n';
 import { useHealthStore } from '@/store/useHealthStore';
@@ -7,7 +7,7 @@ import { useHealthStore } from '@/store/useHealthStore';
 export function FirstLog() {
   const locale = useLocale();
   const show = useHealthStore((s) => !s.preferences.showDemoBanner && s.foodLogs.length === 0);
-  const openQuickLog = useHealthStore((s) => s.openQuickLog);
+  const openLog = useHealthStore((s) => s.openLog);
   const setActiveTab = useHealthStore((s) => s.setActiveTab);
   if (!show) return null;
   return (
@@ -23,7 +23,7 @@ export function FirstLog() {
         </p>
       </div>
       <div className="flex gap-1">
-        <Button onClick={() => openQuickLog()}>{tr(locale, '记第一笔', 'Log it')}</Button>
+        <Button onClick={() => openLog()}>{tr(locale, '记第一笔', 'Log it')}</Button>
         <Button variant="ghost" onClick={() => setActiveTab('ai')}>{tr(locale, '用照片记', 'Use a photo')}</Button>
       </div>
     </Card>
